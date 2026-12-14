@@ -1,5 +1,6 @@
 use clap::{Parser, Subcommand};
 use std::{error::Error, path::PathBuf};
+mod review;
 use yamatahub::{
     spec::SpecStore,
     store::ExternalStore,
@@ -25,6 +26,11 @@ enum Commands {
         name: Option<String>, // 初期化するプロジェクト名（省略時はフォルダ名を使用）
     },
     Status, // プロジェクトと各タスクの現在状態・有効トークンを一覧表示する
+    /// 人間のレビュー記録を保存・表示する
+    Review { // 人間のローカルPRレビュー判定を保存・閲覧する
+        #[command(subcommand)]
+        command: ReviewCommands, // レビュー用の下位コマンド（record: 記録 / show: 履歴表示）
+    },
     Takeover { // AIの作業を安全に止めて隔離し、人間が引き継ぐ作業フォルダとUNIT.mdを作る
         unit_id: String, // 対象とする作業タスクのID
         #[arg(long)]
@@ -35,6 +41,11 @@ enum Commands {
         unit_id: String, // 対象とする作業タスクのID
     },
 }
+#[derive(Subcommand)]
+enum ReviewCommands {
+    Record { file: PathBuf }, // ビューアから書き出したレビュー判定YAMLファイルを履歴へ追記保存する
+    Show { pr: String }, // 指定PR（例: PR-01）の保存済みレビュー履歴を古い順に表示する
+}
 fn run() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     let state_dir = cli.state_dir.unwrap_or(
@@ -43,6 +54,16 @@ fn run() -> Result<(), Box<dyn Error>> {
             .join("yamatahub"),
     );
     match cli.command {
+        Commands::Review { command } => match command {
+            ReviewCommands::Record { file } => {
+                let path = review::record(&cli.repo, &state_dir, &file)?;
+                println!("レビュー記録を保存しました: {}", path.display());
+            }
+            ReviewCommands::Show { pr } => {
+                let records = review::show(&cli.repo, &state_dir, &pr)?;
+                println!("{}", serde_json::to_string_pretty(&records)?);
+            }
+        },
         Commands::Init { name } => {
             let name = name.unwrap_or_else(|| {
                 cli.repo
