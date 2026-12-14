@@ -1,0 +1,2026 @@
+<!doctype html>
+<html lang="ja" data-mode="dark" data-accent="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YamataHub × YamataUI — Unified Single-Screen Workbench Mock</title>
+<style>
+/* ==========================================================================
+   YamataUI Design System v0.3
+   1. Base: Tokyo Night Dark & Tokyo Night Light ONLY
+   2. Font: Cascadia Mono (slashed-zero, tabular-nums) + BIZ UDゴシック
+   3. Geometry: 0px sharp corners (zero border/radius mismatch)
+   4. Layout: Fixed-ch notation fields with "..." ellipsis + wrapped content (no horizontal scroll)
+   5. Copy-safe Code/Diff/Shell: line numbers & +/-/$ via ::before (excluded from selection)
+   6. Gaming Theme: Smooth color-only cycling (zero extra borders spawned)
+   ========================================================================== */
+:root {
+  --yh-font: "Cascadia Mono", "BIZ UDゴシック", "BIZ UDGothic", Consolas, monospace;
+  --w-left: 280px;
+  --w-right: 316px;
+  --w-subsplit: 48%;
+  --h-subsplit: 240px;
+  --yh-gap: 10px;
+  /* Pixel-locked uniform component widths so :host and native input/select align to 0.0px regardless of inner font-size */
+  --yh-w-status: 82px;
+  --yh-w-btn: 116px;
+  --yh-w-ctrl: 164px;
+}
+
+/* Tokyo Night — Dark Mode */
+html[data-mode="dark"] {
+  color-scheme: dark;
+  --yh-bg-rail: #16161e;
+  --yh-bg-app: #1a1b26;
+  --yh-bg-surface: #1f2335;
+  --yh-bg-raised: #24283b;
+  --yh-bg-hover: #292e42;
+  --yh-bg-code: #13141c;
+  --yh-fg: #c0caf5;
+  --yh-fg-strong: #e6ecff;
+  --yh-fg-muted: #7e86b0;
+  --yh-fg-dim: #565f89;
+  --yh-border: #292e42;
+  --yh-border-strong: #414868;
+
+  --yh-ok: #9ece6a;
+  --yh-ok-bg: rgba(158, 206, 106, 0.14);
+  --yh-warn: #e0af68;
+  --yh-warn-bg: rgba(224, 175, 104, 0.15);
+  --yh-ng: #f7768e;
+  --yh-ng-bg: rgba(247, 118, 142, 0.15);
+  --yh-info: #7dcfff;
+  --yh-info-bg: rgba(125, 207, 255, 0.14);
+  --yh-purple: #bb9af7;
+  --yh-purple-bg: rgba(187, 154, 247, 0.15);
+
+  --yh-accent: #7aa2f7;
+  --yh-accent-2: #bb9af7;
+  --yh-accent-fg: #13141c;
+  --yh-accent-soft: rgba(122, 162, 247, 0.16);
+}
+
+/* Tokyo Night — Light Mode (Tokyo Night Day) */
+html[data-mode="light"] {
+  color-scheme: light;
+  --yh-bg-rail: #d5d6db;
+  --yh-bg-app: #e1e2e7;
+  --yh-bg-surface: #ebecf0;
+  --yh-bg-raised: #f4f5f8;
+  --yh-bg-hover: #cfd2dc;
+  --yh-bg-code: #f7f8fb;
+  --yh-fg: #343b58;
+  --yh-fg-strong: #161926;
+  --yh-fg-muted: #565c7e;
+  --yh-fg-dim: #747b99;
+  --yh-border: #b8bcc9;
+  --yh-border-strong: #8e94ab;
+
+  --yh-ok: #385f0d;
+  --yh-ok-bg: rgba(56, 95, 13, 0.12);
+  --yh-warn: #8f5e15;
+  --yh-warn-bg: rgba(143, 94, 21, 0.13);
+  --yh-ng: #c62a47;
+  --yh-ng-bg: rgba(198, 42, 71, 0.12);
+  --yh-info: #006c86;
+  --yh-info-bg: rgba(0, 108, 134, 0.12);
+  --yh-purple: #65359c;
+  --yh-purple-bg: rgba(101, 53, 156, 0.12);
+
+  --yh-accent: #2e59a8;
+  --yh-accent-2: #65359c;
+  --yh-accent-fg: #ffffff;
+  --yh-accent-soft: rgba(46, 89, 168, 0.14);
+}
+
+/* 8 Theme Color Variants (Tokyo Night harmonized, color-only overrides) */
+html[data-accent="monochrome"][data-mode="dark"] {
+  --yh-accent: #d4d6e4; --yh-accent-2: #8a90ad; --yh-accent-fg: #13141c; --yh-accent-soft: rgba(212, 214, 228, 0.14);
+}
+html[data-accent="monochrome"][data-mode="light"] {
+  --yh-accent: #1f2335; --yh-accent-2: #565f89; --yh-accent-fg: #ffffff; --yh-accent-soft: rgba(31, 35, 53, 0.12);
+}
+
+html[data-accent="red"][data-mode="dark"] {
+  --yh-accent: #f7768e; --yh-accent-2: #ff9e64; --yh-accent-fg: #16161e; --yh-accent-soft: rgba(247, 118, 142, 0.17);
+}
+html[data-accent="red"][data-mode="light"] {
+  --yh-accent: #b4233c; --yh-accent-2: #8c4351; --yh-accent-fg: #ffffff; --yh-accent-soft: rgba(180, 35, 60, 0.13);
+}
+
+html[data-accent="purple"][data-mode="dark"] {
+  --yh-accent: #bb9af7; --yh-accent-2: #9d7cd8; --yh-accent-fg: #16161e; --yh-accent-soft: rgba(187, 154, 247, 0.17);
+}
+html[data-accent="purple"][data-mode="light"] {
+  --yh-accent: #65359c; --yh-accent-2: #5a4a78; --yh-accent-fg: #ffffff; --yh-accent-soft: rgba(101, 53, 156, 0.13);
+}
+
+html[data-accent="green"][data-mode="dark"] {
+  --yh-accent: #9ece6a; --yh-accent-2: #73daca; --yh-accent-fg: #141a12; --yh-accent-soft: rgba(158, 206, 106, 0.16);
+}
+html[data-accent="green"][data-mode="light"] {
+  --yh-accent: #385f0d; --yh-accent-2: #116b5c; --yh-accent-fg: #ffffff; --yh-accent-soft: rgba(56, 95, 13, 0.13);
+}
+
+html[data-accent="blue"][data-mode="dark"] {
+  --yh-accent: #7aa2f7; --yh-accent-2: #7dcfff; --yh-accent-fg: #13141c; --yh-accent-soft: rgba(122, 162, 247, 0.17);
+}
+html[data-accent="blue"][data-mode="light"] {
+  --yh-accent: #1d4ed8; --yh-accent-2: #006c86; --yh-accent-fg: #ffffff; --yh-accent-soft: rgba(29, 78, 216, 0.13);
+}
+
+html[data-accent="yellow"][data-mode="dark"] {
+  --yh-accent: #e0af68; --yh-accent-2: #f1cf65; --yh-accent-fg: #1a160c; --yh-accent-soft: rgba(224, 175, 104, 0.17);
+}
+html[data-accent="yellow"][data-mode="light"] {
+  --yh-accent: #8f5e15; --yh-accent-2: #6e480e; --yh-accent-fg: #ffffff; --yh-accent-soft: rgba(143, 94, 21, 0.14);
+}
+
+html[data-accent="orange"][data-mode="dark"] {
+  --yh-accent: #ff9e64; --yh-accent-2: #f7768e; --yh-accent-fg: #1c120a; --yh-accent-soft: rgba(255, 158, 100, 0.17);
+}
+html[data-accent="orange"][data-mode="light"] {
+  --yh-accent: #b8430a; --yh-accent-2: #8f5e15; --yh-accent-fg: #ffffff; --yh-accent-soft: rgba(184, 67, 10, 0.13);
+}
+
+/* Global Reset: Sharp 0px Corners & Cascadia Mono Everywhere */
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--yh-font);
+  font-size: 12.5px;
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "zero" 1;
+  color: var(--yh-fg);
+  background: var(--yh-bg-app);
+  -webkit-font-smoothing: antialiased;
+}
+button, select, input, textarea {
+  font-family: var(--yh-font);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "zero" 1;
+  color: var(--yh-fg);
+}
+
+* { scrollbar-color: var(--yh-border-strong) var(--yh-bg-app); scrollbar-width: thin; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: var(--yh-bg-app); }
+*::-webkit-scrollbar-thumb { background: var(--yh-border-strong); border: 2px solid var(--yh-bg-app); }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.table-scroll .fixed-table { min-width: 620px; }
+.comment-button { user-select: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; min-width: 20px; max-width: 20px; height: 20px; margin-left: 6px; padding: 0; cursor: pointer; color: var(--yh-fg-dim); background: transparent; border: 1px solid transparent; opacity: 0.65; }
+.c-line:hover .comment-button { opacity: 1; color: var(--yh-fg-muted); border-color: var(--yh-border-strong); background: var(--yh-bg-surface); }
+.comment-button:hover, .comment-button.has-comment { opacity: 1; color: var(--yh-accent); border-color: var(--yh-accent); background: var(--yh-accent-soft); }
+.line-comment { grid-column: 2 / -1; padding: 5px; color: var(--yh-fg); background: var(--yh-bg-surface); white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.task-board > div { padding: 10px; border: 1px solid var(--yh-border); background: var(--yh-bg-app); }
+.task-board button { display: block; margin-top: 8px; color: var(--yh-fg); background: var(--yh-bg-surface); border: 1px solid var(--yh-border-strong); cursor: pointer; text-align: left; }
+/* Equal-Width / Ellipsis Utility Classes */
+.ell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.w-id   { width: 7ch;  flex: 0 0 7ch; }
+.w-st   { width: 11ch; flex: 0 0 11ch; }
+.w-llm  { width: 16ch; flex: 0 0 16ch; }
+.w-stat { width: 9ch;  flex: 0 0 9ch; text-align: right; }
+
+/* Root Flex Column Workbench */
+.workbench {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* Top Bar (Wraps instead of horizontal scrolling) */
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 6px 12px;
+  background: var(--yh-bg-rail);
+  border-bottom: 1px solid var(--yh-border);
+}
+.brand-cluster {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand-name { font-weight: 700; font-size: 13.5px; color: var(--yh-fg-strong); }
+.fork-badge {
+  padding: 1px 7px;
+  border: 1px solid var(--yh-accent);
+  background: var(--yh-accent-soft);
+  color: var(--yh-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.top-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ctrl-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--yh-bg-surface);
+  border: 1px solid var(--yh-border);
+  padding: 2px 5px;
+}
+.ctrl-lbl { font-size: 11px; color: var(--yh-fg-muted); padding: 0 3px; }
+.seg-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--yh-fg-muted);
+  font-size: 11.5px;
+  width: 7.5ch;
+  flex: 0 0 7.5ch;
+  padding: 2px 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.seg-btn:hover { color: var(--yh-fg-strong); background: var(--yh-bg-hover); }
+.seg-btn.active {
+  background: var(--yh-accent-soft);
+  color: var(--yh-accent);
+  border-color: var(--yh-accent);
+  font-weight: 700;
+}
+.swatch {
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--yh-border-strong);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch.active {
+  outline: 2px solid var(--yh-fg-strong);
+  outline-offset: 1px;
+}
+
+/* Main Resizable 3-Column Area */
+.workspace-columns {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.col-left {
+  width: var(--w-left);
+  flex: 0 0 var(--w-left);
+  min-width: 190px;
+  max-width: 520px;
+  background: var(--yh-bg-rail);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.col-center {
+  flex: 1 1 0;
+  min-width: 280px;
+  background: var(--yh-bg-app);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.col-right {
+  width: var(--w-right);
+  flex: 0 0 var(--w-right);
+  min-width: 210px;
+  max-width: 540px;
+  background: var(--yh-bg-surface);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Draggable Column Resizer Sash */
+.col-sash {
+  flex: 0 0 5px;
+  width: 5px;
+  background: var(--yh-border);
+  cursor: col-resize;
+  position: relative;
+  user-select: none;
+  touch-action: none;
+  transition: background 120ms;
+}
+.col-sash:hover, .col-sash.dragging {
+  background: var(--yh-accent);
+}
+
+/* Left Column: Multi-Project + Tasks + LLM Pool */
+.sec-block {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--yh-border);
+}
+.sec-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--yh-fg-dim);
+  margin-bottom: 6px;
+}
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  margin-bottom: 2px;
+  min-width: 0;
+}
+.list-row:hover { background: var(--yh-bg-hover); }
+.list-row.selected {
+  background: var(--yh-accent-soft);
+  border-color: var(--yh-accent);
+}
+.row-title {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--yh-fg-strong);
+}
+.icon-btn {
+  flex: 0 0 3.6ch;
+  width: 3.6ch;
+  height: 22px;
+  border: 1px solid var(--yh-border);
+  background: var(--yh-bg-surface);
+  color: var(--yh-fg-muted);
+  padding: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  cursor: pointer;
+}
+.icon-btn:hover {
+  border-color: var(--yh-accent);
+  color: var(--yh-accent);
+}
+
+/* Center Header: Fixed-Width Summary Strip + Window Fork Controls */
+.work-strip {
+  flex: none;
+  background: var(--yh-bg-surface);
+  border-bottom: 1px solid var(--yh-border);
+  padding: 8px 12px;
+  display: grid;
+  gap: 7px;
+}
+.kv-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.kv-cell {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--yh-border);
+  background: var(--yh-bg-app);
+  height: 24px;
+  min-width: 0;
+}
+.kv-k {
+  padding: 0 6px;
+  background: var(--yh-bg-raised);
+  border-right: 1px solid var(--yh-border);
+  color: var(--yh-fg-muted);
+  font-size: 11px;
+  width: 9ch;
+  flex: 0 0 9ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kv-v {
+  padding: 0 7px;
+  color: var(--yh-fg-strong);
+  font-size: 11.5px;
+  width: 17ch;
+  flex: 0 0 17ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kv-v.wide {
+  width: 34ch;
+  flex: 0 1 34ch;
+}
+
+/* Tab Strip (Wraps cleanly, includes Window Fork & In-Window Split) */
+.pane-tabbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 10px 0;
+  background: var(--yh-bg-rail);
+  border-bottom: 1px solid var(--yh-border);
+}
+.tab-list { display: flex; flex-wrap: wrap; gap: 2px; }
+.tab-item {
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: var(--yh-fg-muted);
+  padding: 5px 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+  width: 12.5ch;
+  flex: 0 0 12.5ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.tab-item:hover { color: var(--yh-fg-strong); background: var(--yh-bg-hover); }
+.tab-item.active {
+  background: var(--yh-bg-app);
+  color: var(--yh-accent);
+  border-color: var(--yh-border);
+  border-top: 2px solid var(--yh-accent);
+  font-weight: 700;
+}
+
+/* Center Split Container (Supports 1-pane, Draggable Right Split, AND Draggable Bottom Split!) */
+.center-host {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+  overflow: hidden;
+}
+.center-host.split-bottom {
+  flex-direction: column;
+}
+.primary-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 18px 28px;
+}
+.secondary-stage {
+  display: none;
+  background: var(--yh-bg-app);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.center-host.split-right .secondary-stage {
+  display: flex;
+  width: var(--w-subsplit);
+  flex: 0 0 var(--w-subsplit);
+  min-width: 220px;
+  max-width: 75%;
+}
+.center-host.split-bottom .secondary-stage {
+  display: flex;
+  width: 100%;
+  height: var(--h-subsplit);
+  flex: 0 0 var(--h-subsplit);
+  min-height: 130px;
+  max-height: 75%;
+}
+#sub-sash { display: none; }
+.center-host.split-right #sub-sash {
+  display: block;
+  flex: 0 0 5px;
+  width: 5px;
+  height: auto;
+  cursor: col-resize;
+}
+.center-host.split-bottom #sub-sash {
+  display: block;
+  flex: 0 0 5px;
+  width: 100%;
+  height: 5px;
+  cursor: row-resize;
+}
+
+.tab-view { display: none; }
+.tab-view.active, .sub-grid-stack {
+  display: grid;
+  gap: var(--yh-gap);
+  align-content: start;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Copy-Safe Wrapped Code / Diff / Shell Block
+   ========================================================================== */
+.code-panel {
+  border: 1px solid var(--yh-border);
+  background: var(--yh-bg-code);
+  margin: 0;
+  min-width: 0;
+}
+.code-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--yh-bg-raised);
+  border-bottom: 1px solid var(--yh-border);
+  font-size: 11.5px;
+}
+.code-body {
+  padding: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.c-line {
+  display: grid;
+  grid-template-columns: 9.5ch minmax(0, 1fr) auto;
+  padding: 2px 10px 2px 0;
+}
+.c-line::before {
+  content: attr(data-ln) " " attr(data-sig);
+  color: var(--yh-fg-dim);
+  text-align: right;
+  padding-right: 1ch;
+  border-right: 1px solid var(--yh-border);
+  margin-right: 1ch;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.c-txt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+}
+.c-line.add { background: var(--yh-ok-bg); color: var(--yh-ok); }
+.c-line.add::before { color: var(--yh-ok); }
+.c-line.del { background: var(--yh-ng-bg); color: var(--yh-ng); }
+.c-line.del::before { color: var(--yh-ng); }
+.c-line.warn { background: var(--yh-warn-bg); color: var(--yh-warn); }
+.c-line.warn::before { color: var(--yh-warn); }
+.c-line.cmd { background: var(--yh-accent-soft); color: var(--yh-fg-strong); font-weight: 600; }
+.c-line.cmd::before { color: var(--yh-accent); font-weight: 700; }
+
+/* Cards & Tables (Zero margin double-stacking: unified --yh-gap = 10px everywhere) */
+.box-card {
+  border: 1px solid var(--yh-border);
+  background: var(--yh-bg-surface);
+  padding: 10px 12px;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.box-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--yh-border);
+}
+
+.fixed-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 1px solid var(--yh-border);
+  font-size: 12px;
+}
+.fixed-table td yh-status,
+.fixed-table td yh-toggle,
+.fixed-table td yh-button {
+  max-width: 100%;
+  flex-shrink: 1;
+}
+.fixed-table th, .fixed-table td {
+  border-bottom: 1px solid var(--yh-border);
+  border-right: 1px solid var(--yh-border);
+  padding: 5px 8px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fixed-table th {
+  background: var(--yh-bg-raised);
+  color: var(--yh-accent);
+  font-weight: 700;
+  position: relative;
+  user-select: none;
+}
+.th-grip {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+.th-grip:hover, .th-grip.dragging {
+  background: var(--yh-accent);
+}
+
+.yh-ctrl {
+  width: var(--yh-w-ctrl);
+  flex: 0 0 var(--yh-w-ctrl);
+  height: 26px;
+  padding: 0 7px;
+  font-size: 12px;
+  background: var(--yh-bg-code);
+  border: 1px solid var(--yh-border-strong);
+  color: var(--yh-fg-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cfg-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--yh-w-ctrl);
+  align-items: center;
+  gap: 10px;
+}
+.wrap-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+/* HTML Sandbox Preview Frame */
+.html-preview-box {
+  border: 1px solid var(--yh-border);
+  background: var(--yh-bg-app);
+  padding: 12px;
+}
+
+/* Right Column Cards */
+.r-sec {
+  padding: 10px 11px;
+  border-bottom: 1px solid var(--yh-border);
+}
+
+/* Bottom Status Bar */
+.statusbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 4px 12px;
+  background: var(--yh-bg-rail);
+  border-top: 1px solid var(--yh-border);
+  font-size: 11px;
+  color: var(--yh-fg-muted);
+}
+.sb-group { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+
+/* Modal Overlay (Component Demo) */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 18, 0.72);
+  place-items: center;
+  z-index: 50;
+}
+.modal-backdrop.open { display: grid; }
+.modal-win {
+  width: min(540px, 92vw);
+  background: var(--yh-bg-surface);
+  border: 1px solid var(--yh-accent);
+  padding: 14px 16px;
+}
+</style>
+</head>
+<body>
+
+<div class="workbench">
+  <!-- TOP BAR: Orochi Logo + Multi-Window Indicator + Tokyo Night Dark/Light + 8 Color Themes -->
+  <header class="topbar">
+    <div class="brand-cluster">
+      <yh-orochi-logo size="28"></yh-orochi-logo>
+      <span class="brand-name">YamataHub</span>
+      <span class="fork-badge" id="window-role-badge">MAIN WINDOW</span>
+      <span style="color:var(--yh-fg-dim);font-size:11px">Font: Cascadia Mono (0/O · 1/I/l)</span>
+    </div>
+
+    <div class="top-controls">
+      <!-- Window Fork, Right/Bottom Split & Settings Action (Equal-width 116px buttons) -->
+      <yh-button variant="soft" id="fork-win-btn" title="現在の表示対象を別ブラウザウインドウへ分岐（テーマ・状態リアルタイム同期）">⧉ 別窓分岐</yh-button>
+      <yh-button variant="ghost" id="split-right-btn" title="中央作業領域の右側へサブペインを分岐">▥ 右へ分岐</yh-button>
+      <yh-button variant="ghost" id="split-bottom-btn" title="中央作業領域の下側へサブペイン（Shell等）を分岐">▤ 下へ分岐</yh-button>
+      <yh-button variant="ghost" id="open-settings-btn" title="YamataHub / YamataUI 設定画面を開く">⚙ 設定画面</yh-button>
+
+      <!-- Base Polarity: Tokyo Night Dark / Light ONLY -->
+      <div class="ctrl-box">
+        <span class="ctrl-lbl">Tokyo Night:</span>
+        <button type="button" class="seg-btn active" data-set-mode="dark">Dark</button>
+        <button type="button" class="seg-btn" data-set-mode="light">Light</button>
+      </div>
+
+      <!-- Color Theme: Default + Monochrome/Red/Purple/Green/Blue/Yellow/Orange/Gaming (color-only) -->
+      <div class="ctrl-box">
+        <span class="ctrl-lbl">Color:</span>
+        <button type="button" class="swatch active" data-set-accent="default" title="Tokyo Default" style="background:#7aa2f7"></button>
+        <button type="button" class="swatch" data-set-accent="monochrome" title="モノクロ (Monochrome)" style="background:linear-gradient(135deg,#e4e4e7 50%,#414868 50%)"></button>
+        <button type="button" class="swatch" data-set-accent="red" title="レッド (Red)" style="background:#f7768e"></button>
+        <button type="button" class="swatch" data-set-accent="purple" title="パープル (Purple)" style="background:#bb9af7"></button>
+        <button type="button" class="swatch" data-set-accent="green" title="グリーン (Green)" style="background:#9ece6a"></button>
+        <button type="button" class="swatch" data-set-accent="blue" title="ブルー (Blue)" style="background:#2ac3de"></button>
+        <button type="button" class="swatch" data-set-accent="yellow" title="イエロー (Yellow)" style="background:#e0af68"></button>
+        <button type="button" class="swatch" data-set-accent="orange" title="オレンジ (Orange)" style="background:#ff9e64"></button>
+        <button type="button" class="swatch" data-set-accent="gaming" title="ゲーミング (色のみ滑らか変化・追加枠なし)" style="background:linear-gradient(90deg,#f7768e,#9ece6a,#7dcfff,#bb9af7)"></button>
+        <span id="accent-lbl" class="ell" style="width:10ch;font-size:11px;color:var(--yh-accent);font-weight:700;padding-left:4px">Default</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- RESIZABLE 3-COLUMN SINGLE-SCREEN COMMAND CENTER -->
+  <div class="workspace-columns" id="main-cols">
+
+    <!-- COLUMN 1: Multi-Project Switcher + Active Units/PRs + LLM Workers (All Fixed-Width Ellipsis Rows) -->
+    <aside class="col-left" id="col-left">
+      <!-- All Projects (別PJも1画面で常時監視・即分岐可能) -->
+      <div class="sec-block">
+        <div class="sec-hdr"><span>PROJECTS (別PJ横断)</span><span>4 PJ</span></div>
+
+        <div class="list-row selected" data-pj="YamataHub" title="YamataHub — コアローカル開発OS">
+          <yh-status state="RUNNING"></yh-status>
+          <span class="row-title">YamataHub</span>
+          <button type="button" class="icon-btn" onclick="forkWindow('YamataHub','tab-diff',event)" title="このPJを別ウインドウへ分岐">⧉</button>
+        </div>
+
+        <div class="list-row" data-pj="YamataUI" title="YamataUI — Tokyo Night Web Components UI基盤">
+          <yh-status state="REVIEW"></yh-status>
+          <span class="row-title">YamataUI-WebComponents-Library</span>
+          <button type="button" class="icon-btn" onclick="forkWindow('YamataUI','tab-comp',event)" title="このPJを別ウインドウへ分岐">⧉</button>
+        </div>
+
+        <div class="list-row" data-pj="Superbot-Worker" title="Superbot-Worker — Cloudflare Workers リモート実行ブリッジ">
+          <yh-status state="REMOTE"></yh-status>
+          <span class="row-title">Superbot-Cloudflare-Bridge-v2</span>
+          <button type="button" class="icon-btn" onclick="forkWindow('Superbot-Worker','tab-shell',event)" title="このPJを別ウインドウへ分岐">⧉</button>
+        </div>
+
+        <div class="list-row" data-pj="Orca-Adapter" title="Orca-Adapter — ローカルセッション連携プラグイン">
+          <yh-status state="PASS"></yh-status>
+          <span class="row-title">Orca-Session-Adapter</span>
+          <button type="button" class="icon-btn" onclick="forkWindow('Orca-Adapter','tab-spec',event)" title="このPJを別ウインドウへ分岐">⧉</button>
+        </div>
+      </div>
+
+      <!-- Tasks & Micro-PRs in Selected Project -->
+      <div class="sec-block">
+        <div class="sec-hdr"><span>TASKS / MICRO PRs</span><span id="cur-pj-tag" class="ell" style="max-width:14ch;color:var(--yh-accent)">YamataHub</span></div>
+
+        <div class="list-row selected" data-task="PR-01A" title="PR #01-A: キーワード部分一致フィルタと空文字リセット">
+          <yh-status state="ASSUMPTION"></yh-status>
+          <span class="row-title">PR-01A 検索部分一致と空文字</span>
+          <span class="w-stat muted" style="font-size:11px;color:var(--yh-fg-muted)">+40/-0</span>
+        </div>
+
+        <div class="list-row" data-task="PR-01B" title="PR #01-B: 既存カラム構成と初期ソート順序の保護">
+          <yh-status state="PASS"></yh-status>
+          <span class="row-title">PR-01B 既存表示順序の維持検査</span>
+          <span class="w-stat" style="font-size:11px;color:var(--yh-ok)">+19/-0</span>
+        </div>
+
+        <div class="list-row" data-task="PR-01C" title="PR #01-C: 再起動後の検索クエリ復元と過剰テスト削減">
+          <yh-status state="VERIFYING"></yh-status>
+          <span class="row-title">PR-01C 再起動後の条件復元処理</span>
+          <span class="w-stat" style="font-size:11px;color:var(--yh-warn)">+28/-1</span>
+        </div>
+
+        <div class="list-row" data-task="PR-02A" title="PR #02-A: リポジトリ外スナップショットと短時間ファイルロック">
+          <yh-status state="FAIL"></yh-status>
+          <span class="row-title">PR-02A 外部状態ロック競合試験</span>
+          <span class="w-stat" style="font-size:11px;color:var(--yh-ng)">retry 1</span>
+        </div>
+      </div>
+
+      <!-- Active LLM / Worker Roster -->
+      <div class="sec-block" style="border-bottom:none">
+        <div class="sec-hdr"><span>LLM / WORKER STATUS</span><span>5 HEADS</span></div>
+
+        <div class="list-row" title="codex -m gpt-6.2-sol (ローカル高速実装担当)">
+          <yh-status state="RUNNING"></yh-status>
+          <span class="row-title">codex:gpt-6.2-sol</span>
+          <span style="font-size:11px;color:var(--yh-fg-muted)">PR-01C</span>
+        </div>
+        <div class="list-row" title="codex -m gpt-6.1-terra (テスト・境界検証担当)">
+          <yh-status state="IDLE"></yh-status>
+          <span class="row-title">codex:gpt-6.1-terra</span>
+          <span style="font-size:11px;color:var(--yh-fg-muted)">standby</span>
+        </div>
+        <div class="list-row" title="codex -m gpt-6.3-astra (設計・重大変更監査担当)">
+          <yh-status state="IDLE"></yh-status>
+          <span class="row-title">codex:gpt-6.3-astra</span>
+          <span style="font-size:11px;color:var(--yh-fg-muted)">audit</span>
+        </div>
+        <div class="list-row" title="superbot-bridge (リモート反復実行ブリッジ)">
+          <yh-status state="REMOTE"></yh-status>
+          <span class="row-title">superbot-cloudflare-worker</span>
+          <span style="font-size:11px;color:var(--yh-info)">poll#2</span>
+        </div>
+        <div class="list-row" title="human (UNIT.md 完全オフライン即時引き継ぎ準備完了)">
+          <yh-status state="READY"></yh-status>
+          <span class="row-title">human (UNIT.md 同期済)</span>
+          <span style="font-size:11px;color:var(--yh-ok)">0-AI OK</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- DRAGGABLE SASH 1 (Left <-> Center) -->
+    <div class="col-sash" id="sash-left" title="ドラッグして左カラム幅を調整"></div>
+
+    <!-- COLUMN 2: Unified Work Area (Fixed-ch Header + Diff / Shell / HTML / Spec / UI Components Tabs) -->
+    <main class="col-center">
+      <!-- Equal-Width Fixed-Cell Metadata Bar (Never wobbles regardless of text length; overflows with ...) -->
+      <div class="work-strip">
+        <div class="kv-bar">
+          <div class="kv-cell" title="Project: YamataHub"><span class="kv-k">PROJECT</span><span class="kv-v" id="kv-pj">YamataHub</span></div>
+          <div class="kv-cell" title="Target: PR-01A 検索部分一致と空文字リセット実装"><span class="kv-k">WORK</span><span class="kv-v" id="kv-work">PR-01A 検索部分一致と空文字リセット実装</span></div>
+          <div class="kv-cell" title="Executor: codex:gpt-6.2-sol (wt/U01-A02)"><span class="kv-k">EXECUTOR</span><span class="kv-v">codex:gpt-6.2-sol (wt/U01-A02)</span></div>
+          <div class="kv-cell" title="Digest: sha256:7d92e1O0Il1_a91f04c88b2e"><span class="kv-k">DIGEST</span><span class="kv-v">sha256:7d92e1O0Il1_a91f04c</span></div>
+          <div class="kv-cell" title="Intent: 一覧に検索機能を追加して。既存の並び順は変えず、検索条件は再起動しても保持してほしい"><span class="kv-k">INTENT</span><span class="kv-v wide">一覧に検索機能を追加して。既存の並び順は変えず、検索条件は再起動しても保持してほしい</span></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <yh-status state="ASSUMPTION"></yh-status>
+            <span style="font-size:11.5px;color:var(--yh-warn)">AI推測 1件（大文字/小文字無視）の人間確認待ち</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <yh-button variant="ghost" id="takeover-btn" title="人間による作業の開始または解除">巻き取り</yh-button><span id="takeover-state" aria-live="polite">自動作業中</span>
+            <yh-button variant="danger" onclick="notify('C-001 を差し戻し、codex:gpt-6.2-sol へ再試行指示を送りました')" title="差戻し (Reject)">差戻し</yh-button>
+            <yh-button variant="solid" onclick="notify('C-001 を承認！仮合体ルーム再検査へ進みます')" title="小分けPR承認 (Approve)">PR承認</yh-button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Output Format Tabs: Diff / Shell / HTML / Spec / UI Components -->
+      <div class="pane-tabbar">
+        <div class="tab-list" id="primary-tabs">
+          <button type="button" class="tab-item" data-tab="tab-board">タスク状況</button>
+          <button type="button" class="tab-item active" data-tab="tab-diff" title="コード差分とテスト過不足検品">01. Diff</button>
+          <button type="button" class="tab-item" data-tab="tab-shell" title="シェル実行ログ・コマンド出力">02. Shell</button>
+          <button type="button" class="tab-item" data-tab="tab-html" title="HTMLプレビューとHTMLソース出力">03. HTML</button>
+          <button type="button" class="tab-item" data-tab="tab-spec" title="現在有効な正式仕様台帳 SPEC.md">04. Spec</button>
+          <button type="button" class="tab-item" data-tab="tab-comp" title="YamataUI 全Web Components・ステータス・ロゴ見本">05. UI部品</button>
+          <button type="button" class="tab-item" data-tab="tab-settings" title="アダプタ・トークン上限・検疫・表示設定">06. 設定</button>
+        </div>
+        <div style="display:flex;gap:4px;padding-bottom:3px">
+          <yh-button variant="ghost" onclick="forkCurrentTab()" title="今開いているタブを別ウインドウとして切り出す">⧉ タブ分岐</yh-button>
+        </div>
+      </div>
+
+      <!-- Stage Container (Supports In-Window Draggable 2-Pane Split!) -->
+      <div class="center-host" id="center-host">
+        <div class="primary-stage" id="primary-stage">
+
+          <section class="tab-view" id="tab-board">
+            <div class="box-card"><div class="box-hdr"><strong>タスク状況</strong></div>
+              <div class="task-board">
+                <div><strong>確認待ち</strong><button type="button" data-board-task="PR-01A">PR-01A 検索部分一致と空文字</button></div>
+                <div><strong>検証中</strong><button type="button" data-board-task="PR-01C">PR-01C 再起動後の条件復元処理</button></div>
+                <div><strong>対応待ち</strong><button type="button" data-board-task="PR-02A">PR-02A 外部状態ロック競合試験</button></div>
+                <div><strong>完了</strong><button type="button" data-board-task="PR-01B">PR-01B 既存表示順序の維持検査</button></div>
+              </div>
+            </div>
+          </section>
+          <!-- TAB 01: DIFF (Copy-Safe ::before Gutter + Wrapped Lines + Test Adequacy) -->
+          <section class="tab-view active" id="tab-diff">
+            <div class="box-card">
+              <div class="box-hdr">
+                <strong>[C-001] 仕様解釈（推測ラベル）と入出力具体例チェック</strong>
+                <span style="font-size:11px;color:var(--yh-ok)">本体 +16行 / テスト +24行 (過不足バランス適正)</span>
+              </div>
+              <table class="fixed-table">
+                <colgroup>
+                  <col style="width:16%">
+                  <col style="width:22%">
+                  <col style="width:42%">
+                  <col style="width:20%">
+                </colgroup>
+                <thead>
+                  <tr><th>根拠区分</th><th>入力ケース</th><th>期待される外部挙動 (超える場合は...省略)</th><th>対応テスト</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><yh-status state="PASS"></yh-status></td>
+                    <td title='query = "商事"'>query = "商事"</td>
+                    <td title='"ABC商事" が一致して一覧に残る'>[明示] "ABC商事" が一致して一覧に残る</td>
+                    <td title="test_partial_match (PASS)">test_partial_match</td>
+                  </tr>
+                  <tr>
+                    <td><yh-status state="PASS"></yh-status></td>
+                    <td title='query = "" (空文字)'>query = "" (空文字)</td>
+                    <td title="全10件が元の並び順のまま表示される">[境界] 全10件が元の並び順のまま表示される</td>
+                    <td title="test_empty_reset (PASS)">test_empty_reset</td>
+                  </tr>
+                  <tr>
+                    <td><yh-status state="ASSUMPTION"></yh-status></td>
+                    <td title='query = "abc" (小文字)'>query = "abc" (小文字)</td>
+                    <td title="[AI推測] 大文字の 'ABC商事' にも一致させる（仕様確認待ち）">[AI推測] 大文字の 'ABC商事' にも一致させる（仕様確認待ち）</td>
+                    <td title="test_case_insensitive">test_case_insensitive</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Copy-safe Implementation Diff -->
+            <div class="code-panel">
+              <div class="code-hdr">
+                <span>本体コード差分: <code>src/list/filter.ts</code> （マウス選択コピーで行番号と <code>+</code> は一切混入しません・自動折り返し）</span>
+                <yh-button variant="ghost" onclick="copyCodeBlock('diff-impl-code')">コードCopy</yh-button>
+              </div>
+              <div class="code-body" id="diff-impl-code">
+                <div class="c-line" data-ln="010" data-sig=" "><span class="c-txt">export function filterItems(items: readonly ListItem[], rawQuery: string): ListItem[] {</span></div>
+                <div class="c-line del" data-ln="011" data-sig="-"><span class="c-txt">  return items;</span></div>
+                <div class="c-line add" data-ln="012" data-sig="+"><span class="c-txt">  const needle = rawQuery.trim().toLowerCase(); // 判別テスト: 1Il| vs 0Oo</span></div>
+                <div class="c-line add" data-ln="013" data-sig="+"><span class="c-txt">  if (needle.length === 0) return [...items];</span></div>
+                <div class="c-line add" data-ln="014" data-sig="+"><span class="c-txt">  return items.filter((item) =&gt; item.displayName.toLowerCase().includes(needle) || item.codeId.toLowerCase().includes(needle));</span></div>
+                <div class="c-line" data-ln="015" data-sig=" "><span class="c-txt">}</span></div>
+              </div>
+            </div>
+
+            <!-- Copy-safe Test Diff -->
+            <div class="code-panel">
+              <div class="code-hdr">
+                <span>テストコード差分: <code>tests/list_filter.test.ts</code> （本体と分離表示・過剰テスト検知対応）</span>
+                <yh-button variant="ghost" onclick="copyCodeBlock('diff-test-code')">テストCopy</yh-button>
+              </div>
+              <div class="code-body" id="diff-test-code">
+                <div class="c-line add" data-ln="008" data-sig="+"><span class="c-txt">test("C-001: partial match, empty reset, and case-insensitive match", () =&gt; {</span></div>
+                <div class="c-line add" data-ln="009" data-sig="+"><span class="c-txt">  expect(filterItems(SEED_ITEMS, "商事").map((x) =&gt; x.codeId)).toEqual(["ID_1Il_0O"]);</span></div>
+                <div class="c-line add" data-ln="010" data-sig="+"><span class="c-txt">  expect(filterItems(SEED_ITEMS, "")).toHaveLength(10);</span></div>
+                <div class="c-line warn" data-ln="011" data-sig="?"><span class="c-txt">  expect(filterItems(SEED_ITEMS, "abc")).toHaveLength(1); // [AI推測: 大文字小文字無視]</span></div>
+                <div class="c-line add" data-ln="012" data-sig="+"><span class="c-txt">});</span></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 02: SHELL (Copy-safe $ prompt & timestamp gutter + automatic line wrap) -->
+          <section class="tab-view" id="tab-shell">
+            <div class="code-panel">
+              <div class="code-hdr">
+                <span>Shell / Gate 実行出力（<code>$</code> や時刻ガターは別要素のためコマンド・出力のみ綺麗にコピペ可能・自動折り返し）</span>
+                <yh-button variant="ghost" onclick="copyCodeBlock('shell-log-code')">ログCopy</yh-button>
+              </div>
+              <div class="code-body" id="shell-log-code">
+                <div class="c-line cmd" data-ln="23:01" data-sig="$"><span class="c-txt">yamata gate PR-01A --verify-all --check-authorization</span></div>
+                <div class="c-line" data-ln="23:01" data-sig="│"><span class="c-txt">[STATIC QUARANTINE] input_digest=sha256:7d92e1O0Il1 MATCH | unauthorized_paths=0 | dependency_lock=CLEAN</span></div>
+                <div class="c-line cmd" data-ln="23:01" data-sig="$"><span class="c-txt">cargo test --package yamata-list --test chk_list_unit -- --nocapture</span></div>
+                <div class="c-line add" data-ln="23:01" data-sig="✔"><span class="c-txt">running 3 tests: test_partial_match ... ok | test_empty_reset ... ok | test_case_insensitive ... ok (min_executed_tests: 3 &gt;= 3 PASS)</span></div>
+                <div class="c-line warn" data-ln="23:01" data-sig="!"><span class="c-txt">[GATE RESULT] Technical checks PASSED, holding at REVIEW because Clause C-001 contains 1 unconfirmed assumption ("case-insensitive").</span></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 03: HTML (Rendered Preview + Copy-safe Wrapped HTML Source) -->
+          <section class="tab-view" id="tab-html">
+            <div class="box-card">
+              <div class="box-hdr">
+                <strong>HTML 出力プレビュー（レポートや生成UIコンポーネントの描画確認 &amp; HTMLソース切替）</strong>
+                <div style="display:flex;gap:6px">
+                  <yh-button variant="soft" onclick="toggleHtmlMode('render')">描画表示</yh-button>
+                  <yh-button variant="ghost" onclick="toggleHtmlMode('source')">HTML表示</yh-button>
+                </div>
+              </div>
+
+              <div id="html-render-pane" class="html-preview-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--yh-border);padding-bottom:6px;margin-bottom:8px">
+                  <strong>検索プレビュー (Sandboxed HTML Surface)</strong>
+                  <yh-status state="PASS"></yh-status>
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+                  <input type="text" value="商事" style="background:var(--yh-bg-code);border:1px solid var(--yh-border-strong);padding:4px 8px;width:24ch" aria-label="検索入力プレビュー">
+                  <span style="color:var(--yh-fg-muted);align-self:center">一致: 1 / 10 件（順序維持OK）</span>
+                </div>
+                <table class="fixed-table">
+                  <colgroup><col style="width:18%"><col style="width:64%"><col style="width:18%"></colgroup>
+                  <thead><tr><th>ID</th><th>表示名</th><th>状態</th></tr></thead>
+                  <tbody><tr><td>ID_1Il_0O</td><td>株式会社 ABC商事（東京本社・長文名称でも枠幅は固定され末尾が省略されます...）</td><td>ACTIVE</td></tr></tbody>
+                </table>
+              </div>
+
+              <div id="html-source-pane" class="code-panel" style="display:none;margin-top:8px;margin-bottom:0">
+                <div class="code-hdr">
+                  <span>生成 HTML ソース（行番号抜きでそのままコピペ可能・自動折り返し）</span>
+                  <yh-button variant="ghost" onclick="copyCodeBlock('html-raw-lines')">HTMLCopy</yh-button>
+                </div>
+                <div class="code-body" id="html-raw-lines">
+                  <div class="c-line" data-ln="001" data-sig=" "><span class="c-txt">&lt;section class="yh-search-bar" data-clause="C-001"&gt;</span></div>
+                  <div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">  &lt;input type="search" name="q" placeholder="名前で部分一致検索..." value="商事" /&gt;</span></div>
+                  <div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt">  &lt;output data-testid="count"&gt;1 / 10&lt;/output&gt;</span></div>
+                  <div class="c-line" data-ln="004" data-sig=" "><span class="c-txt">&lt;/section&gt;</span></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 04: LIVING SPEC -->
+          <section class="tab-view" id="tab-spec">
+            <div class="box-card">
+              <div class="box-hdr">
+                <strong>現在の正式仕様台帳（<code>SPEC.md</code> / 廃止済み旧仕様を自動除外した最新状態）</strong>
+                <yh-status state="PASS"></yh-status>
+              </div>
+              <table class="fixed-table">
+                <colgroup>
+                  <col style="width:11%">
+                  <col style="width:17%">
+                  <col style="width:42%">
+                  <col style="width:16%">
+                  <col style="width:14%">
+                </colgroup>
+                <thead>
+                  <tr><th>条項ID</th><th>機能領域</th><th>現在有効な仕様文（長文は等幅...省略）</th><th>保証テスト</th><th>状態</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>C-001</td>
+                    <td>list/search</td>
+                    <td title="キーワード部分一致で一覧を絞り込み、空文字時は全件表示に戻す">キーワード部分一致で一覧を絞り込み、空文字時は全件表示に戻す</td>
+                    <td>chk-list-unit</td>
+                    <td><yh-status state="ASSUMPTION"></yh-status></td>
+                  </tr>
+                  <tr>
+                    <td>C-002</td>
+                    <td>list/order</td>
+                    <td title="既存の列構成および初期ロード時の並び順を変更しない">既存の列構成および初期ロード時の並び順を変更しない</td>
+                    <td>chk-order-reg</td>
+                    <td><yh-status state="PASS"></yh-status></td>
+                  </tr>
+                  <tr>
+                    <td>C-042</td>
+                    <td>list/persist</td>
+                    <td title="検索条件を保存しアプリ再起動時に復元する（旧C-003を上書き更新）">検索条件を保存しアプリ再起動時に復元する（旧C-003を上書き更新）</td>
+                    <td>chk-persist</td>
+                    <td><yh-status state="VERIFYING"></yh-status></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- TAB 05: YAMATA-UI FULL COMPONENT CATALOG & LOGO / FONT / STATUS SHOWCASE -->
+          <section class="tab-view" id="tab-comp">
+            <!-- 1. Orochi Logo & Cascadia Mono Proof -->
+            <div class="box-card">
+              <div class="box-hdr">
+                <strong>① ヤマタノオロチ（八岐大蛇）ロゴ &amp; Cascadia Mono 判別性 (`1Il|` / `0Oo`)</strong>
+                <span style="font-size:11px;color:var(--yh-fg-muted)">角丸0px・境界完全追従</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+                <div style="display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--yh-bg-code);border:1px solid var(--yh-border)">
+                  <yh-orochi-logo size="68"></yh-orochi-logo>
+                  <yh-orochi-logo size="40"></yh-orochi-logo>
+                  <yh-orochi-logo size="24"></yh-orochi-logo>
+                </div>
+                <div style="flex:1;min-width:260px">
+                  <div style="font-size:17px;padding:6px 10px;background:var(--yh-bg-code);border:1px solid var(--yh-border);color:var(--yh-fg-strong);margin-bottom:6px">
+                    <span style="color:var(--yh-accent);font-weight:700">1Il|</span> vs <span style="color:var(--yh-ok);font-weight:700">0Oo</span> ｜ <code>sha256:1Il0O_8B5S2Z</code> ｜ <code>{}[]()</code>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--yh-fg-muted)">Cascadia Mono により数字 <code>1</code>・大文字 <code>I</code>・小文字 <code>l</code>・斜線入り <code>0</code>・英字 <code>O</code> が一目で区別でき、角丸0pxにより全ボーダーがドット単位で一致します。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. All Status Badges (Short 3-5 char codes inside equal 9.5ch fixed width — zero truncation!) -->
+            <div class="box-card">
+              <div class="box-hdr">
+                <strong>② 短縮ステータス一覧 (`&lt;yh-status&gt;` — 全12種すべて `9.5ch` 等幅に完全収容・見切れゼロ)</strong>
+                <span style="font-size:11px;color:var(--yh-fg-muted)">最大5文字＋1文字記号に統一</span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <yh-status state="IDLE"></yh-status>
+                <yh-status state="READY"></yh-status>
+                <yh-status state="RUNNING"></yh-status>
+                <yh-status state="REMOTE"></yh-status>
+                <yh-status state="VERIFYING"></yh-status>
+                <yh-status state="ASSUMPTION"></yh-status>
+                <yh-status state="REVIEW"></yh-status>
+                <yh-status state="PASS"></yh-status>
+                <yh-status state="FAIL"></yh-status>
+                <yh-status state="STALE"></yh-status>
+                <yh-status state="TAKEOVER"></yh-status>
+                <yh-status state="OFFLINE"></yh-status>
+              </div>
+            </div>
+
+            <!-- 3. Equal-Width Buttons (14ch), Inputs/Selects/Toggles (18ch) -->
+            <div class="wrap-grid-2">
+              <div class="box-card">
+                <div class="box-hdr"><strong>③ 等幅ボタン (`14ch` 統一)・等幅入力/選択/トグル (`18ch` 統一)</strong></div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px">
+                  <yh-button variant="solid">Solid実行</yh-button>
+                  <yh-button variant="soft">Soft承認</yh-button>
+                  <yh-button variant="ghost">Ghost詳細</yh-button>
+                  <yh-button variant="danger">Danger拒否</yh-button>
+                  <yh-button variant="soft" onclick="document.getElementById('demo-modal').classList.add('open')">Modal確認</yh-button>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                  <input type="text" class="yh-ctrl" placeholder="等幅入力 (164px)...">
+                  <select class="yh-ctrl">
+                    <option>codex:6.2-sol</option>
+                    <option>codex:6.1-terra</option>
+                    <option>superbot-ext</option>
+                  </select>
+                  <yh-toggle label="AutoGate" checked></yh-toggle>
+                </div>
+              </div>
+
+              <div class="box-card">
+                <div class="box-hdr"><strong>④ 等幅省略フィールド (`...`) &amp; プログレスバー</strong></div>
+                <div style="display:grid;gap:6px;margin-bottom:8px">
+                  <div class="kv-cell" style="width:100%">
+                    <span class="kv-k">SHORT</span>
+                    <span class="kv-v" style="flex:1;width:auto">短い文字</span>
+                  </div>
+                  <div class="kv-cell" style="width:100%" title="どれだけ長い説明文やファイルパスが入っても表記欄の幅は絶対に伸びず末尾が...で省略されます">
+                    <span class="kv-k">LONG_TXT</span>
+                    <span class="kv-v" style="flex:1;width:auto">どれだけ長い説明文やファイルパスが入っても表記欄の幅は絶対に伸びず末尾が...で省略されます</span>
+                  </div>
+                </div>
+                <yh-progress label="Weekly Token Budget (agy + codex)" value="14" max="50"></yh-progress>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 06: SETTINGS SCREEN (Adapters / Token Guard / Security Gate / UI Layout) -->
+          <section class="tab-view" id="tab-settings">
+            <div class="box-card">
+              <div class="box-hdr">
+                <strong>① 実行アダプタ &amp; LLM 委譲設定（テーブル境界線をドラッグして列幅変更可能）</strong>
+                <div style="display:flex;gap:6px">
+                  <yh-button variant="ghost" onclick="resetLayouts()">列幅リセット</yh-button>
+                  <yh-button variant="solid" onclick="notify('設定を .yamata/project.toml へ保存しました')">設定を保存</yh-button>
+                </div>
+              </div>
+              <table class="fixed-table">
+                <colgroup>
+                  <col style="width:16%">
+                  <col style="width:15%">
+                  <col style="width:23%">
+                  <col style="width:25%">
+                  <col style="width:21%">
+                </colgroup>
+                <thead>
+                  <tr><th>アダプタ名</th><th>状態</th><th>既定モデル / 接続方式</th><th>コマンド / エンドポイント</th><th>有効切替</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>codex-sol</td>
+                    <td><yh-status state="READY"></yh-status></td>
+                    <td title="local-process (gpt-6.2-sol)">local-process (gpt-6.2-sol)</td>
+                    <td title="codex exec -m gpt-6.2-sol --ephemeral -">codex exec -m gpt-6.2-sol --ephemeral -</td>
+                    <td><yh-toggle label="主力実装" checked></yh-toggle></td>
+                  </tr>
+                  <tr>
+                    <td>codex-terra</td>
+                    <td><yh-status state="READY"></yh-status></td>
+                    <td title="local-process (gpt-6.1-terra)">local-process (gpt-6.1-terra)</td>
+                    <td title="codex exec -m gpt-6.1-terra --ephemeral -">codex exec -m gpt-6.1-terra --ephemeral -</td>
+                    <td><yh-toggle label="検証実装" checked></yh-toggle></td>
+                  </tr>
+                  <tr>
+                    <td>superbot-ext</td>
+                    <td><yh-status state="REMOTE"></yh-status></td>
+                    <td title="json-stdio-bridge (Pull反復)">json-stdio-bridge (Pull反復)</td>
+                    <td title="yamata-bridge-superbot --stdio">yamata-bridge-superbot --stdio</td>
+                    <td><yh-toggle label="外部委譲" checked></yh-toggle></td>
+                  </tr>
+                  <tr>
+                    <td>cf-workers</td>
+                    <td><yh-status state="IDLE"></yh-status></td>
+                    <td title="json-stdio-bridge (HTTPS)">json-stdio-bridge (HTTPS)</td>
+                    <td title="https://yamata-worker.example.workers.dev/v1">https://yamata-worker.example.workers.dev/v1</td>
+                    <td><yh-toggle label="CF委譲"></yh-toggle></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="wrap-grid-2">
+              <div class="box-card">
+                <div class="box-hdr"><strong>② 週次トークン保護 &amp; 人間レビュー設定</strong></div>
+                <div style="display:grid;gap:8px">
+                  <div class="cfg-row">
+                    <span class="ell">agy 週次トークン使用上限 (%)</span>
+                    <input type="text" class="yh-ctrl" value="50% (目標15%)" title="50% 未満 (目標 15%)">
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">Codex 週次トークン使用上限 (%)</span>
+                    <input type="text" class="yh-ctrl" value="40% 未満">
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">同一失敗の自動停止上限 (Circuit Breaker)</span>
+                    <select class="yh-ctrl">
+                      <option selected>2回で人間通知</option>
+                      <option>3回で人間通知</option>
+                      <option>初回失敗で停止</option>
+                    </select>
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">AI推測 (ASK) を含む場合は承認待ち停止</span>
+                    <yh-toggle label="推測確認" checked></yh-toggle>
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">低トークン時は人間テスト確認モード優先</span>
+                    <yh-toggle label="節約検品" checked></yh-toggle>
+                  </div>
+                </div>
+              </div>
+
+              <div class="box-card">
+                <div class="box-hdr"><strong>③ Default Deny・検疫・オフライン耐性</strong></div>
+                <div style="display:grid;gap:8px">
+                  <div class="cfg-row">
+                    <span class="ell">外部実行状態・Worktree保存先</span>
+                    <input type="text" class="yh-ctrl" value="%LOCALAPPDATA%\yh" title="%LOCALAPPDATA%\yamatahub">
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">未信頼リモート差分のテスト実行ポリシー</span>
+                    <select class="yh-ctrl">
+                      <option selected>隔離 or 人間承認</option>
+                      <option>常に人間承認</option>
+                    </select>
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">AI停止対策 UNIT.md の常時自動投影</span>
+                    <yh-toggle label="UNIT同期" checked></yh-toggle>
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">統合時に SPEC.md / spec-atlas 自動出力</span>
+                    <yh-toggle label="仕様編纂" checked></yh-toggle>
+                  </div>
+                  <div class="cfg-row">
+                    <span class="ell">過剰テスト警告しきい値 (テスト/本体比)</span>
+                    <select class="yh-ctrl">
+                      <option selected>5.0倍 超で警告</option>
+                      <option>3.0倍 超で警告</option>
+                      <option>10.0倍 超で警告</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- DRAGGABLE SASH FOR IN-WINDOW 2-PANE SPLIT -->
+        <div class="col-sash" id="sub-sash" title="ドラッグして分割幅を調整"></div>
+
+        <!-- SECONDARY SPLIT PANE (Opens when "▥ 画面内2分割" is clicked!) -->
+        <aside class="secondary-stage" id="secondary-stage">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 10px;background:var(--yh-bg-rail);border-bottom:1px solid var(--yh-border)">
+            <div style="display:flex;align-items:center;gap:6px">
+              <strong style="font-size:11.5px;color:var(--yh-accent)">分岐サブペイン:</strong>
+              <select id="sub-pane-select" style="width:18ch;height:24px;background:var(--yh-bg-surface);border:1px solid var(--yh-border);padding:2px 6px;font-size:11px">
+                <option value="tab-shell" selected>02. Shell</option>
+                <option value="tab-html">03. HTML</option>
+                <option value="tab-spec">04. Spec</option>
+                <option value="tab-diff">01. Diff</option>
+                <option value="tab-settings">06. 設定</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button type="button" class="icon-btn" onclick="openSplit('right')" title="右ペイン配置へ切替">▥</button>
+              <button type="button" class="icon-btn" onclick="openSplit('bottom')" title="下ペイン配置へ切替">▤</button>
+              <button type="button" class="icon-btn" onclick="openSplit('none')" title="サブペインを閉じる">✕</button>
+            </div>
+          </div>
+          <div id="sub-pane-content" style="padding:10px;overflow-y:auto;flex:1;min-height:0"></div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- DRAGGABLE SASH 2 (Center <-> Right) -->
+    <div class="col-sash" id="sash-right" title="ドラッグして右カラム幅を調整"></div>
+
+    <!-- COLUMN 3: Gate Status, 4-Permission Matrix, Token Guard & Action Log -->
+    <aside class="col-right" id="col-right">
+      <div class="r-sec" style="display:flex;align-items:center;gap:10px">
+        <yh-orochi-logo size="42"></yh-orochi-logo>
+        <div style="min-width:0">
+          <div class="ell" style="font-weight:700;color:var(--yh-fg-strong)">八岐大蛇統合コンソール</div>
+          <div class="ell" style="font-size:11px;color:var(--yh-fg-muted)">全PJ・LLM・Diff・Shell 1画面完結</div>
+        </div>
+      </div>
+
+      <div class="r-sec">
+        <div class="sec-hdr"><span>GATE &amp; PERMISSIONS</span><yh-status state="PASS"></yh-status></div>
+        <div style="display:grid;gap:5px;font-size:11.5px">
+          <div class="kv-cell" style="width:100%"><span class="kv-k">WRITE</span><span class="kv-v" style="flex:1;width:auto" title="src/list/** (違反 0件)">src/list/** (違反 0件)</span></div>
+          <div class="kv-cell" style="width:100%"><span class="kv-k">EXPORT</span><span class="kv-v" style="flex:1;width:auto" title="src/list/**, src/types/**">src/list/**, src/types/**</span></div>
+          <div class="kv-cell" style="width:100%"><span class="kv-k">CHECKS</span><span class="kv-v" style="flex:1;width:auto" title="chk-list-unit (3/3 PASS)">chk-list-unit (3/3 PASS)</span></div>
+          <div class="kv-cell" style="width:100%"><span class="kv-k">OFFLINE</span><span class="kv-v" style="flex:1;width:auto;color:var(--yh-ok)" title="UNIT.md 最新同期済み">UNIT.md 最新同期済み</span></div>
+        </div>
+      </div>
+
+      <div class="r-sec">
+        <div class="sec-hdr"><span>TOKEN GUARD (週次予算監視)</span><span>SAFE</span></div>
+        <yh-progress label="agy (上限50% / Codex委譲で温存)" value="6" max="50"></yh-progress>
+        <div style="height:6px"></div>
+        <yh-progress label="codex Sol/Terra (上限40%)" value="8" max="40"></yh-progress>
+      </div>
+
+      <div class="r-sec">
+        <div class="sec-hdr"><span>MICRO-PR QUEUE (YamataHub)</span><span>8 PRs</span></div>
+        <div style="display:grid;gap:3px;font-size:11.5px">
+          <div class="ell" title="PR-01 .yamata/ 平文スキーマ & 直接編集検知">■ PR-01 .yamata/ 平文スキーマ &amp; 編集検知</div>
+          <div class="ell" title="PR-02 外部状態スナップショット & 短時間ロック">□ PR-02 外部状態スナップショット &amp; ロック</div>
+          <div class="ell" title="PR-03 5段階 Digest Fencing (ABA完全防止)">□ PR-03 5段階 Digest Fencing (ABA防止)</div>
+          <div class="ell" title="PR-04 外部Worktree分離 & UNIT.md 引き継ぎ">□ PR-04 外部Worktree分離 &amp; UNIT.md</div>
+          <div class="ell" title="PR-05 汎用Adapter & Remote反復Bridge">□ PR-05 汎用Adapter &amp; Remote反復Bridge</div>
+          <div class="ell" title="PR-06 双方向Default Deny & 保護テストGate">□ PR-06 双方向Default Deny &amp; 保護Gate</div>
+          <div class="ell" title="PR-07 小分けLocal PR・過不足・SPEC.md">□ PR-07 小分けLocal PR・過不足・SPEC.md</div>
+          <div class="ell" title="PR-08 並列同期 & 仮合体Integration検査">□ PR-08 並列同期 &amp; 仮合体Integration検査</div>
+        </div>
+      </div>
+
+      <div class="r-sec" style="border-bottom:none;margin-top:auto">
+        <div class="sec-hdr"><span>EVENT LOG</span><span>LIVE</span></div>
+        <div id="event-msg" style="font-size:11.5px;color:var(--yh-fg-strong);white-space:pre-wrap;overflow-wrap:anywhere">&gt; カラム境界線を左右にドラッグして幅変更できます。コードやシェルは行番号・+記号なしでそのままコピペ可能です。</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- BOTTOM STATUS BAR -->
+  <footer class="statusbar">
+    <div class="sb-group">
+      <span><strong style="color:var(--yh-accent)">● YamataHub</strong> main</span>
+      <span>columns: <code id="col-width-readout">280px | flex | 316px</code></span>
+      <span>windows: <code id="win-sync-readout">BroadcastChannel synced</code></span>
+    </div>
+    <div class="sb-group">
+      <span id="theme-readout">Tokyo Night Dark · Default</span>
+      <span style="color:var(--yh-ok)">AI-Blackout Ready (UNIT.md)</span>
+    </div>
+  </footer>
+</div>
+
+<!-- MODAL COMPONENT DEMO -->
+<div class="modal-backdrop" id="demo-modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal-win">
+    <div class="box-hdr">
+      <strong>&lt;yh-modal&gt; 確認ダイアログ（角丸0px・Tokyo Night準拠）</strong>
+      <button type="button" class="icon-btn" onclick="document.getElementById('demo-modal').classList.remove('open')">✕</button>
+    </div>
+    <p style="margin:0 0 12px;font-size:12.5px">AI推測項目（大文字・小文字を区別しない検索）を正式仕様として追認し、<code>SPEC.md</code> を更新しますか？</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <yh-button variant="ghost" onclick="document.getElementById('demo-modal').classList.remove('open')">キャンセル</yh-button>
+      <yh-button variant="solid" onclick="document.getElementById('demo-modal').classList.remove('open');notify('推測仕様を正式承認し SPEC.md へ反映しました')">承認確定</yh-button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   YamataUI Web Components Definitions (0px Sharp Corners, Equal-Width Slots)
+   ========================================================================== */
+class YhOrochiLogo extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: 'open' });
+    const sz = Number(this.getAttribute('size') || 28);
+    const specs = [
+      { deg: -98, len: 23.5, outer: true },
+      { deg: -70, len: 26.0, outer: true },
+      { deg: -42, len: 28.5, outer: false },
+      { deg: -14, len: 30.5, outer: false },
+      { deg:  14, len: 30.5, outer: false },
+      { deg:  42, len: 28.5, outer: false },
+      { deg:  70, len: 26.0, outer: true },
+      { deg:  98, len: 23.5, outer: true }
+    ];
+    const cy = 41;
+    const serpents = specs.map(({ deg, len, outer }) => {
+      const cls = outer ? 'outer' : 'inner';
+      const tipY = cy - len;
+      const neckEnd = tipY + 7.2;
+      const bend = deg < 0 ? -3.8 : 3.8;
+      return `
+        <g transform="rotate(${deg} 32 ${cy})">
+          <path class="neck ${cls}" d="M 32 ${cy - 6.5} C ${32 - bend} ${cy - len * 0.45}, ${32 + bend} ${cy - len * 0.72}, 32 ${neckEnd}" />
+          <path class="head ${cls}" d="M 32 ${tipY} L 35.8 ${tipY + 4.8} L 34.1 ${tipY + 8.9} L 32 ${tipY + 7.4} L 29.9 ${tipY + 8.9} L 28.2 ${tipY + 4.8} Z" />
+          <circle class="eye" cx="32" cy="${tipY + 4.6}" r="1.05" />
+        </g>
+      `;
+    }).join('');
+
+    root.innerHTML = `
+      <style>
+        :host { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+        svg { width: ${sz}px; height: ${sz}px; display: block; }
+        .badge-bg { fill: var(--yh-bg-code, #13141c); stroke: var(--yh-border-strong, #414868); stroke-width: 2.2; }
+        .neck { fill: none; stroke-width: 2.5; stroke-linecap: square; }
+        .neck.inner { stroke: var(--yh-accent, #7aa2f7); }
+        .neck.outer { stroke: var(--yh-accent-2, #bb9af7); }
+        .head.inner { fill: var(--yh-accent, #7aa2f7); }
+        .head.outer { fill: var(--yh-accent-2, #bb9af7); }
+        .eye { fill: var(--yh-ng, #f7768e); }
+        .coil-outer { fill: var(--yh-bg-surface, #1f2335); stroke: var(--yh-accent, #7aa2f7); stroke-width: 2.4; }
+        .coil-inner { fill: var(--yh-accent-2, #bb9af7); }
+        .tail-arc { fill: none; stroke: var(--yh-accent-2, #bb9af7); stroke-width: 2; opacity: 0.85; }
+      </style>
+      <svg viewBox="0 0 64 64" role="img" aria-label="YamataHub 8-Headed Orochi Crest">
+        <!-- Sharp 0px outer frame so border & corner always match 100% -->
+        <rect class="badge-bg" x="2" y="2" width="60" height="60"/>
+        <path class="tail-arc" d="M 18 53 C 25 57.5, 39 57.5, 46 53" />
+        ${serpents}
+        <polygon class="coil-outer" points="32,33 39,36 40,44 32,48 24,44 25,36" />
+        <polygon class="coil-inner" points="32,36.2 35.6,41 32,45.2 28.4,41" />
+      </svg>
+    `;
+  }
+}
+customElements.define('yh-orochi-logo', YhOrochiLogo);
+
+/* Fixed-Width (9.5ch) Short Status Badge Component — Every label fits 100% with zero clipping */
+const STATUS_MAP = {
+  IDLE:       { glyph: '-', label: 'IDLE',  desc: '待機中',           tone: 'muted' },
+  READY:      { glyph: '*', label: 'READY', desc: '準備完了',         tone: 'ok' },
+  RUNNING:    { glyph: '>', label: 'RUN',   desc: '実行中',           tone: 'accent' },
+  REMOTE:     { glyph: '^', label: 'EXT',   desc: '外部リモート実行', tone: 'info' },
+  VERIFYING:  { glyph: '~', label: 'TEST',  desc: '機械検査中',       tone: 'info' },
+  ASSUMPTION: { glyph: '?', label: 'ASK',   desc: 'AI推測・確認待ち', tone: 'warn' },
+  REVIEW:     { glyph: '!', label: 'CHECK', desc: '人間レビュー待ち', tone: 'warn' },
+  PASS:       { glyph: '+', label: 'PASS',  desc: '合格',             tone: 'ok' },
+  FAIL:       { glyph: 'x', label: 'FAIL',  desc: '不合格',           tone: 'ng' },
+  STALE:      { glyph: '#', label: 'STALE', desc: '旧世代・失効',     tone: 'warn' },
+  TAKEOVER:   { glyph: '@', label: 'HUMAN', desc: '人間巻き取り中',   tone: 'purple' },
+  OFFLINE:    { glyph: '=', label: 'OFF',   desc: 'オフライン',       tone: 'muted' }
+};
+class YhStatus extends HTMLElement {
+  static get observedAttributes() { return ['state']; }
+  connectedCallback() { this.render(); }
+  attributeChangedCallback() { this.render(); }
+  render() {
+    const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    const st = (this.getAttribute('state') || 'IDLE').toUpperCase();
+    const cfg = STATUS_MAP[st] || STATUS_MAP.IDLE;
+    root.innerHTML = `
+      <style>
+        :host { display: inline-flex; flex: 0 1 var(--yh-w-status, 82px); width: var(--yh-w-status, 82px); max-width: 100%; }
+        span {
+          display: inline-block;
+          width: 100%;
+          padding: 1px 6px;
+          font-size: 11px;
+          font-weight: 700;
+          border: 1px solid currentColor;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          box-sizing: border-box;
+        }
+        .ok     { color: var(--yh-ok);     background: var(--yh-ok-bg); }
+        .warn   { color: var(--yh-warn);   background: var(--yh-warn-bg); }
+        .ng     { color: var(--yh-ng);     background: var(--yh-ng-bg); }
+        .info   { color: var(--yh-info);   background: var(--yh-info-bg); }
+        .purple { color: var(--yh-purple); background: var(--yh-purple-bg); }
+        .accent { color: var(--yh-accent); background: var(--yh-accent-soft); }
+        .muted  { color: var(--yh-fg-muted); background: transparent; border-color: var(--yh-border-strong); }
+      </style>
+      <span class="${cfg.tone}" title="${cfg.label}: ${cfg.desc}">${cfg.glyph} ${cfg.label}</span>
+    `;
+  }
+}
+customElements.define('yh-status', YhStatus);
+
+class YhButton extends HTMLElement {
+  static get observedAttributes() { return ['variant']; }
+  connectedCallback() { this.render(); }
+  attributeChangedCallback() { this.render(); }
+  render() {
+    const root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    const variant = this.getAttribute('variant') || 'soft';
+    root.innerHTML = `
+      <style>
+        :host { display: inline-flex; flex: 0 1 var(--yh-w-btn, 116px); width: var(--yh-w-btn, 116px); max-width: 100%; }
+        button {
+          font: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          width: 100%;
+          height: 26px;
+          padding: 0 7px;
+          border: 1px solid var(--yh-border-strong);
+          cursor: pointer;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          text-align: center;
+          box-sizing: border-box;
+        }
+        button:hover { filter: brightness(1.08); border-color: var(--yh-accent); }
+        .solid  { background: var(--yh-accent); color: var(--yh-accent-fg); border-color: var(--yh-accent); }
+        .soft   { background: var(--yh-accent-soft); color: var(--yh-accent); border-color: var(--yh-accent); }
+        .ghost  { background: var(--yh-bg-surface); color: var(--yh-fg); border-color: var(--yh-border); }
+        .danger { background: var(--yh-ng-bg); color: var(--yh-ng); border-color: var(--yh-ng); }
+      </style>
+      <button type="button" class="${variant}"><slot></slot></button>
+    `;
+  }
+}
+customElements.define('yh-button', YhButton);
+
+class YhToggle extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: 'open' });
+    const lbl = this.getAttribute('label') || '';
+    let on = this.hasAttribute('checked');
+    const draw = () => {
+      root.innerHTML = `
+        <style>
+          :host { display: inline-flex; flex: 0 1 var(--yh-w-ctrl, 164px); width: var(--yh-w-ctrl, 164px); max-width: 100%; }
+          button {
+            font: inherit; font-size: 12px; cursor: pointer;
+            width: 100%; height: 26px; box-sizing: border-box;
+            display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+            padding: 0 7px; background: var(--yh-bg-code);
+            border: 1px solid ${on ? 'var(--yh-accent)' : 'var(--yh-border-strong)'};
+            color: ${on ? 'var(--yh-accent)' : 'var(--yh-fg-muted)'};
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          }
+          .txt { overflow: hidden; text-overflow: ellipsis; }
+          .box { flex: none; width: 9px; height: 9px; background: ${on ? 'var(--yh-accent)' : 'var(--yh-fg-dim)'}; }
+        </style>
+        <button type="button" title="${lbl}: ${on ? 'ON' : 'OFF'}"><span class="txt">${lbl}:${on ? 'ON' : 'OFF'}</span><span class="box"></span></button>
+      `;
+      root.querySelector('button').onclick = () => { on = !on; draw(); };
+    };
+    draw();
+  }
+}
+customElements.define('yh-toggle', YhToggle);
+
+class YhProgress extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: 'open' });
+    const lbl = this.getAttribute('label') || '';
+    const val = Number(this.getAttribute('value') || 0);
+    const max = Number(this.getAttribute('max') || 100);
+    const pct = Math.min(100, Math.round((val / max) * 100));
+    root.innerHTML = `
+      <style>
+        :host { display: block; }
+        .top { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; }
+        .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--yh-fg-muted); max-width: 26ch; }
+        .num { color: var(--yh-fg-strong); font-weight: 700; }
+        .track { height: 8px; background: var(--yh-bg-code); border: 1px solid var(--yh-border); }
+        .fill { height: 100%; width: ${pct}%; background: var(--yh-accent); }
+      </style>
+      <div class="top"><span class="lbl" title="${lbl}">${lbl}</span><span class="num">${val}% / ${max}%</span></div>
+      <div class="track"><div class="fill"></div></div>
+    `;
+  }
+}
+customElements.define('yh-progress', YhProgress);
+
+/* ==========================================================================
+   Workbench Logic:
+   - Gaming Color-Only Cycling (no extra borders!)
+   - Draggable Column Resizers (Left, Right, and Center 2-Split)
+   - Copy-Safe Pure Code Extraction
+   - Multi-Window Forking + BroadcastChannel Live Sync
+   ========================================================================== */
+(() => {
+  const html = document.documentElement;
+  const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('yamata-ui-sync-v1') : null;
+
+  const accentLabels = {
+    default: 'Default', monochrome: 'Monochrome', red: 'Red', purple: 'Purple',
+    green: 'Green', blue: 'Blue', yellow: 'Yellow', orange: 'Orange', gaming: 'Gaming'
+  };
+
+  // Gaming Mode: Smoothly shifts ONLY color variables (--yh-accent / --yh-accent-2) — ZERO extra borders!
+  let gamingTimer = 0;
+  let hue = 210;
+  function updateGamingLoop() {
+    clearInterval(gamingTimer);
+    if (html.dataset.accent !== 'gaming') {
+      html.style.removeProperty('--yh-accent');
+      html.style.removeProperty('--yh-accent-2');
+      html.style.removeProperty('--yh-accent-soft');
+      return;
+    }
+    const tick = () => {
+      hue = (hue + 2) % 360;
+      const isLight = html.dataset.mode === 'light';
+      const l = isLight ? '42%' : '72%';
+      html.style.setProperty('--yh-accent', `hsl(${hue}, 88%, ${l})`);
+      html.style.setProperty('--yh-accent-2', `hsl(${(hue + 65) % 360}, 88%, ${l})`);
+      html.style.setProperty('--yh-accent-soft', `hsla(${hue}, 88%, 60%, 0.16)`);
+    };
+    tick();
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gamingTimer = setInterval(tick, 70);
+    }
+  }
+
+  function applyTheme(mode, accent, broadcast = true) {
+    html.dataset.mode = mode;
+    html.dataset.accent = accent;
+    document.querySelectorAll('[data-set-mode]').forEach(b => b.classList.toggle('active', b.dataset.setMode === mode));
+    document.querySelectorAll('[data-set-accent]').forEach(s => s.classList.toggle('active', s.dataset.setAccent === accent));
+    document.getElementById('accent-lbl').textContent = accentLabels[accent] || accent;
+    document.getElementById('theme-readout').textContent = `Tokyo Night ${mode === 'dark' ? 'Dark' : 'Light'} · ${accentLabels[accent] || accent}`;
+    updateGamingLoop();
+    if (broadcast && bc) bc.postMessage({ type: 'theme', mode, accent });
+  }
+
+  document.querySelectorAll('[data-set-mode]').forEach(btn => {
+    btn.addEventListener('click', () => applyTheme(btn.dataset.setMode, html.dataset.accent));
+  });
+  document.querySelectorAll('[data-set-accent]').forEach(sw => {
+    sw.addEventListener('click', () => applyTheme(html.dataset.mode, sw.dataset.setAccent));
+  });
+
+  if (bc) {
+    bc.onmessage = (ev) => {
+      if (ev.data?.type === 'theme') applyTheme(ev.data.mode, ev.data.accent, false);
+      if (ev.data?.type === 'event') window.notify(`[他ウインドウ同期] ${ev.data.msg}`, false);
+    };
+  }
+
+  // Draggable Column Resizers (Pointer Capture for rock-solid dragging)
+  function bindResizer(sashId, onDelta) {
+    const sash = document.getElementById(sashId);
+    let startX = 0;
+    sash.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      startX = e.clientX;
+      sash.classList.add('dragging');
+      sash.setPointerCapture(e.pointerId);
+    });
+    sash.addEventListener('pointermove', (e) => {
+      if (!sash.classList.contains('dragging')) return;
+      const dx = e.clientX - startX;
+      startX = e.clientX;
+      onDelta(dx);
+    });
+    const stop = () => sash.classList.remove('dragging');
+    sash.addEventListener('pointerup', stop);
+    sash.addEventListener('pointercancel', stop);
+  }
+
+  let leftW = 280;
+  let rightW = 316;
+  function updateColReadout() {
+    document.getElementById('col-width-readout').textContent = `${Math.round(leftW)}px | flex | ${Math.round(rightW)}px`;
+  }
+  bindResizer('sash-left', (dx) => {
+    leftW = Math.max(190, Math.min(500, leftW + dx));
+    html.style.setProperty('--w-left', `${leftW}px`);
+    updateColReadout();
+  });
+  bindResizer('sash-right', (dx) => {
+    rightW = Math.max(210, Math.min(520, rightW - dx));
+    html.style.setProperty('--w-right', `${rightW}px`);
+    updateColReadout();
+  });
+
+  let subW = 420;
+  let subH = 240;
+  let splitMode = 'none'; // 'none' | 'right' | 'bottom'
+  (() => {
+    const sash = document.getElementById('sub-sash');
+    let startX = 0, startY = 0;
+    sash.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      startX = e.clientX;
+      startY = e.clientY;
+      sash.classList.add('dragging');
+      sash.setPointerCapture(e.pointerId);
+    });
+    sash.addEventListener('pointermove', (e) => {
+      if (!sash.classList.contains('dragging')) return;
+      const host = document.getElementById('center-host');
+      if (splitMode === 'right') {
+        const dx = e.clientX - startX;
+        startX = e.clientX;
+        subW = Math.max(220, Math.min(host.clientWidth - 240, subW - dx));
+        html.style.setProperty('--w-subsplit', `${subW}px`);
+      } else if (splitMode === 'bottom') {
+        const dy = e.clientY - startY;
+        startY = e.clientY;
+        subH = Math.max(130, Math.min(host.clientHeight - 140, subH - dy));
+        html.style.setProperty('--h-subsplit', `${subH}px`);
+      }
+    });
+    const stop = () => sash.classList.remove('dragging');
+    sash.addEventListener('pointerup', stop);
+    sash.addEventListener('pointercancel', stop);
+  })();
+
+  // Universal HTML Table Column Resizer (Stores proportional % widths so narrow split panes NEVER overflow!)
+  function attachTableResizers(root = document) {
+    root.querySelectorAll('table.fixed-table').forEach((table) => {
+      const ths = Array.from(table.querySelectorAll('thead th'));
+      if (ths.length < 2) return;
+
+      let colgroup = table.querySelector('colgroup');
+      if (!colgroup) {
+        colgroup = document.createElement('colgroup');
+        ths.forEach(() => colgroup.appendChild(document.createElement('col')));
+        table.insertBefore(colgroup, table.firstChild);
+      }
+      let cols = Array.from(colgroup.querySelectorAll('col'));
+      while (cols.length < ths.length) {
+        const c = document.createElement('col');
+        colgroup.appendChild(c);
+        cols.push(c);
+      }
+
+      ths.forEach((th, idx) => {
+        if (idx === ths.length - 1) return;
+        const old = th.querySelector('.th-grip');
+        if (old) old.remove();
+
+        const grip = document.createElement('span');
+        grip.className = 'th-grip';
+        grip.title = 'ドラッグしてテーブル列幅を調整';
+        th.appendChild(grip);
+
+        let startX = 0, wCur = 0, wNext = 0, totalW = 1;
+
+        grip.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const widths = ths.map((cell) => cell.getBoundingClientRect().width);
+          totalW = widths.reduce((a, b) => a + b, 0) || table.clientWidth || 1;
+          widths.forEach((w, i) => { cols[i].style.width = `${((w / totalW) * 100).toFixed(3)}%`; });
+          startX = e.clientX;
+          wCur = widths[idx];
+          wNext = widths[idx + 1];
+          grip.classList.add('dragging');
+          grip.setPointerCapture(e.pointerId);
+        });
+
+        grip.addEventListener('pointermove', (e) => {
+          if (!grip.classList.contains('dragging')) return;
+          const minPx = 44;
+          const rawDx = e.clientX - startX;
+          const clampedDx = Math.max(minPx - wCur, Math.min(wNext - minPx, rawDx));
+          cols[idx].style.width = `${(((wCur + clampedDx) / totalW) * 100).toFixed(3)}%`;
+          cols[idx + 1].style.width = `${(((wNext - clampedDx) / totalW) * 100).toFixed(3)}%`;
+        });
+
+        const stop = () => grip.classList.remove('dragging');
+        grip.addEventListener('pointerup', stop);
+        grip.addEventListener('pointercancel', stop);
+      });
+    });
+  }
+  document.querySelectorAll('table.fixed-table').forEach(table => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'table-scroll';
+    table.before(wrapper);
+    wrapper.appendChild(table);
+  });
+  attachTableResizers();
+
+  window.resetLayouts = () => {
+    leftW = 280;
+    rightW = 316;
+    html.style.setProperty('--w-left', `${leftW}px`);
+    html.style.setProperty('--w-right', `${rightW}px`);
+    updateColReadout();
+    window.notify('ペイン幅を初期値にリセットしました（再読込でテーブル列比率も初期化されます）');
+  };
+
+  // Tabs Switching
+  let currentTabId = 'tab-diff';
+  function activateTab(tabId) {
+    currentTabId = tabId;
+    document.querySelectorAll('#primary-tabs .tab-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    document.querySelectorAll('#primary-stage > .tab-view').forEach(v => v.classList.toggle('active', v.id === tabId));
+  }
+  document.querySelectorAll('#primary-tabs .tab-item').forEach(btn => {
+    btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+  });
+  document.getElementById('open-settings-btn').addEventListener('click', () => {
+    activateTab('tab-settings');
+    window.notify('設定画面 (06. 設定) を開きました');
+  });
+
+  // In-Window Split Fork: Both Right Split (▥) and Bottom Split (▤)!
+  const centerHost = document.getElementById('center-host');
+  const subSelect = document.getElementById('sub-pane-select');
+  function syncSubPane() {
+    const target = document.getElementById(subSelect.value);
+    const box = document.getElementById('sub-pane-content');
+    if (target && box) {
+      box.innerHTML = `<div class="sub-grid-stack">${target.innerHTML}</div>`;
+      attachTableResizers(box);
+      renderComments(box);
+    }
+  }
+  window.openSplit = (dir) => {
+    splitMode = (splitMode === dir) ? 'none' : dir;
+    centerHost.classList.remove('split-right', 'split-bottom');
+    document.getElementById('split-right-btn').setAttribute('variant', splitMode === 'right' ? 'solid' : 'ghost');
+    document.getElementById('split-bottom-btn').setAttribute('variant', splitMode === 'bottom' ? 'solid' : 'ghost');
+    if (splitMode === 'right') {
+      centerHost.classList.add('split-right');
+      subW = Math.round(centerHost.clientWidth * 0.46);
+      html.style.setProperty('--w-subsplit', `${subW}px`);
+      syncSubPane();
+      window.notify('右ペインへ分岐しました（左右境界線をドラッグで幅調整可能）');
+    } else if (splitMode === 'bottom') {
+      centerHost.classList.add('split-bottom');
+      subH = Math.round(centerHost.clientHeight * 0.42);
+      html.style.setProperty('--h-subsplit', `${subH}px`);
+      syncSubPane();
+      window.notify('下ペインへ分岐しました（上下境界線をドラッグで高さ調整可能）');
+    }
+  };
+  document.getElementById('split-right-btn').addEventListener('click', () => window.openSplit('right'));
+  document.getElementById('split-bottom-btn').addEventListener('click', () => window.openSplit('bottom'));
+  subSelect.addEventListener('change', syncSubPane);
+
+  let currentTask = 'PR-01A';
+  const takeoverStates = {};
+  document.getElementById('takeover-btn').addEventListener('click', event => {
+    const takeover = !takeoverStates[currentTask];
+    takeoverStates[currentTask] = takeover;
+    updateTakeover();
+    window.notify(takeover ? '人間による作業に切り替えました' : '巻き取りを解除し、待機に戻しました');
+  });
+  function updateTakeover() {
+    const state = takeoverStates[currentTask];
+    document.getElementById('takeover-btn').textContent = state ? '巻き取り解除' : '巻き取り';
+    document.getElementById('takeover-state').textContent = state ? '人間が作業中' : state === false ? '待機中' : '自動作業中';
+  }
+  document.querySelectorAll('[data-board-task]').forEach(button => button.addEventListener('click', () => {
+    document.querySelector(`[data-task="${button.dataset.boardTask}"]`).click();
+    activateTab('tab-diff');
+  }));
+
+  const commentKey = 'yamata-diff-comments-v1';
+  let comments = {};
+  try { comments = JSON.parse(localStorage.getItem(commentKey) || '{}') || {}; } catch (_) {}
+  function renderComments(root = document) {
+    root.querySelectorAll('#diff-impl-code, #diff-test-code').forEach(block => {
+      block.querySelectorAll('.c-line.add, .c-line.del, .c-line.warn').forEach(line => {
+        const file = block.id === 'diff-impl-code' ? 'src/list/filter.ts' : 'tests/list_filter.test.ts';
+        const key = JSON.stringify([currentTask, file, line.dataset.ln, line.dataset.sig, line.querySelector('.c-txt').textContent]);
+        let button = line.querySelector('.comment-button');
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'comment-button';
+          line.querySelector('.c-txt').after(button);
+        }
+        const hasComment = Boolean(comments[key]);
+        button.innerHTML = hasComment
+          ? '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2h10v7.5H5.5L2.5 12V9.5H2V2Z" stroke="currentColor" stroke-width="1.3" fill="currentColor" fill-opacity="0.18"/><path d="M4.5 4.75h5M4.5 7h3.5" stroke="currentColor" stroke-width="1.3"/></svg>'
+          : '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2h10v7.5H5.5L2.5 12V9.5H2V2Z" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3.5M5.25 5.75h3.5" stroke="currentColor" stroke-width="1.3"/></svg>';
+        button.classList.toggle('has-comment', hasComment);
+        button.title = `${line.dataset.ln}行のコメントを${hasComment ? '編集' : '追加'}`;
+        button.setAttribute('aria-label', button.title);
+        let display = line.querySelector('.line-comment');
+        if (comments[key]) {
+          if (!display) { display = document.createElement('div'); display.className = 'line-comment'; line.appendChild(display); }
+          display.textContent = comments[key];
+        } else if (display) display.remove();
+        button.onclick = () => {
+          const value = prompt(`${line.dataset.ln}行へのコメント`, comments[key] || '');
+          if (value === null) return;
+          if (value.trim()) comments[key] = value.trim(); else delete comments[key];
+          try { localStorage.setItem(commentKey, JSON.stringify(comments)); } catch (_) { window.notify('コメントを保存できませんでした'); }
+          renderComments();
+        };
+      });
+    });
+  }
+  renderComments();
+
+  // Multi-Window Forking (Opens real synced child window!)
+  let currentPj = 'YamataHub';
+  window.forkWindow = (pj, tab, ev) => {
+    if (ev) ev.stopPropagation();
+    const url = new URL(window.location.href);
+    url.searchParams.set('fork_pj', pj);
+    url.searchParams.set('fork_tab', tab);
+    url.searchParams.set('mode', html.dataset.mode);
+    url.searchParams.set('accent', html.dataset.accent);
+    window.open(url.toString(), '_blank', 'width=1180,height=780');
+    window.notify(`別ウインドウへ分岐しました: [${pj} / ${tab}]（テーマ変更も自動同期します）`);
+  };
+  window.forkCurrentTab = () => window.forkWindow(currentPj, currentTabId);
+  document.getElementById('fork-win-btn').addEventListener('click', window.forkCurrentTab);
+
+  // Project & Task Selection on 1 Screen
+  document.querySelectorAll('[data-pj]').forEach(row => {
+    row.addEventListener('click', () => {
+      document.querySelectorAll('[data-pj]').forEach(r => r.classList.remove('selected'));
+      row.classList.add('selected');
+      currentPj = row.dataset.pj;
+      document.getElementById('cur-pj-tag').textContent = currentPj;
+      document.getElementById('kv-pj').textContent = currentPj;
+      window.notify(`プロジェクトを切り替えました: ${currentPj}`);
+    });
+  });
+  document.querySelectorAll('[data-task]').forEach(row => {
+    row.addEventListener('click', () => {
+      document.querySelectorAll('[data-task]').forEach(r => r.classList.remove('selected'));
+      row.classList.add('selected');
+      currentTask = row.dataset.task;
+      updateTakeover();
+      renderComments();
+      const label = row.querySelector('.row-title').textContent;
+      document.getElementById('kv-work').textContent = label;
+      window.notify(`対象タスクを表示中: ${label}`);
+    });
+  });
+
+  // HTML Preview / Source Toggle
+  window.toggleHtmlMode = (m) => {
+    document.getElementById('html-render-pane').style.display = m === 'render' ? 'block' : 'none';
+    document.getElementById('html-source-pane').style.display = m === 'source' ? 'block' : 'none';
+  };
+
+  // Pure Code Copy (Extracts only .c-txt lines, zero line numbers or +/-/$!)
+  window.copyCodeBlock = async (id) => {
+    const lines = Array.from(document.querySelectorAll(`#${id} .c-txt`)).map(el => el.textContent);
+    const text = lines.join('\n');
+    try { await navigator.clipboard.writeText(text); } catch (_) {}
+    window.notify(`行番号・記号を除いた純粋コード (${lines.length}行) をクリップボードへコピーしました`);
+  };
+
+  window.notify = (msg, broadcast = true) => {
+    document.getElementById('event-msg').textContent = '> ' + msg;
+    if (broadcast && bc) bc.postMessage({ type: 'event', msg });
+  };
+
+  // Initialize Forked Window State if opened via "⧉ 別ウインドウ分岐"
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('mode') || params.get('accent')) {
+    applyTheme(params.get('mode') || 'dark', params.get('accent') || 'default', false);
+  }
+  if (params.get('fork_pj')) {
+    currentPj = params.get('fork_pj');
+    document.getElementById('window-role-badge').textContent = `FORKED: ${currentPj}`;
+    document.getElementById('kv-pj').textContent = currentPj;
+    document.getElementById('cur-pj-tag').textContent = currentPj;
+    document.querySelectorAll('[data-pj]').forEach(r => r.classList.toggle('selected', r.dataset.pj === currentPj));
+  }
+  if (params.get('fork_tab')) {
+    activateTab(params.get('fork_tab'));
+  }
+})();
+</script>
+</body>
+</html>
