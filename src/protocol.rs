@@ -1,5 +1,5 @@
 use crate::{
-    spec::{Clause, SpecSnapshot},
+    spec::{CheckPolicy, Clause, SpecSnapshot},
     store::UnitRecord,
     worktree::{glob_matches, is_reparse_or_symlink},
 };
@@ -11,6 +11,10 @@ use thiserror::Error;
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum StdioRequest {
     NeedContext { fragments: Vec<ContextFragment> }, // 外部AIからの「指定ファイルの特定行を読ませてほしい」という要求
+    NeedVerification { // 外部AIからの「指定テストを実行して結果だけ教えてほしい」という要求
+        check_id: String, // 実行したい登録済み自動テスト設定のID（任意のシェルコマンドは不可）
+        candidate_patch: String, // テスト時に仮適用して試したい変更パッチ差分
+    },
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -29,6 +33,8 @@ pub enum RequestError {
     InvalidFragment, // 空要求・不正なパス・開始行>終了行などの形式エラー
     #[error("ファイルの参照は許可されていません")]
     ContextDenied, // 読み取り＋外部送信の両権限がないファイルや外部リンク参照の拒否
+    #[error("チェックはこのユニットに許可されていません")]
+    CheckDenied, // 担当仕様に許可されていないテストIDの実行拒否
     #[error(transparent)]
     Io(#[from] io::Error), // 対象ファイルの存在確認や実パス解決時のI/Oエラー
 }
@@ -108,4 +114,17 @@ fn valid_component(component: &str) -> bool {
     let stem = component.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
     !matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
         && !stem.strip_prefix("COM").or_else(|| stem.strip_prefix("LPT")).is_some_and(|number| matches!(number, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"))
+}
+
+pub fn authorize_check<'spec>(
+    spec: &'spec SpecSnapshot,
+    unit: &UnitRecord,
+    check_id: &str,
+) -> Result<&'spec CheckPolicy, RequestError> {
+    let clauses = assigned_clauses(spec, unit)?;
+    let allowed = clauses.iter().any(|clause| {
+        clause.verification.required_checks.iter().any(|id| id == check_id)
+    });
+    spec.checks.get(check_id).filter(|policy| allowed && policy.check_id == check_id)
+        .ok_or(RequestError::CheckDenied)
 }
