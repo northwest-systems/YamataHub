@@ -25,7 +25,7 @@ pub enum WorktreeError {
     Git(String), // 裏で呼び出したgitコマンドの失敗メッセージ
 }
 
-fn git(repo: &Path, args: &[&str]) -> Result<(), WorktreeError> {
+fn git(repo: &Path, args: &[&str]) -> Result<Vec<u8>, WorktreeError> {
     let output = Command::new("git")
         .arg("-C")
         .arg(repo)
@@ -36,7 +36,7 @@ fn git(repo: &Path, args: &[&str]) -> Result<(), WorktreeError> {
             String::from_utf8_lossy(&output.stderr).into_owned(),
         ));
     }
-    Ok(())
+    Ok(output.stdout)
 }
 fn valid_id(id: &str) -> bool {
     !id.is_empty()
@@ -319,6 +319,14 @@ pub fn takeover_unit(
         .as_ref()
         .and_then(|id| state.attempts.get(id))
         .cloned();
+    if old
+        .as_ref()
+        .is_some_and(|attempt| attempt.executor == "human")
+    {
+        return Err(WorktreeError::Invalid(format!(
+            "{unit_id} は人間が作業中です。先に yamata release {unit_id} を実行してください"
+        )));
+    }
     let digest = compute_input_digest(spec, &state, &unit)?;
     let revoked = store.commit_mutation(state.seq, |state| {
         let unit = state.units.get_mut(unit_id).unwrap();
@@ -340,7 +348,7 @@ pub fn takeover_unit(
         &spec.project.project_id,
         unit_id,
         &attempt_id,
-        &unit.base_commit,
+        unit.resume_commit.as_deref().unwrap_or(&unit.base_commit),
     )?;
     if let Some(old) = &old {
         carry_over(Path::new(&old.worktree_path), &path, spec, &unit)?;
@@ -380,4 +388,94 @@ pub fn takeover_unit(
         }
     }
     Ok((path, handover))
+}
+
+pub fn release_unit(store: &ExternalStore, unit_id: &str) -> Result<String, WorktreeError> {
+    let state = store.load_state()?;
+    let unit = state
+        .units
+        .get(unit_id)
+        .ok_or_else(|| WorktreeError::Invalid(format!("ユニット {unit_id} が見つかりません")))?;
+    let attempt = unit
+        .active_attempt_id
+        .as_ref()
+        .and_then(|id| state.attempts.get(id))
+        .filter(|attempt| {
+            unit.status == UnitStatus::Running
+                && attempt.executor == "human"
+                && attempt.unit_id == unit_id
+                && unit.active_attempt_id.as_ref() == Some(&attempt.attempt_id)
+                && unit.active_lease_nonce.as_ref() == Some(&attempt.lease_nonce)
+                && !attempt.quarantined
+        })
+        .ok_or_else(|| {
+            WorktreeError::Invalid(format!("{unit_id} に有効な人間の引き継ぎがありません"))
+        })?;
+    let path = Path::new(&attempt.worktree_path);
+    let top = git(path, &["rev-parse", "--show-toplevel"])?;
+    let top = String::from_utf8(top).map_err(|_| {
+        WorktreeError::Invalid("作業ディレクトリのパスが UTF-8 ではありません".into())
+    })?;
+    if fs::canonicalize(path)? != fs::canonicalize(top.trim_end_matches(['\r', '\n']))? {
+        return Err(WorktreeError::Invalid(format!(
+            "{} が Git Worktree のルートではありません",
+            path.display()
+        )));
+    }
+    let branch = git(path, &["symbolic-ref", "--quiet", "HEAD"]).map_err(|_| {
+        WorktreeError::Invalid(format!(
+            "{} で作業コミットをブランチに保存してから、解除を再実行してください",
+            path.display()
+        ))
+    })?;
+    if !branch.starts_with(b"refs/heads/") {
+        return Err(WorktreeError::Invalid(format!(
+            "{} で作業コミットをブランチに保存してください",
+            path.display()
+        )));
+    }
+    let commit = git(path, &["rev-parse", "--verify", "HEAD^{commit}"])?;
+    let commit = String::from_utf8_lossy(&commit).trim().to_owned();
+    let status = git(
+        path,
+        &[
+            "--no-optional-locks",
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--ignore-submodules=none",
+        ],
+    )?;
+    if !status.is_empty() && status != b"?? UNIT.md\0" {
+        return Err(WorktreeError::Invalid(format!(
+            "{} に未コミットの変更があります。git status で確認し、引き継ぐファイルを git add と git commit で保存してから、解除を再実行してください",
+            path.display()
+        )));
+    }
+    let previous = unit.resume_commit.as_deref().unwrap_or(&unit.base_commit);
+    git(
+        path,
+        &["merge-base", "--is-ancestor", "--", previous, &commit],
+    )
+    .map_err(|_| {
+        WorktreeError::Invalid(format!(
+            "{} の作業コミットに前回の開始コミット {previous} が含まれていません",
+            path.display()
+        ))
+    })?;
+
+    store.commit_mutation(state.seq, |state| {
+        let unit = state.units.get_mut(unit_id).unwrap();
+        unit.active_attempt_id = None;
+        unit.active_lease_nonce = None;
+        unit.status = UnitStatus::Ready;
+        unit.resume_commit = Some(commit.clone());
+        state
+            .attempts
+            .get_mut(&attempt.attempt_id)
+            .unwrap()
+            .quarantined = true;
+    })?;
+    Ok(commit)
 }

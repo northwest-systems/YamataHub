@@ -48,6 +48,7 @@ fn fixture(root: &Path) -> (RuntimeState, UnitRecord, AttemptRecord) {
         assigned_clauses: vec!["clause-assigned".into()],
         depends_on: vec!["unit-upstream".into()],
         base_commit: "base-original".into(),
+        resume_commit: None,
         status: UnitStatus::Running,
         active_attempt_id: Some("attempt-current".into()),
         active_lease_nonce: Some("lease-current".into()),

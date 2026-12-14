@@ -7,6 +7,7 @@ fn unit() -> UnitRecord {
         assigned_clauses: vec![],
         depends_on: vec![],
         base_commit: "base".into(),
+        resume_commit: None,
         status: UnitStatus::Running,
         active_attempt_id: Some("attempt".into()),
         active_lease_nonce: Some("lease".into()),

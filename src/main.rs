@@ -1,6 +1,10 @@
 use clap::{Parser, Subcommand};
 use std::{error::Error, path::PathBuf};
-use yamatahub::{spec::SpecStore, store::ExternalStore, worktree::takeover_unit};
+use yamatahub::{
+    spec::SpecStore,
+    store::ExternalStore,
+    worktree::{release_unit, takeover_unit},
+};
 
 #[derive(Parser)]
 #[command(name = "yamata")]
@@ -25,6 +29,10 @@ enum Commands {
         unit_id: String, // 対象とする作業タスクのID
         #[arg(long)]
         assume_unstopped: bool, // 前のAIが止まったか確認できない前提で旧フォルダを残したまま隔離するフラグ
+    },
+    /// 人間の作業コミットを保存してユニットを待機状態に戻す
+    Release { // 人間の作業コミットを保存したうえで、タスクを次のAIが再開できる待機状態へ戻す
+        unit_id: String, // 対象とする作業タスクのID
     },
 }
 fn run() -> Result<(), Box<dyn Error>> {
@@ -105,6 +113,19 @@ fn run() -> Result<(), Box<dyn Error>> {
                     path.display(),
                     handover.display()
                 );
+            }
+        }
+        Commands::Release { unit_id } => {
+            let spec = SpecStore::load(&cli.repo)?;
+            let store = ExternalStore::open_or_init(&state_dir, &spec.project.project_id)?;
+            let resume_commit = release_unit(&store, &unit_id)?;
+            if cli.json {
+                println!(
+                    "{}",
+                    serde_json::json!({"unit_id": unit_id, "status": "Ready", "resume_commit": resume_commit})
+                );
+            } else {
+                println!("{unit_id} を待機状態に戻しました。再開コミットは {resume_commit} です。");
             }
         }
     }

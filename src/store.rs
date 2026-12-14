@@ -39,6 +39,8 @@ pub struct UnitRecord {
     pub assigned_clauses: Vec<String>, // このタスクで実装を担当する仕様項目IDの一覧
     pub depends_on: Vec<String>, // このタスクを始める前に終わっている必要がある先行タスクID一覧
     pub base_commit: String, // このタスクを開始した時点の基準GitコミットID
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume_commit: Option<String>, // 人間が作業を引き継いで解除したときに保存した再開用のGitコミットID
     pub status: UnitStatus, // このタスクの現在状態（ready: 待機中 / running: 作業中 / review: 承認待ち 等）
     pub active_attempt_id: Option<String>, // 現在このタスクを担当している作業試行のID（待機中ならNone）
     pub active_lease_nonce: Option<String>, // 今の担当者だけを有効と認める使い捨て照合トークン（古いAIの横入り防止）

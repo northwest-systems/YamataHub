@@ -58,6 +58,7 @@ verification = { required_checks = ["check-test"], manual_checks = [], confirm_m
         assigned_clauses: vec!["clause-test".into()],
         depends_on: vec![],
         base_commit: git(root, &["rev-parse", "HEAD"]),
+        resume_commit: None,
         status: UnitStatus::Running,
         active_attempt_id: Some("attempt-one".into()),
         active_lease_nonce: Some("old-lease".into()),
@@ -180,5 +181,95 @@ fn unstoppable_or_locked_worker_takeover_isolates_old_worktree() {
     assert_eq!(
         fs::read_to_string(human.join("source/file")).unwrap(),
         "worker work"
+    );
+
+    let human_attempt_id = state.units["unit-test"].active_attempt_id.clone().unwrap();
+    let spec = SpecStore::load(repo.path()).unwrap();
+    assert!(
+        takeover_unit(
+            repo.path(),
+            state_dir.path(),
+            &spec,
+            &store,
+            &unit.unit_id,
+            true,
+            None
+        )
+        .is_err()
+    );
+    let release = || {
+        Command::new(env!("CARGO_BIN_EXE_yamata"))
+            .arg("--repo")
+            .arg(repo.path())
+            .arg("--state-dir")
+            .arg(state_dir.path())
+            .args(["--json", "release", "unit-test"])
+            .output()
+            .unwrap()
+    };
+    let rejected = release();
+    assert!(!rejected.status.success());
+    let error = String::from_utf8(rejected.stderr).unwrap();
+    assert!(error.contains(human.to_str().unwrap()));
+    assert!(error.contains("git commit"));
+    assert_eq!(store.load_state().unwrap().seq, state.seq);
+
+    git(&human, &["add", "source"]);
+    assert!(!release().status.success());
+    git(&human, &["commit", "-m", "human changes"]);
+    let commit = git(&human, &["rev-parse", "HEAD"]);
+    let released = release();
+    assert!(
+        released.status.success(),
+        "{}",
+        String::from_utf8_lossy(&released.stderr)
+    );
+    let receipt: serde_json::Value = serde_json::from_slice(&released.stdout).unwrap();
+    assert_eq!(receipt["resume_commit"], commit);
+    let state = store.load_state().unwrap();
+    let released_unit = &state.units["unit-test"];
+    assert_eq!(released_unit.status, UnitStatus::Ready);
+    assert_eq!(released_unit.base_commit, unit.base_commit);
+    assert_eq!(
+        released_unit.resume_commit.as_deref(),
+        Some(commit.as_str())
+    );
+    assert!(released_unit.active_attempt_id.is_none());
+    assert!(released_unit.active_lease_nonce.is_none());
+    assert!(state.attempts["attempt-one"].quarantined);
+    assert!(state.attempts[&human_attempt_id].quarantined);
+    assert!(
+        !state
+            .cleanup_pending
+            .contains(&human.to_string_lossy().into_owned())
+    );
+    assert!(!release().status.success());
+
+    let (resumed, _) = takeover_unit(
+        repo.path(),
+        state_dir.path(),
+        &spec,
+        &store,
+        &unit.unit_id,
+        false,
+        None,
+    )
+    .unwrap();
+    assert_ne!(resumed, human);
+    assert_ne!(resumed, old);
+    assert_eq!(git(&resumed, &["rev-parse", "HEAD"]), commit);
+    assert_eq!(git(&human, &["rev-parse", "HEAD"]), commit);
+    assert_eq!(
+        fs::read_to_string(resumed.join("source/new")).unwrap(),
+        "new work"
+    );
+    let state = store.load_state().unwrap();
+    assert_ne!(
+        state.units["unit-test"].active_lease_nonce,
+        Some("old-lease".into())
+    );
+    assert_ne!(
+        state.units["unit-test"].active_lease_nonce.as_ref(),
+        Some(&state.attempts[&human_attempt_id].lease_nonce)
     );
 }
