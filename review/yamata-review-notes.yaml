@@ -1,0 +1,1390 @@
+[
+  {
+    "pr": "PR-01",
+    "item": "lib.rs で spec モジュールを公開",
+    "ranges": [
+      {
+        "file": "src/lib.rs",
+        "start": "pub mod spec;"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "IntentDoc に依頼本文と履歴を保持",
+    "note": "依頼本文と履歴情報を保持する。本文の改行を含めて往復できることを確認。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub struct IntentDoc {",
+        "end": "+38"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "Clause に期待・権限・検証を定義",
+    "note": "依頼から導いた期待・権限・検証を記録する。未解決の推測が人手確認に回ることを確認。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub struct Clause {",
+        "end": "+94"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "CheckPolicy に検証条件を定義",
+    "note": "検証コマンドと最低実行数などを定義する。許可する検証内容が適切か確認。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub struct CheckPolicy {",
+        "end": "+171"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "assert_eq!(snapshot.checks[\"test\"].command, [\"cargo\", \"test\"]);"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "SpecStore::load で仕様の整合性を検証",
+    "note": "仕様を読み整合性とダイジェストを確認する。不正な参照や直接編集を検出できるか確認。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub fn load(repo_root: &Path) -> Result<SpecSnapshot, SpecError> {",
+        "end": "+252"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "fn fail_close_on_corrupt_toml_or_dangling_refs_or_windows_reserved_id() {"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "validate_id で予約名と不正な ID を拒否",
+    "note": "識別子を安全にファイル名として扱う。予約名やパスの混入を拒否することを確認。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "fn validate_id(id: &str) -> Result<(), SpecError> {",
+        "end": "+277"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "assert!(error.to_string().contains(\"invalid portable ID\")"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "SpecStore::init でプロジェクトを初期化",
+    "note": "正常な仕様の保存と読込を確認する。期待・権限・検証の値が保持されるか確認。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub fn init(repo_root: &Path, name: &str)",
+        "end": "+199"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "fn init_and_roundtrip_valid_spec() {"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "read_spec で直接編集をダイジェストに反映",
+    "note": "直接編集の検出を確認する。編集前後でダイジェストが変化するか確認。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "fn read_spec(",
+        "end": "+307"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "fn detects_direct_human_editor_modification() {",
+        "end": "+83"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "lib.rs で store モジュールを公開",
+    "ranges": [
+      {
+        "file": "src/lib.rs",
+        "start": "pub mod store;"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "RuntimeState にユニットと試行の状態を保持",
+    "note": "実行中の状態をリポジトリ外で保持する。ユニット、試行、後処理が必要な状態を確認。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub struct RuntimeState {",
+        "end": "+34"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "commit_mutation で古い連番の更新を拒否",
+    "note": "競合した古い更新を拒否する。連番の比較が更新前に行われるか確認。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub fn commit_mutation<F>(",
+        "end": "+192"
+      },
+      {
+        "file": "tests/pr02_external_store.rs",
+        "start": "fn optimistic_seq_conflict_prevents_lost_update() {",
+        "end": "+54"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "write_snapshot で状態を原子的に確定",
+    "note": "状態をスナップショットとして保存する。途中の一時ファイルから復旧できるか確認。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "fn write_snapshot(&self, state: &RuntimeState) -> Result<(), StoreError> {",
+        "end": "+242"
+      },
+      {
+        "file": "tests/pr02_external_store.rs",
+        "start": "assert_eq!(recovered.seq, committed.seq);"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "FileLockGuard::acquire で同時更新を排他",
+    "note": "同時更新を制御する。ロック競合時の扱いと解除を確認。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "fn acquire(path: &Path) -> Result<Self, StoreError> {",
+        "end": "+295"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "open_or_init で中断後の一時ファイルを回収",
+    "note": "残存した一時ファイルを伴う再読込を確認する。確定済み状態が維持されるか確認。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub fn open_or_init(",
+        "end": "+139"
+      },
+      {
+        "file": "tests/pr02_external_store.rs",
+        "start": "fn atomic_snapshot_mutation_and_crash_recovery_from_orphan_tmp() {"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "ExternalStore をチェックアウトから分離",
+    "note": "ブランチ切替と外部状態の独立性を確認する。リースが維持されるか確認。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub struct ExternalStore {",
+        "end": "+93"
+      },
+      {
+        "file": "tests/pr02_external_store.rs",
+        "start": "fn git_branch_switch_in_repo_does_not_rollback_external_lease() {",
+        "end": "+106"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "lib.rs で fencing モジュールを公開",
+    "ranges": [
+      {
+        "file": "src/lib.rs",
+        "start": "pub mod fencing;"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "compute_input_digest で仕様・基点・依存を照合",
+    "note": "担当仕様、基点と依存成果物を入力に結び付ける。関係のない仕様変更の影響も含め確認。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "pub fn compute_input_digest(",
+        "end": "+114"
+      },
+      {
+        "file": "tests/pr03_digest_fencing.rs",
+        "start": "fn input_digest_changes_on_clause_edit_base_advance_or_dep_change() {",
+        "end": "+113"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "compute_artifact_digest で成果物内容を照合",
+    "note": "成果物の内容を検証結果と結び付ける。検証後の編集が検出されるか確認。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "pub fn compute_artifact_digest(worktree_root: &Path) -> Result<String, FencingError> {",
+        "end": "+147"
+      },
+      {
+        "file": "tests/pr03_digest_fencing.rs",
+        "start": "let refreshed = compute_artifact_digest(root).unwrap();"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "validate_barrier で失効リースの提出を拒否",
+    "note": "提出や統合前にリースと証拠の鮮度を確認する。古い成果物や承認が拒否されるか確認。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "pub fn validate_barrier(",
+        "end": "+204"
+      },
+      {
+        "file": "tests/pr03_digest_fencing.rs",
+        "start": "fn late_or_revoked_lease_submission_rejected() {",
+        "end": "+194"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "validate_barrier で古い証拠と承認を拒否",
+    "note": "検証後の編集が既存の証拠と承認を無効にすることを確認。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "let evidence = evidence",
+        "end": "+250"
+      },
+      {
+        "file": "tests/pr03_digest_fencing.rs",
+        "start": "fn post_gate_manual_file_edit_invalidates_evidence_and_approval() {"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "lib.rs で worktree モジュールを公開",
+    "ranges": [
+      {
+        "file": "src/lib.rs",
+        "start": "pub mod worktree;"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "run の Takeover 分岐で巻き取りを開始",
+    "note": "コマンドから人間への巻き取りを開始する。対象ユニットと実行結果を確認。",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "Commands::Takeover {",
+        "end": "+109"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "prepare_attempt_worktree で試行専用の作業領域を作成",
+    "note": "試行ごとに独立した作業領域を用意する。基点と作成先が正しいか確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "pub fn prepare_attempt_worktree(",
+        "end": "+90"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "let path = prepare_attempt_worktree("
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "write_unit_handover_md で UNIT.md に引継ぎ情報を出力",
+    "note": "オフラインで引き継げる情報を出力する。仕様、検証と作業手順が必要十分か確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "pub fn write_unit_handover_md(",
+        "end": "+175"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "fn prepare_worktree_and_offline_unit_md_projection() {"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "takeover_unit で旧試行を隔離して人間に交代",
+    "note": "旧作業を隔離し人間用作業領域へ引き継ぐ。未完了の変更と旧リースの扱いを確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "pub fn takeover_unit(",
+        "end": "+365"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "fn unstoppable_or_locked_worker_takeover_isolates_old_worktree() {"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "main.rs の use に release_unit を追加",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "-003",
+        "end": "+7"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "Commands に Release と対象ユニットを定義",
+    "note": "解除コマンドに対象ユニットを指定できるようにする。引数とヘルプの意味を確認。",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "/// 人間の作業コミットを保存してユニットを待機状態に戻す",
+        "end": "+36"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "run に Release 分岐と結果表示を追加",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "Commands::Release { unit_id } => {",
+        "end": "+130"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "Command::new(env!(\"CARGO_BIN_EXE_yamata\"))"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "UnitRecord に互換性のある resume_commit を追加",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "+042",
+        "end": "+43"
+      },
+      {
+        "file": "tests/pr02_external_store.rs",
+        "start": "resume_commit: None,"
+      },
+      {
+        "file": "tests/pr03_digest_fencing.rs",
+        "start": "resume_commit: None,"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "git ヘルパーから標準出力を返す",
+    "note": "Gitの出力を取得し再開位置の確認に使う。失敗時にエラーが返るか確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "-028",
+        "end": "+28"
+      },
+      {
+        "file": "src/worktree.rs",
+        "start": "-039",
+        "end": "+39"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "release_unit で現行の人間リースを照合",
+    "note": "未保存の変更を守り、コミット済みの作業を待機状態に戻す。リース解除と再開位置を確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "pub fn release_unit(store: &ExternalStore, unit_id: &str) -> Result<String, WorktreeError> {",
+        "end": "+413"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "assert!(released_unit.active_lease_nonce.is_none());"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "release_unit で未保存の変更を検出して拒否",
+    "note": "未コミットの作業がある場合の解除拒否を確認する。状態が変わらず保存方法が示されるか確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "+439",
+        "end": "+455"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "let rejected = release();"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "release_unit で待機状態への更新を確定",
+    "note": "コミット後の解除を確認する。待機状態、再開コミットと旧リースの無効化を確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "+468",
+        "end": "+481"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "let released = release();"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "takeover_unit で再開コミットから新規試行を開始",
+    "note": "再開時に人間のコミットが引き継がれることを確認する。旧作業領域とリースを再利用しないか確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "-343",
+        "end": "+351"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "let (resumed, _) = takeover_unit("
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "assert_eq!(git(&resumed, &[\"rev-parse\", \"HEAD\"]), commit);"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "lib.rs で protocol モジュールを公開",
+    "ranges": [
+      {
+        "file": "src/lib.rs",
+        "start": "pub mod protocol;"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "StdioRequest で許可した JSON 要求だけを受理",
+    "note": "NeedContext を受け付け、要求や断片に定義されていないフィールドを拒否するか確認する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "+010",
+        "end": "+014"
+      },
+      {
+        "file": "tests/pr05a_protocol.rs",
+        "start": "fn context_request_rejects_unknown_fields()",
+        "end": "+050"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "authorize_context で同一 Clause の read と export を要求",
+    "note": "指定されたファイルと行範囲の提供権限を確認する。同一の担当仕様で読取と提供が許されるか確認。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "pub fn authorize_context(",
+        "end": "+062"
+      },
+      {
+        "file": "src/protocol.rs",
+        "start": "+069",
+        "end": "+075"
+      },
+      {
+        "file": "tests/pr05a_protocol.rs",
+        "start": "fn context_requires_read_and_export_from_one_assigned_clause() {",
+        "end": "+072"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "is_reparse_or_symlink を共有して外部参照を拒否",
+    "note": "リンクの判定をプロトコル側でも共有する。外部への参照を拒否する用途に使われるか確認。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "-213",
+        "end": "+213"
+      },
+      {
+        "file": "src/protocol.rs",
+        "start": "+076",
+        "end": "+092"
+      },
+      {
+        "file": "tests/pr05a_protocol.rs",
+        "start": "fn context_rejects_external_file_and_ancestor_links() {",
+        "end": "+100"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "ProjectConfig にプロジェクト識別情報を保持",
+    "note": "プロジェクト ID、名前と既定アダプタを定義する。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub struct ProjectConfig {",
+        "end": "+21"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "IntentDoc::parse_markdown で依頼の見出しと本文を読む",
+    "note": "区切り行と TOML ヘッダーを検証して本文を保持する。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub fn parse_markdown(markdown: &str)",
+        "end": "+66"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "let loaded = &snapshot.intents["
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "IntentDoc::to_markdown で依頼本文を書き戻す",
+    "note": "ヘッダーと本文を Markdown に組み立てる。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub fn to_markdown(&self)",
+        "end": "+77"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "assert_eq!(loaded.to_markdown().unwrap(), intent.to_markdown().unwrap());"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "requires_human_review で未解決の推測を人手確認へ送る",
+    "note": "確認モードと未解決の根拠を判定する。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub fn requires_human_review(&self)",
+        "end": "+105"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "assert!(clause.requires_human_review());"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "AuthorizationSpec に読み書き・提供の権限を定義",
+    "note": "権限を用途別に指定できることを確認する。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub struct AuthorizationSpec {",
+        "end": "+145"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "assert_eq!(clause.authorization.export, [\"report\"]);"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "VerificationRef に検証 ID と確認方法を定義",
+    "note": "担当条項の登録済みチェックと確認方法を表現する。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "pub struct VerificationRef {",
+        "end": "+152"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "reject_conflicts で未解消のマージマーカーを拒否",
+    "note": "競合状態の仕様を読込エラーにする。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "fn reject_conflicts(text: &str)",
+        "end": "+289"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "format!(\"<<<<<<< HEAD"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "parse_toml で不正な TOML を読込エラーにする",
+    "note": "どの仕様ファイルが不正か分かることを確認する。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "fn parse_toml<T: DeserializeOwned>",
+        "end": "+293"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "\"id = [\".into(),"
+      }
+    ]
+  },
+  {
+    "pr": "PR-01",
+    "item": "load_dir で仕様ファイル名と ID の対応を検証",
+    "note": "想定拡張子のファイルを読み、ファイル名と内部 ID が一致することを確認する。",
+    "ranges": [
+      {
+        "file": "src/spec.rs",
+        "start": "fn load_dir<T>(",
+        "end": "+338"
+      },
+      {
+        "file": "tests/pr01_spec_schema.rs",
+        "start": "CLAUSE.replace(\"\\\"C-001\\\"\", \"\\\"C-002\\\"\")"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "UnitRecord にユニットの進捗と有効リースを保持",
+    "note": "ユニットの基準コミット、担当条項、依存とリースを保存する。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub struct UnitRecord {",
+        "end": "+46"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "UnitStatus にユニットの進捗段階を定義",
+    "note": "待機、実行、レビュー、統合などを型で区別する。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub enum UnitStatus {",
+        "end": "+62"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "AttemptRecord に試行と隔離の状態を保持",
+    "note": "実行主体、作業領域、リースとダイジェストを保持する。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub struct AttemptRecord {",
+        "end": "+74"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "ExternalStore::lock で更新用の OS ロックを取得",
+    "note": "プロジェクトの共通ロックファイルを使う。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "fn lock(&self)",
+        "end": "+143"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "load_state で状態とポインタの一致を検証",
+    "note": "連番、ファイル名、プロジェクト ID の一致を確認する。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub fn load_state(&self)",
+        "end": "+161"
+      },
+      {
+        "file": "tests/pr02_external_store.rs",
+        "start": "let recovered = reopened.load_state().unwrap();"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "mutate_state で排他中に最新状態を更新",
+    "note": "同じロックを保持したまま状態を読んで書き込む。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub fn mutate_state<F>",
+        "end": "+173"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "finish_mutation で未使用の状態連番を選ぶ",
+    "note": "中断時に残ったスナップショットを上書きしないことを確認する。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "fn finish_mutation(&self",
+        "end": "+214"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "append_event で台帳にイベントを追記",
+    "note": "ロック内で JSONL を書き込み、ディスクへ同期する。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "pub fn append_event(&self",
+        "end": "+255"
+      }
+    ]
+  },
+  {
+    "pr": "PR-02",
+    "item": "FileLockGuard::drop で OS ロックを解放",
+    "note": "ガード破棄で後続の更新がロックを取得できるようにする。",
+    "ranges": [
+      {
+        "file": "src/store.rs",
+        "start": "impl Drop for FileLockGuard",
+        "end": "+321"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "BarrierStage に検問の段階を定義",
+    "note": "提出受信から統合直前までを区別する。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "pub enum BarrierStage {",
+        "end": "+47"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "EvidenceBinding に検証結果と試行を結び付ける",
+    "note": "試行 ID と入力・成果物のダイジェストを保持する。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "pub struct EvidenceBinding {",
+        "end": "+57"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "ClauseApproval に担当条項の承認対象を保持",
+    "note": "承認者と確認時のダイジェストを保持する。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "pub struct ClauseApproval {",
+        "end": "+65"
+      },
+      {
+        "file": "tests/pr03_digest_fencing.rs",
+        "start": "let new_evidence = EvidenceBinding {"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "assigned_clause で存在しない担当条項を拒否",
+    "note": "ダイジェストや承認の検査を担当条項に限定する。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "fn assigned_clause<'a>",
+        "end": "+120"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "spec_digest で担当仕様のファイルハッシュを参照",
+    "note": "担当ファイルのハッシュが欠ける場合は検証できない。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "fn spec_digest<'a>",
+        "end": "+132"
+      }
+    ]
+  },
+  {
+    "pr": "PR-03",
+    "item": "collect_files で成果物の対象ファイルを列挙",
+    "note": "Git 管理ディレクトリと引継ぎ文書を除外し、リンクがあれば検証を拒否する。",
+    "ranges": [
+      {
+        "file": "src/fencing.rs",
+        "start": "fn collect_files(",
+        "end": "+189"
+      },
+      {
+        "file": "tests/pr03_digest_fencing.rs",
+        "start": "fs::write(root.join(\"UNIT.md\"), b\"updated handover\").unwrap();"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "run の Init 分岐で仕様と外部状態を初期化",
+    "note": "設定と状態ストアを CLI から作成する。",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "Commands::Init { name } => {",
+        "end": "+53"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "run の Status 分岐で状態とリースを表示",
+    "note": "現在のユニットと後処理待ちを確認できるようにする。",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "Commands::Status => {",
+        "end": "+81"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "WorktreeError で Git・I/O・状態ストアの失敗を返す",
+    "note": "呼び出し側で失敗の種類を区別できるようにする。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "pub enum WorktreeError {",
+        "end": "+26"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "git ヘルパーで対象リポジトリの操作と失敗を扱う",
+    "note": "対象ディレクトリを渡し、Git の標準エラーを報告する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "fn git(repo: &Path, args: &[&str])",
+        "end": "+40"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "valid_id で作業領域の不正識別子を拒否",
+    "note": "パスやブランチ名に安全に使える文字に限定する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "fn valid_id(id: &str)",
+        "end": "+49"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "shell_word で UNIT.md の検証引数を引用",
+    "note": "空白や特殊文字を含む引数をシェル上で保持する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "fn shell_word(word: &str)",
+        "end": "+101"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "glob_matches で許可・保護パスのパターンを照合",
+    "note": "ディレクトリとファイル名のワイルドカードを判定する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "pub fn glob_matches(",
+        "end": "+211"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "is_reparse_or_symlink でシンボリックリンクと再解析点を識別",
+    "note": "引継ぎ中にリンク先へ入らないための判定を設ける。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "fn is_reparse_or_symlink(",
+        "end": "+225"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "carry_over_walk で参照先をたどらず許可ファイルを回収",
+    "note": "旧領域の列挙時にリンクや保護ファイルを除外する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "fn carry_over_walk(",
+        "end": "+274"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "carry_over で担当条項の許可と保護条件を集める",
+    "note": "許可範囲と保護対象をもとに旧作業を回収する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "fn carry_over(",
+        "end": "+301"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "fs::write(old.join(\"source/new\"), \"new work\").unwrap();"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04",
+    "item": "takeover_unit で停止済みの旧領域だけを後処理",
+    "note": "取り外しが失敗した場合は後処理待ちを残す。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "if worker_stopped {",
+        "end": "+381"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "takeover_unit で作業中の人間の再巻き取りを拒否",
+    "note": "有効な人間試行がある場合は先に解除を求める。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "+322",
+        "end": "+329"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "let human_attempt_id = state.units"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "release_unit で記録した Git Worktree のルートを照合",
+    "note": "別の Git 作業領域が解決された場合は解除を拒否する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "+414",
+        "end": "+424"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "release_unit で作業コミットを保持するブランチを確認",
+    "note": "detached HEAD などブランチに作業が残らない場合を拒否する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "let branch = git(path, &[\"symbolic-ref\", \"--quiet\", \"HEAD\"])",
+        "end": "+438"
+      },
+      {
+        "file": "tests/pr04_worktree_takeover.rs",
+        "start": "assert_eq!(git(&human, &[\"rev-parse\", \"HEAD\"]), commit);"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04B",
+    "item": "release_unit で前回開始コミットを含む履歴だけを許可",
+    "note": "作業履歴が途中で失われた状態を解除前に拒否する。",
+    "ranges": [
+      {
+        "file": "src/worktree.rs",
+        "start": "+456",
+        "end": "+466"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "ContextFragment にファイルと行範囲を定義",
+    "note": "ファイル提供要求をパスと開始・終了行で指定する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "+016",
+        "end": "+022"
+      },
+      {
+        "file": "tests/pr05a_protocol.rs",
+        "start": "+051",
+        "end": "+051"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "RequestError で不正な要求と権限不足を返す",
+    "note": "不正な断片、参照権限の不足、未登録の担当条項と I/O エラーを区別する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "+024",
+        "end": "+034"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "assigned_clauses で担当条項を安全に解決",
+    "note": "存在しない担当条項を見つけた場合は許可判定を中止する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "fn assigned_clauses<'spec>",
+        "end": "+043"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "valid_component でパス逸脱と予約名を拒否",
+    "note": "パストラバーサル、区切り文字、予約名や代替データストリームを拒否する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "fn valid_component(component: &str)",
+        "end": "+111"
+      },
+      {
+        "file": "tests/pr05a_protocol.rs",
+        "start": "+073",
+        "end": "+075"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "authorize_context で正規化後のファイル位置を照合",
+    "note": "正規化後も申告したルート内の同じパスであることを確認する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "let canonical = fs::canonicalize(candidate)?;",
+        "end": "+099"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05A",
+    "item": "authorize_context で空・逆順の行範囲を拒否",
+    "note": "開始行は 1 以上で、終了行が開始より前になる要求は拒否する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "if fragment.start_line == 0 || fragment.end_line < fragment.start_line",
+        "end": "+068"
+      },
+      {
+        "file": "tests/pr05a_protocol.rs",
+        "start": "let mut invalid_range = fragment(",
+        "end": "+079"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "ReviewCommands で record と show の引数を定義",
+    "note": "設定ファイルを受け取る record と PR 識別子を受け取る show が、CLI のサブコマンドとして定義されているか確認する。",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "+3",
+        "end": "+3"
+      },
+      {
+        "file": "src/main.rs",
+        "start": "+29",
+        "end": "+33"
+      },
+      {
+        "file": "src/main.rs",
+        "start": "+44",
+        "end": "+48"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "yamata review record / show の分岐と出力",
+    "note": "record が保存先を表示し、show が該当 PR のレビューを JSON として出力するか確認する。",
+    "ranges": [
+      {
+        "file": "src/main.rs",
+        "start": "+57",
+        "end": "+66"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+4",
+        "end": "+6"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+17",
+        "end": "+22"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "Review と項目別判定・行コメントの入力形式",
+    "note": "全体判定、項目別判定、コメントの行と差分側をどのように表すか確認する。",
+    "ranges": [
+      {
+        "file": "src/review.rs",
+        "start": "+10",
+        "end": "+52"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+15",
+        "end": "+16"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "valid_pr と directory で保存先をリポジトリと PR に限定",
+    "note": "PR 識別子の文字種と長さを検証し、正規化したリポジトリパスのハッシュでレビューを分離するか確認する。",
+    "ranges": [
+      {
+        "file": "src/review.rs",
+        "start": "+54",
+        "end": "+65"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+27",
+        "end": "+29"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "validate で revision と行コメントの必須値を検証",
+    "note": "小文字の16進数64桁と、コメントのファイル・行番号・本文を検証するか確認する。",
+    "ranges": [
+      {
+        "file": "src/review.rs",
+        "start": "+66",
+        "end": "+75"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+30",
+        "end": "+31"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "validate で項目別判定の必須性・一意性・整合性を検証",
+    "note": "記録時は項目が必要で、空欄や重複を拒み、全体判定と項目別判定の整合を確かめる。",
+    "ranges": [
+      {
+        "file": "src/review.rs",
+        "start": "+76",
+        "end": "+97"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+54",
+        "end": "+71"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "record でレビューを追記し一時ファイルを片付ける",
+    "note": "入力を検証してから一時ファイルに書き、既存レビューを上書きせずに公開できるか確認する。",
+    "ranges": [
+      {
+        "file": "src/review.rs",
+        "start": "+98",
+        "end": "+117"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+23",
+        "end": "+26"
+      }
+    ]
+  },
+  {
+    "pr": "PR-04C",
+    "item": "show で JSON 記録を順に読み旧形式も表示",
+    "note": "保存済み JSON を名前順に読み、項目別判定を持たない過去の記録も表示できるか確認する。",
+    "ranges": [
+      {
+        "file": "src/review.rs",
+        "start": "+118",
+        "end": "+131"
+      },
+      {
+        "file": "tests/review_record.rs",
+        "start": "+72",
+        "end": "+80"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05B",
+    "item": "StdioRequest::NeedVerification の受理項目を限定",
+    "note": "検査 ID と候補パッチを受け付け、コマンドや未知のフィールドを含む要求を拒否するか確認する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "+14",
+        "end": "+17"
+      },
+      {
+        "file": "tests/pr05b_verify_permission.rs",
+        "start": "+48",
+        "end": "+59"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05B",
+    "item": "RequestError::CheckDenied で許可境界の拒否を返す",
+    "note": "未割当の検査、未登録の検査、コマンド文字列を検査 ID とした要求が CheckDenied になるか確認する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "+36",
+        "end": "+37"
+      },
+      {
+        "file": "src/protocol.rs",
+        "start": "+129",
+        "end": "+129"
+      },
+      {
+        "file": "tests/pr05b_verify_permission.rs",
+        "start": "+66",
+        "end": "+69"
+      }
+    ]
+  },
+  {
+    "pr": "PR-05B",
+    "item": "authorize_check で担当条項と登録ポリシーを照合",
+    "note": "担当条項の必須検査であり、登録ポリシーの ID も一致する場合に、そのポリシーを返すか確認する。",
+    "ranges": [
+      {
+        "file": "src/protocol.rs",
+        "start": "+2",
+        "end": "+2"
+      },
+      {
+        "file": "src/protocol.rs",
+        "start": "+119",
+        "end": "+128"
+      },
+      {
+        "file": "tests/pr05b_verify_permission.rs",
+        "start": "+62",
+        "end": "+65"
+      }
+    ]
+  }
+]

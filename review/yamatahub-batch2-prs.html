@@ -1,0 +1,1269 @@
+<!doctype html>
+<html lang="ja" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<title>YamataHub — PRレビュー (Batch 2: PR-04B〜PR-05B)</title>
+<style>
+:root {
+  --font: "Cascadia Mono", "BIZ UDゴシック", Consolas, monospace;
+  --w-left: 340px;
+  --pad-x: 12px;
+  --top-pad-r: 39px;
+  --w-chip: 68px;
+  --gap-col: 8px;
+  --w-btn: 116px;
+  --w-icon-btn: 20px;
+  --h-btn: 26px;
+  --h-line-btn: 20px;
+  --gap-btn: 6px;
+}
+html[data-mode="dark"] {
+  color-scheme: dark;
+  --bg-rail:#16161e; --bg-app:#1a1b26; --bg-surf:#1f2335; --bg-raise:#24283b; --bg-code:#13141c;
+  --fg:#c0caf5; --fg-str:#e6ecff; --fg-muted:#7e86b0; --fg-dim:#565f89;
+  --bd:#292e42; --bd-str:#414868; --acc:#7aa2f7; --acc-soft:rgba(122,162,247,0.16);
+  --ok:#9ece6a; --ok-bg:rgba(158,206,106,0.13); --ng:#f7768e; --ng-bg:rgba(247,118,142,0.14);
+  --warn:#e0af68; --warn-bg:rgba(224,175,104,0.14);
+}
+html[data-mode="light"] {
+  color-scheme: light;
+  --bg-rail:#d5d6db; --bg-app:#e1e2e7; --bg-surf:#ebecf0; --bg-raise:#f4f5f8; --bg-code:#f7f8fb;
+  --fg:#343b58; --fg-str:#161926; --fg-muted:#565c7e; --fg-dim:#747b99;
+  --bd:#b8bcc9; --bd-str:#8e94ab; --acc:#2e59a8; --acc-soft:rgba(46,89,168,0.14);
+  --ok:#385f0d; --ok-bg:rgba(56,95,13,0.12); --ng:#c62a47; --ng-bg:rgba(198,42,71,0.12);
+  --warn:#8f5e15; --warn-bg:rgba(143,94,21,0.13);
+}
+*,*::before,*::after { box-sizing:border-box; border-radius:0 !important; }
+* { scrollbar-color:var(--bd-str) var(--bg-app); scrollbar-width:thin; }
+*::-webkit-scrollbar { width:10px; height:10px; }
+*::-webkit-scrollbar-track { background:var(--bg-app); }
+*::-webkit-scrollbar-thumb { background:var(--bd-str); border:2px solid var(--bg-app); }
+[hidden] { display:none !important; }
+[role="status"]:empty, #toast:empty { display:none !important; }
+
+html,body {
+  margin:0; height:100%;
+  font:12.5px/1.5 var(--font);
+  font-variant-numeric:tabular-nums slashed-zero;
+  background:var(--bg-app); color:var(--fg);
+}
+button, a.btn { font:600 11.5px/1 var(--font); color:var(--fg); cursor:pointer; text-decoration:none; }
+code { font-family:var(--font); }
+
+.root { display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+.top {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  gap:8px; padding:7px var(--top-pad-r) 7px 10px;
+  background:var(--bg-rail); border-bottom:1px solid var(--bd);
+}
+.top-title { display:flex; align-items:center; gap:var(--gap-col); color:var(--fg-str); font-weight:700; }
+.top-actions { display:flex; align-items:center; flex-wrap:wrap; gap:var(--gap-btn); }
+.top-msg { font-size:11.5px; color:var(--ok); margin-right:4px; }
+
+.cols { flex:1; display:flex; min-height:0; overflow:hidden; }
+.left {
+  width:var(--w-left); flex:0 0 var(--w-left); min-width:240px; max-width:560px;
+  background:var(--bg-rail); overflow-y:auto; scrollbar-gutter:stable;
+  padding:10px;
+}
+.left-hdr {
+  font-size:11px; font-weight:700; color:var(--fg-muted);
+  padding:0 0 8px 0; margin-bottom:8px; border-bottom:1px solid var(--bd);
+  display:flex; justify-content:space-between; align-items:center;
+}
+.sash { width:5px; flex:0 0 5px; background:var(--bd); cursor:col-resize; touch-action:none; }
+.sash:hover,.sash.drag { background:var(--acc); }
+.main {
+  flex:1; min-width:0; overflow-y:auto; scrollbar-gutter:stable;
+  padding:12px 16px 32px 16px;
+}
+
+/* Unified Equal-Width Controls & Chips */
+.btn {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:var(--w-btn); min-width:var(--w-btn); max-width:var(--w-btn); flex:0 0 var(--w-btn);
+  height:var(--h-btn); padding:0 6px;
+  border:1px solid var(--bd-str); background:var(--bg-surf); color:var(--fg);
+  font-weight:600; text-align:center;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.btn:disabled { opacity:0.42; cursor:not-allowed; }
+.btn:not(:disabled):hover, .btn.active { border-color:var(--acc); background:var(--acc-soft); color:var(--acc); }
+.btn[data-decision="approved"].active, .btn[data-pr-decision="approved"].active { border-color:var(--ok); background:var(--ok-bg); color:var(--ok); }
+.btn[data-decision="changes_requested"].active, .btn[data-pr-decision="changes_requested"].active { border-color:var(--ng); background:var(--ng-bg); color:var(--ng); }
+
+.st-box {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:var(--w-btn); min-width:var(--w-btn); max-width:var(--w-btn); flex:0 0 var(--w-btn);
+  height:var(--h-btn); padding:0 6px;
+  border:1px solid var(--bd-str); background:var(--bg-raise); color:var(--fg-muted);
+  font-size:11.5px; font-weight:700; text-align:center;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.st-box[data-tone="ok"], .chip[data-tone="ok"] { border-color:var(--ok); color:var(--ok); background:var(--ok-bg); }
+.st-box[data-tone="ng"], .chip[data-tone="ng"] { border-color:var(--ng); color:var(--ng); background:var(--ng-bg); }
+.st-box[data-tone="acc"], .chip[data-tone="acc"] { border-color:var(--acc); color:var(--acc); background:var(--acc-soft); }
+.st-box[data-tone="warn"], .chip[data-tone="warn"] { border-color:var(--warn); color:var(--warn); background:var(--warn-bg); }
+
+.chip {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:var(--w-chip); min-width:var(--w-chip); max-width:var(--w-chip); flex:0 0 var(--w-chip);
+  height:22px; padding:0 4px;
+  border:1px solid var(--bd-str); background:var(--bg-raise); color:var(--fg-muted);
+  font-size:11px; font-weight:700; text-align:center;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+
+/* Sidebar PR Rows (Strict 3-Column Grid) */
+.pr-row {
+  width:100%; display:grid;
+  grid-template-columns:var(--w-chip) minmax(0,1fr) 48px;
+  align-items:center; column-gap:var(--gap-col);
+  padding:7px 8px; margin:0 0 4px 0;
+  background:transparent; border:1px solid var(--bd); text-align:left;
+}
+.pr-row:hover { background:var(--bg-surf); border-color:var(--bd-str); }
+.pr-row.active { background:var(--acc-soft); border-color:var(--acc); }
+.pr-ttl { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--fg-str); font-weight:600; }
+.pr-prog { font-size:11px; color:var(--fg-muted); text-align:right; white-space:nowrap; }
+
+/* Summary Table (Outer border = Rail 0, Col 1 text = Rail L1) */
+.tbl {
+  width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0;
+  border:1px solid var(--bd); margin:0 0 12px 0; font-size:12px; background:var(--bg-surf);
+}
+.tbl th,.tbl td {
+  border-bottom:1px solid var(--bd); border-right:1px solid var(--bd);
+  padding:6px var(--pad-x); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left;
+}
+.tbl th:last-child,.tbl td:last-child { border-right:0; }
+.tbl tbody tr:last-child td { border-bottom:0; }
+.tbl th { background:var(--bg-raise); color:var(--acc); position:relative; user-select:none; font-weight:700; }
+.tbl tbody tr { cursor:pointer; }
+.tbl tbody tr:hover { background:var(--bg-raise); }
+.tbl tbody tr.active-row { background:var(--acc-soft); }
+.grip { position:absolute; top:0; right:-3px; width:7px; height:100%; cursor:col-resize; z-index:2; }
+.grip:hover,.grip.drag { background:var(--acc); }
+
+.pr-view { display:none; }
+.pr-view.active { display:block; }
+
+/* PR Header & Decision Toolbar Card (Outer = Rail 0, Inner = Rail L1 .. Rail R1) */
+.pr-head-card {
+  border:1px solid var(--bd); background:var(--bg-surf); margin:0 0 12px 0;
+}
+.pr-head-top {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:var(--gap-col); padding:8px var(--pad-x); border-bottom:1px solid var(--bd);
+}
+.pr-head-lhs {
+  display:flex; align-items:center; gap:var(--gap-col); min-width:0; flex:1;
+}
+.pr-head-title {
+  color:var(--fg-str); font-weight:700; min-width:0;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.pr-head-sub {
+  color:var(--fg-muted); font-size:11.5px; flex:none; white-space:nowrap;
+}
+.kv-grid {
+  display:grid; grid-template-columns:repeat(4, minmax(0,1fr));
+  gap:var(--gap-btn); padding:8px var(--pad-x); border-bottom:1px solid var(--bd);
+  background:var(--bg-app);
+}
+.kv {
+  display:grid; grid-template-columns:var(--w-chip) minmax(0,1fr);
+  border:1px solid var(--bd); background:var(--bg-surf); height:24px; align-items:center;
+}
+.kv .k {
+  height:100%; display:inline-flex; align-items:center; justify-content:center;
+  background:var(--bg-raise); border-right:1px solid var(--bd);
+  color:var(--fg-muted); font-size:10.5px; font-weight:700; padding:0 4px;
+}
+.kv .v {
+  padding:0 8px; color:var(--fg-str); font-size:11.5px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.pr-toolbar {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  gap:var(--gap-btn); padding:8px var(--pad-x); background:var(--bg-raise);
+}
+.btn-group {
+  display:flex; align-items:center; flex-wrap:wrap; gap:var(--gap-btn);
+}
+.review-export-status { font-size:11.5px; color:var(--ok); margin-left:4px; }
+
+/* Sub-Item Review Cards (Primary Axis: 1 Card = 1 Review Sub-Item) */
+.item-stream { display:flex; flex-direction:column; gap:12px; }
+.item-card {
+  border:1px solid var(--bd); background:var(--bg-surf); margin:0;
+}
+.item-card[data-review-decision="approved"] { border-color:rgba(158,206,106,0.45); }
+.item-card[data-review-decision="changes_requested"] { border-color:rgba(247,118,142,0.55); }
+
+.item-hdr {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  gap:var(--gap-col); padding:8px var(--pad-x); background:var(--bg-surf);
+}
+.item-hdr-lhs {
+  display:flex; align-items:center; gap:var(--gap-col); min-width:0; flex:1;
+}
+.item-title {
+  color:var(--fg-str); font-weight:700; min-width:0; overflow-wrap:anywhere;
+}
+.item-note-row {
+  display:grid; grid-template-columns:var(--w-chip) minmax(0,1fr);
+  column-gap:var(--gap-col); align-items:start;
+  padding:8px var(--pad-x); border-top:1px solid var(--bd); background:var(--bg-app);
+}
+.item-note-text {
+  margin:0; line-height:22px; color:var(--fg-muted);
+  white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.review-note-editor { width:100%; }
+.review-note-editor textarea, .review-editor textarea {
+  user-select:text; display:block; width:100%; min-height:4.5em;
+  margin:0 0 6px 0; padding:6px 8px; resize:vertical;
+  border:1px solid var(--bd-str); background:var(--bg-code); color:var(--fg-str); font:inherit;
+}
+.review-actions { display:flex; flex-wrap:wrap; gap:var(--gap-btn); }
+.review-error { color:var(--ng); font-size:11.5px; margin-top:4px; }
+.review-storage { display:block; margin-top:6px; color:var(--fg-muted); font-size:11px; }
+
+/* Sub-Item Diff Hunks (Zero nested margins, Rail L1 / L2 / R1 locked) */
+.item-hunk { border-top:1px solid var(--bd); background:var(--bg-code); }
+.hunk-hdr {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:var(--gap-col); padding:5px var(--pad-x);
+  background:var(--bg-raise); border-bottom:1px solid var(--bd);
+}
+.hunk-hdr-lhs {
+  display:flex; align-items:center; gap:var(--gap-col); min-width:0; flex:1;
+}
+.hunk-file {
+  color:var(--fg-str); font-weight:600; min-width:0;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.hunk-lines { color:var(--fg-muted); font-size:11px; flex:none; }
+.hunk-body { padding:0; font-size:12px; }
+
+.c-line {
+  display:grid;
+  grid-template-columns:var(--w-chip) minmax(0,1fr) var(--w-icon-btn);
+  column-gap:var(--gap-col); align-items:center;
+  padding:2px var(--pad-x);
+}
+.c-line::before {
+  content:attr(data-ln) " " attr(data-sig);
+  color:var(--fg-dim); text-align:right;
+  padding-right:8px; border-right:1px solid var(--bd);
+  user-select:none; white-space:nowrap;
+}
+.c-txt {
+  grid-column:2; min-width:0;
+  white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word;
+}
+.c-line.is-ctx { opacity:0.58; }
+.c-line.add { background:var(--ok-bg); color:var(--ok); }
+.c-line.add::before { color:var(--ok); }
+.c-line.del { background:var(--ng-bg); color:var(--ng); }
+.c-line.del::before { color:var(--ng); }
+
+.review-toggle {
+  grid-column:3; user-select:none;
+  display:inline-flex; align-items:center; justify-content:center;
+  width:var(--w-icon-btn); min-width:var(--w-icon-btn); max-width:var(--w-icon-btn);
+  height:var(--h-line-btn); padding:0;
+  border:1px solid transparent; background:transparent; color:var(--fg-dim);
+  opacity:0.65;
+}
+.c-line:hover .review-toggle { opacity:1; color:var(--fg-muted); border-color:var(--bd-str); background:var(--bg-code); }
+.review-toggle:hover, .review-toggle:focus-visible, .review-toggle[aria-expanded="true"], .review-toggle.has-comment {
+  opacity:1; border-color:var(--acc); color:var(--acc); background:var(--acc-soft);
+}
+.review-editor {
+  user-select:none;
+  margin:4px var(--pad-x) 6px calc(var(--pad-x) + var(--w-chip) + var(--gap-col));
+  padding:8px; border:1px solid var(--bd-str); background:var(--bg-surf);
+}
+.review-editor label { display:block; margin-bottom:4px; color:var(--fg-str); font-weight:600; font-size:11.5px; }
+
+/* Supplemental Unassigned Diff Card & Empty Filter State */
+.item-card-aux > summary {
+  list-style:none; cursor:pointer;
+  display:flex; justify-content:space-between; align-items:center;
+  gap:var(--gap-col); padding:8px var(--pad-x); background:var(--bg-surf);
+}
+.item-card-aux > summary::-webkit-details-marker { display:none; }
+.item-card-aux > summary:hover { background:var(--bg-raise); }
+.empty-filter-card {
+  border:1px solid var(--bd); background:var(--bg-surf);
+  padding:12px var(--pad-x); color:var(--fg-muted);
+  display:grid; grid-template-columns:var(--w-chip) minmax(0,1fr); column-gap:var(--gap-col); align-items:center;
+}
+
+@media (max-width: 900px) {
+  .kv-grid { grid-template-columns:repeat(2, minmax(0,1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="root">
+  <header class="top">
+    <div class="top-title">
+      <span class="chip" data-tone="acc">BATCH 2</span>
+      <span>YamataHub — PRレビュー (Batch 2: PR-04B〜PR-05B)</span>
+    </div>
+    <div class="top-actions">
+      <span id="toast" class="top-msg" role="status"></span>
+      <span id="export-notes-status" class="top-msg" role="status"></span>
+      <a class="btn" href="yamatahub-batch1-prs.html" title="Batch 1 へ を開く">Batch 1 へ</a>
+      <button type="button" class="btn" id="export-notes-btn" disabled title="編集した小項目の解説を同期用YAMLで書き出します">解説を書き出す</button>
+      <button type="button" class="btn" onclick="document.documentElement.dataset.mode = document.documentElement.dataset.mode==='dark'?'light':'dark'">Dark / Light</button>
+    </div>
+  </header>
+  <div class="cols">
+    <aside class="left">
+      <div class="left-hdr"><span>BATCH 2 — PR一覧 (4)</span><span>進捗</span></div>
+      <button type="button" class="pr-row active" data-target="PR-04B" onclick="selPr('PR-04B')"><span class="chip">未判定</span><span class="pr-ttl" title="PR-04B 人間巻き取りの安全解除 (yamata release) と再開コミット保持">PR-04B 人間巻き取りの安全解除 (yamata release) と再開コミット保持</span><span class="pr-prog">0/0</span></button>
+      <button type="button" class="pr-row" data-target="PR-04C" onclick="selPr('PR-04C')"><span class="chip">未判定</span><span class="pr-ttl" title="PR-04C ローカルPRレビュー判定・行コメント追記記録 CLI (review record/show)">PR-04C ローカルPRレビュー判定・行コメント追記記録 CLI (review record/show)</span><span class="pr-prog">0/0</span></button>
+      <button type="button" class="pr-row" data-target="PR-05A" onclick="selPr('PR-05A')"><span class="chip">未判定</span><span class="pr-ttl" title="PR-05A 文脈参照の境界検問 NeedContext (同一Clause read+export・外部リンク拒否)">PR-05A 文脈参照の境界検問 NeedContext (同一Clause read+export・外部リンク拒否)</span><span class="pr-prog">0/0</span></button>
+      <button type="button" class="pr-row" data-target="PR-05B" onclick="selPr('PR-05B')"><span class="chip">未判定</span><span class="pr-ttl" title="PR-05B 検証実行の許可境界 NeedVerification (担当Clause登録check_id限定)">PR-05B 検証実行の許可境界 NeedVerification (担当Clause登録check_id限定)</span><span class="pr-prog">0/0</span></button>
+    </aside>
+    <div class="sash" id="sash"></div>
+    <main class="main">
+      <table class="tbl" id="sum-tbl">
+        <colgroup>
+          <col style="width:9%">
+          <col style="width:21%">
+          <col style="width:36%">
+          <col style="width:12%">
+          <col style="width:11%">
+          <col style="width:11%">
+        </colgroup>
+        <thead>
+          <tr><th>PR</th><th>ブランチ</th><th>単一責務タイトル</th><th>差分 (+本体/+試)</th><th>小項目進捗</th><th>判定状態</th></tr>
+        </thead>
+        <tbody>
+          <tr class="active-row" data-pr="PR-04B" onclick="selPr('PR-04B')"><td><strong>PR-04B</strong></td><td><code>pr/04b-takeover-release</code></td><td title="人間巻き取りの安全解除 (yamata release) と再開コミット保持">人間巻き取りの安全解除 (yamata release) と再開コミット保持</td><td data-col="diff">-</td><td data-col="prog">-</td><td data-col="state">未判定</td></tr>
+          <tr class="" data-pr="PR-04C" onclick="selPr('PR-04C')"><td><strong>PR-04C</strong></td><td><code>pr/04c-review-record</code></td><td title="ローカルPRレビュー判定・行コメント追記記録 CLI (review record/show)">ローカルPRレビュー判定・行コメント追記記録 CLI (review record/show)</td><td data-col="diff">-</td><td data-col="prog">-</td><td data-col="state">未判定</td></tr>
+          <tr class="" data-pr="PR-05A" onclick="selPr('PR-05A')"><td><strong>PR-05A</strong></td><td><code>pr/05a-context-permission</code></td><td title="文脈参照の境界検問 NeedContext (同一Clause read+export・外部リンク拒否)">文脈参照の境界検問 NeedContext (同一Clause read+export・外部リンク拒否)</td><td data-col="diff">-</td><td data-col="prog">-</td><td data-col="state">未判定</td></tr>
+          <tr class="" data-pr="PR-05B" onclick="selPr('PR-05B')"><td><strong>PR-05B</strong></td><td><code>pr/05b-verify-permission</code></td><td title="検証実行の許可境界 NeedVerification (担当Clause登録check_id限定)">検証実行の許可境界 NeedVerification (担当Clause登録check_id限定)</td><td data-col="diff">-</td><td data-col="prog">-</td><td data-col="state">未判定</td></tr>
+        </tbody>
+      </table>
+      <section class="pr-view active" id="view-PR-04B">
+        <div class="pr-workbench"></div>
+        <div class="canonical-source" hidden>
+<div id="PR-04B-impl"><div class="code-panel">
+  <div class="code-hdr"><span><code>src/main.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04B-0')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04B-0"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -1,6 +1,10 @@</span></div><div class="c-line " data-ln="001" data-sig=" "><span class="c-txt">use clap::{Parser, Subcommand};</span></div><div class="c-line " data-ln="002" data-sig=" "><span class="c-txt">use std::{error::Error, path::PathBuf};</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="main.rs の use に release_unit を追加"><div class="review-range-title">main.rs の use に release_unit を追加</div><!-- yamata-review-range:body --><div class="c-line del" data-ln="003" data-sig="-"><span class="c-txt">use yamatahub::{spec::SpecStore, store::ExternalStore, worktree::takeover_unit};</span></div><div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt">use yamatahub::{</span></div><div class="c-line add" data-ln="004" data-sig="+"><span class="c-txt">    spec::SpecStore,</span></div><div class="c-line add" data-ln="005" data-sig="+"><span class="c-txt">    store::ExternalStore,</span></div><div class="c-line add" data-ln="006" data-sig="+"><span class="c-txt">    worktree::{release_unit, takeover_unit},</span></div><div class="c-line add" data-ln="007" data-sig="+"><span class="c-txt">};</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="008" data-sig=" "><span class="c-txt"></span></div><div class="c-line " data-ln="009" data-sig=" "><span class="c-txt">#[derive(Parser)]</span></div><div class="c-line " data-ln="010" data-sig=" "><span class="c-txt">#[command(name = &quot;yamata&quot;)]</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -26,6 +30,10 @@ enum Commands {</span></div><div class="c-line " data-ln="030" data-sig=" "><span class="c-txt">        #[arg(long)]</span></div><div class="c-line " data-ln="031" data-sig=" "><span class="c-txt">        assume_unstopped: bool, // 前のAIが止まったか確認できない前提で旧フォルダを残したまま隔離するフラグ</span></div><div class="c-line " data-ln="032" data-sig=" "><span class="c-txt">    },</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="Commands に Release と対象ユニットを定義">解除コマンドに対象ユニットを指定できるようにする。引数とヘルプの意味を確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="Commands に Release と対象ユニットを定義"><div class="review-range-title">Commands に Release と対象ユニットを定義</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="033" data-sig="+"><span class="c-txt">    /// 人間の作業コミットを保存してユニットを待機状態に戻す</span></div><div class="c-line add" data-ln="034" data-sig="+"><span class="c-txt">    Release { // 人間の作業コミットを保存したうえで、タスクを次のAIが再開できる待機状態へ戻す</span></div><div class="c-line add" data-ln="035" data-sig="+"><span class="c-txt">        unit_id: String, // 対象とする作業タスクのID</span></div><div class="c-line add" data-ln="036" data-sig="+"><span class="c-txt">    },</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="037" data-sig=" "><span class="c-txt">}</span></div><div class="c-line " data-ln="038" data-sig=" "><span class="c-txt">fn run() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line " data-ln="039" data-sig=" "><span class="c-txt">    let cli = Cli::parse();</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -107,6 +115,19 @@ fn run() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line " data-ln="115" data-sig=" "><span class="c-txt">                );</span></div><div class="c-line " data-ln="116" data-sig=" "><span class="c-txt">            }</span></div><div class="c-line " data-ln="117" data-sig=" "><span class="c-txt">        }</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="run に Release 分岐と結果表示を追加"><div class="review-range-title">run に Release 分岐と結果表示を追加</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="118" data-sig="+"><span class="c-txt">        Commands::Release { unit_id } =&gt; {</span></div><div class="c-line add" data-ln="119" data-sig="+"><span class="c-txt">            let spec = SpecStore::load(&amp;cli.repo)?;</span></div><div class="c-line add" data-ln="120" data-sig="+"><span class="c-txt">            let store = ExternalStore::open_or_init(&amp;state_dir, &amp;spec.project.project_id)?;</span></div><div class="c-line add" data-ln="121" data-sig="+"><span class="c-txt">            let resume_commit = release_unit(&amp;store, &amp;unit_id)?;</span></div><div class="c-line add" data-ln="122" data-sig="+"><span class="c-txt">            if cli.json {</span></div><div class="c-line add" data-ln="123" data-sig="+"><span class="c-txt">                println!(</span></div><div class="c-line add" data-ln="124" data-sig="+"><span class="c-txt">                    &quot;{}&quot;,</span></div><div class="c-line add" data-ln="125" data-sig="+"><span class="c-txt">                    serde_json::json!({&quot;unit_id&quot;: unit_id, &quot;status&quot;: &quot;Ready&quot;, &quot;resume_commit&quot;: resume_commit})</span></div><div class="c-line add" data-ln="126" data-sig="+"><span class="c-txt">                );</span></div><div class="c-line add" data-ln="127" data-sig="+"><span class="c-txt">            } else {</span></div><div class="c-line add" data-ln="128" data-sig="+"><span class="c-txt">                println!(&quot;{unit_id} を待機状態に戻しました。再開コミットは {resume_commit} です。&quot;);</span></div><div class="c-line add" data-ln="129" data-sig="+"><span class="c-txt">            }</span></div><div class="c-line add" data-ln="130" data-sig="+"><span class="c-txt">        }</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="131" data-sig=" "><span class="c-txt">    }</span></div><div class="c-line " data-ln="132" data-sig=" "><span class="c-txt">    Ok(())</span></div><div class="c-line " data-ln="133" data-sig=" "><span class="c-txt">}</span></div></div>
+</div><div class="code-panel">
+  <div class="code-hdr"><span><code>src/store.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04B-1')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04B-1"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -39,6 +39,8 @@ pub struct UnitRecord {</span></div><div class="c-line " data-ln="039" data-sig=" "><span class="c-txt">    pub assigned_clauses: Vec&lt;String&gt;, // このタスクで実装を担当する仕様項目IDの一覧</span></div><div class="c-line " data-ln="040" data-sig=" "><span class="c-txt">    pub depends_on: Vec&lt;String&gt;, // このタスクを始める前に終わっている必要がある先行タスクID一覧</span></div><div class="c-line " data-ln="041" data-sig=" "><span class="c-txt">    pub base_commit: String, // このタスクを開始した時点の基準GitコミットID</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="UnitRecord に互換性のある resume_commit を追加"><div class="review-range-title">UnitRecord に互換性のある resume_commit を追加</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="042" data-sig="+"><span class="c-txt">    #[serde(default, skip_serializing_if = &quot;Option::is_none&quot;)]</span></div><div class="c-line add" data-ln="043" data-sig="+"><span class="c-txt">    pub resume_commit: Option&lt;String&gt;, // 人間が作業を引き継いで解除したときに保存した再開用のGitコミットID</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="044" data-sig=" "><span class="c-txt">    pub status: UnitStatus, // このタスクの現在状態（ready: 待機中 / running: 作業中 / review: 承認待ち 等）</span></div><div class="c-line " data-ln="045" data-sig=" "><span class="c-txt">    pub active_attempt_id: Option&lt;String&gt;, // 現在このタスクを担当している作業試行のID（待機中ならNone）</span></div><div class="c-line " data-ln="046" data-sig=" "><span class="c-txt">    pub active_lease_nonce: Option&lt;String&gt;, // 今の担当者だけを有効と認める使い捨て照合トークン（古いAIの横入り防止）</span></div></div>
+</div><div class="code-panel">
+  <div class="code-hdr"><span><code>src/worktree.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04B-2')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04B-2"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -25,7 +25,7 @@ pub enum WorktreeError {</span></div><div class="c-line " data-ln="025" data-sig=" "><span class="c-txt">    Git(String), // 裏で呼び出したgitコマンドの失敗メッセージ</span></div><div class="c-line " data-ln="026" data-sig=" "><span class="c-txt">}</span></div><div class="c-line " data-ln="027" data-sig=" "><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="git ヘルパーから標準出力を返す">Gitの出力を取得し再開位置の確認に使う。失敗時にエラーが返るか確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="git ヘルパーから標準出力を返す"><div class="review-range-title">git ヘルパーから標準出力を返す</div><!-- yamata-review-range:body --><div class="c-line del" data-ln="028" data-sig="-"><span class="c-txt">fn git(repo: &amp;Path, args: &amp;[&amp;str]) -&gt; Result&lt;(), WorktreeError&gt; {</span></div><div class="c-line add" data-ln="028" data-sig="+"><span class="c-txt">fn git(repo: &amp;Path, args: &amp;[&amp;str]) -&gt; Result&lt;Vec&lt;u8&gt;, WorktreeError&gt; {</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="029" data-sig=" "><span class="c-txt">    let output = Command::new(&quot;git&quot;)</span></div><div class="c-line " data-ln="030" data-sig=" "><span class="c-txt">        .arg(&quot;-C&quot;)</span></div><div class="c-line " data-ln="031" data-sig=" "><span class="c-txt">        .arg(repo)</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -36,7 +36,7 @@ fn git(repo: &amp;Path, args: &amp;[&amp;str]) -&gt; Result&lt;(), WorktreeError&gt; {</span></div><div class="c-line " data-ln="036" data-sig=" "><span class="c-txt">            String::from_utf8_lossy(&amp;output.stderr).into_owned(),</span></div><div class="c-line " data-ln="037" data-sig=" "><span class="c-txt">        ));</span></div><div class="c-line " data-ln="038" data-sig=" "><span class="c-txt">    }</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="git ヘルパーから標準出力を返す"><div class="review-range-title">git ヘルパーから標準出力を返す</div><!-- yamata-review-range:body --><div class="c-line del" data-ln="039" data-sig="-"><span class="c-txt">    Ok(())</span></div><div class="c-line add" data-ln="039" data-sig="+"><span class="c-txt">    Ok(output.stdout)</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="040" data-sig=" "><span class="c-txt">}</span></div><div class="c-line " data-ln="041" data-sig=" "><span class="c-txt">fn valid_id(id: &amp;str) -&gt; bool {</span></div><div class="c-line " data-ln="042" data-sig=" "><span class="c-txt">    !id.is_empty()</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -319,6 +319,14 @@ pub fn takeover_unit(</span></div><div class="c-line " data-ln="319" data-sig=" "><span class="c-txt">        .as_ref()</span></div><div class="c-line " data-ln="320" data-sig=" "><span class="c-txt">        .and_then(|id| state.attempts.get(id))</span></div><div class="c-line " data-ln="321" data-sig=" "><span class="c-txt">        .cloned();</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="takeover_unit で作業中の人間の再巻き取りを拒否">有効な人間試行がある場合は先に解除を求める。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="takeover_unit で作業中の人間の再巻き取りを拒否"><div class="review-range-title">takeover_unit で作業中の人間の再巻き取りを拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="322" data-sig="+"><span class="c-txt">    if old</span></div><div class="c-line add" data-ln="323" data-sig="+"><span class="c-txt">        .as_ref()</span></div><div class="c-line add" data-ln="324" data-sig="+"><span class="c-txt">        .is_some_and(|attempt| attempt.executor == &quot;human&quot;)</span></div><div class="c-line add" data-ln="325" data-sig="+"><span class="c-txt">    {</span></div><div class="c-line add" data-ln="326" data-sig="+"><span class="c-txt">        return Err(WorktreeError::Invalid(format!(</span></div><div class="c-line add" data-ln="327" data-sig="+"><span class="c-txt">            &quot;{unit_id} は人間が作業中です。先に yamata release {unit_id} を実行してください&quot;</span></div><div class="c-line add" data-ln="328" data-sig="+"><span class="c-txt">        )));</span></div><div class="c-line add" data-ln="329" data-sig="+"><span class="c-txt">    }</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="330" data-sig=" "><span class="c-txt">    let digest = compute_input_digest(spec, &amp;state, &amp;unit)?;</span></div><div class="c-line " data-ln="331" data-sig=" "><span class="c-txt">    let revoked = store.commit_mutation(state.seq, |state| {</span></div><div class="c-line " data-ln="332" data-sig=" "><span class="c-txt">        let unit = state.units.get_mut(unit_id).unwrap();</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -340,7 +348,7 @@ pub fn takeover_unit(</span></div><div class="c-line " data-ln="348" data-sig=" "><span class="c-txt">        &amp;spec.project.project_id,</span></div><div class="c-line " data-ln="349" data-sig=" "><span class="c-txt">        unit_id,</span></div><div class="c-line " data-ln="350" data-sig=" "><span class="c-txt">        &amp;attempt_id,</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="takeover_unit で再開コミットから新規試行を開始">再開時に人間のコミットが引き継がれることを確認する。旧作業領域とリースを再利用しないか確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="takeover_unit で再開コミットから新規試行を開始"><div class="review-range-title">takeover_unit で再開コミットから新規試行を開始</div><!-- yamata-review-range:body --><div class="c-line del" data-ln="343" data-sig="-"><span class="c-txt">        &amp;unit.base_commit,</span></div><div class="c-line add" data-ln="351" data-sig="+"><span class="c-txt">        unit.resume_commit.as_deref().unwrap_or(&amp;unit.base_commit),</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="352" data-sig=" "><span class="c-txt">    )?;</span></div><div class="c-line " data-ln="353" data-sig=" "><span class="c-txt">    if let Some(old) = &amp;old {</span></div><div class="c-line " data-ln="354" data-sig=" "><span class="c-txt">        carry_over(Path::new(&amp;old.worktree_path), &amp;path, spec, &amp;unit)?;</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -381,3 +389,93 @@ pub fn takeover_unit(</span></div><div class="c-line " data-ln="389" data-sig=" "><span class="c-txt">    }</span></div><div class="c-line " data-ln="390" data-sig=" "><span class="c-txt">    Ok((path, handover))</span></div><div class="c-line " data-ln="391" data-sig=" "><span class="c-txt">}</span></div><div class="c-line add" data-ln="392" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="release_unit で現行の人間リースを照合">未保存の変更を守り、コミット済みの作業を待機状態に戻す。リース解除と再開位置を確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で現行の人間リースを照合"><div class="review-range-title">release_unit で現行の人間リースを照合</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="393" data-sig="+"><span class="c-txt">pub fn release_unit(store: &amp;ExternalStore, unit_id: &amp;str) -&gt; Result&lt;String, WorktreeError&gt; {</span></div><div class="c-line add" data-ln="394" data-sig="+"><span class="c-txt">    let state = store.load_state()?;</span></div><div class="c-line add" data-ln="395" data-sig="+"><span class="c-txt">    let unit = state</span></div><div class="c-line add" data-ln="396" data-sig="+"><span class="c-txt">        .units</span></div><div class="c-line add" data-ln="397" data-sig="+"><span class="c-txt">        .get(unit_id)</span></div><div class="c-line add" data-ln="398" data-sig="+"><span class="c-txt">        .ok_or_else(|| WorktreeError::Invalid(format!(&quot;ユニット {unit_id} が見つかりません&quot;)))?;</span></div><div class="c-line add" data-ln="399" data-sig="+"><span class="c-txt">    let attempt = unit</span></div><div class="c-line add" data-ln="400" data-sig="+"><span class="c-txt">        .active_attempt_id</span></div><div class="c-line add" data-ln="401" data-sig="+"><span class="c-txt">        .as_ref()</span></div><div class="c-line add" data-ln="402" data-sig="+"><span class="c-txt">        .and_then(|id| state.attempts.get(id))</span></div><div class="c-line add" data-ln="403" data-sig="+"><span class="c-txt">        .filter(|attempt| {</span></div><div class="c-line add" data-ln="404" data-sig="+"><span class="c-txt">            unit.status == UnitStatus::Running</span></div><div class="c-line add" data-ln="405" data-sig="+"><span class="c-txt">                &amp;&amp; attempt.executor == &quot;human&quot;</span></div><div class="c-line add" data-ln="406" data-sig="+"><span class="c-txt">                &amp;&amp; attempt.unit_id == unit_id</span></div><div class="c-line add" data-ln="407" data-sig="+"><span class="c-txt">                &amp;&amp; unit.active_attempt_id.as_ref() == Some(&amp;attempt.attempt_id)</span></div><div class="c-line add" data-ln="408" data-sig="+"><span class="c-txt">                &amp;&amp; unit.active_lease_nonce.as_ref() == Some(&amp;attempt.lease_nonce)</span></div><div class="c-line add" data-ln="409" data-sig="+"><span class="c-txt">                &amp;&amp; !attempt.quarantined</span></div><div class="c-line add" data-ln="410" data-sig="+"><span class="c-txt">        })</span></div><div class="c-line add" data-ln="411" data-sig="+"><span class="c-txt">        .ok_or_else(|| {</span></div><div class="c-line add" data-ln="412" data-sig="+"><span class="c-txt">            WorktreeError::Invalid(format!(&quot;{unit_id} に有効な人間の引き継ぎがありません&quot;))</span></div><div class="c-line add" data-ln="413" data-sig="+"><span class="c-txt">        })?;</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="release_unit で記録した Git Worktree のルートを照合">別の Git 作業領域が解決された場合は解除を拒否する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で記録した Git Worktree のルートを照合"><div class="review-range-title">release_unit で記録した Git Worktree のルートを照合</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="414" data-sig="+"><span class="c-txt">    let path = Path::new(&amp;attempt.worktree_path);</span></div><div class="c-line add" data-ln="415" data-sig="+"><span class="c-txt">    let top = git(path, &amp;[&quot;rev-parse&quot;, &quot;--show-toplevel&quot;])?;</span></div><div class="c-line add" data-ln="416" data-sig="+"><span class="c-txt">    let top = String::from_utf8(top).map_err(|_| {</span></div><div class="c-line add" data-ln="417" data-sig="+"><span class="c-txt">        WorktreeError::Invalid(&quot;作業ディレクトリのパスが UTF-8 ではありません&quot;.into())</span></div><div class="c-line add" data-ln="418" data-sig="+"><span class="c-txt">    })?;</span></div><div class="c-line add" data-ln="419" data-sig="+"><span class="c-txt">    if fs::canonicalize(path)? != fs::canonicalize(top.trim_end_matches([&#x27;\r&#x27;, &#x27;\n&#x27;]))? {</span></div><div class="c-line add" data-ln="420" data-sig="+"><span class="c-txt">        return Err(WorktreeError::Invalid(format!(</span></div><div class="c-line add" data-ln="421" data-sig="+"><span class="c-txt">            &quot;{} が Git Worktree のルートではありません&quot;,</span></div><div class="c-line add" data-ln="422" data-sig="+"><span class="c-txt">            path.display()</span></div><div class="c-line add" data-ln="423" data-sig="+"><span class="c-txt">        )));</span></div><div class="c-line add" data-ln="424" data-sig="+"><span class="c-txt">    }</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="release_unit で作業コミットを保持するブランチを確認">detached HEAD などブランチに作業が残らない場合を拒否する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で作業コミットを保持するブランチを確認"><div class="review-range-title">release_unit で作業コミットを保持するブランチを確認</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="425" data-sig="+"><span class="c-txt">    let branch = git(path, &amp;[&quot;symbolic-ref&quot;, &quot;--quiet&quot;, &quot;HEAD&quot;]).map_err(|_| {</span></div><div class="c-line add" data-ln="426" data-sig="+"><span class="c-txt">        WorktreeError::Invalid(format!(</span></div><div class="c-line add" data-ln="427" data-sig="+"><span class="c-txt">            &quot;{} で作業コミットをブランチに保存してから、解除を再実行してください&quot;,</span></div><div class="c-line add" data-ln="428" data-sig="+"><span class="c-txt">            path.display()</span></div><div class="c-line add" data-ln="429" data-sig="+"><span class="c-txt">        ))</span></div><div class="c-line add" data-ln="430" data-sig="+"><span class="c-txt">    })?;</span></div><div class="c-line add" data-ln="431" data-sig="+"><span class="c-txt">    if !branch.starts_with(b&quot;refs/heads/&quot;) {</span></div><div class="c-line add" data-ln="432" data-sig="+"><span class="c-txt">        return Err(WorktreeError::Invalid(format!(</span></div><div class="c-line add" data-ln="433" data-sig="+"><span class="c-txt">            &quot;{} で作業コミットをブランチに保存してください&quot;,</span></div><div class="c-line add" data-ln="434" data-sig="+"><span class="c-txt">            path.display()</span></div><div class="c-line add" data-ln="435" data-sig="+"><span class="c-txt">        )));</span></div><div class="c-line add" data-ln="436" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="437" data-sig="+"><span class="c-txt">    let commit = git(path, &amp;[&quot;rev-parse&quot;, &quot;--verify&quot;, &quot;HEAD^{commit}&quot;])?;</span></div><div class="c-line add" data-ln="438" data-sig="+"><span class="c-txt">    let commit = String::from_utf8_lossy(&amp;commit).trim().to_owned();</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="release_unit で未保存の変更を検出して拒否">未コミットの作業がある場合の解除拒否を確認する。状態が変わらず保存方法が示されるか確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で未保存の変更を検出して拒否"><div class="review-range-title">release_unit で未保存の変更を検出して拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="439" data-sig="+"><span class="c-txt">    let status = git(</span></div><div class="c-line add" data-ln="440" data-sig="+"><span class="c-txt">        path,</span></div><div class="c-line add" data-ln="441" data-sig="+"><span class="c-txt">        &amp;[</span></div><div class="c-line add" data-ln="442" data-sig="+"><span class="c-txt">            &quot;--no-optional-locks&quot;,</span></div><div class="c-line add" data-ln="443" data-sig="+"><span class="c-txt">            &quot;status&quot;,</span></div><div class="c-line add" data-ln="444" data-sig="+"><span class="c-txt">            &quot;--porcelain=v1&quot;,</span></div><div class="c-line add" data-ln="445" data-sig="+"><span class="c-txt">            &quot;-z&quot;,</span></div><div class="c-line add" data-ln="446" data-sig="+"><span class="c-txt">            &quot;--untracked-files=all&quot;,</span></div><div class="c-line add" data-ln="447" data-sig="+"><span class="c-txt">            &quot;--ignore-submodules=none&quot;,</span></div><div class="c-line add" data-ln="448" data-sig="+"><span class="c-txt">        ],</span></div><div class="c-line add" data-ln="449" data-sig="+"><span class="c-txt">    )?;</span></div><div class="c-line add" data-ln="450" data-sig="+"><span class="c-txt">    if !status.is_empty() &amp;&amp; status != b&quot;?? UNIT.md\0&quot; {</span></div><div class="c-line add" data-ln="451" data-sig="+"><span class="c-txt">        return Err(WorktreeError::Invalid(format!(</span></div><div class="c-line add" data-ln="452" data-sig="+"><span class="c-txt">            &quot;{} に未コミットの変更があります。git status で確認し、引き継ぐファイルを git add と git commit で保存してから、解除を再実行してください&quot;,</span></div><div class="c-line add" data-ln="453" data-sig="+"><span class="c-txt">            path.display()</span></div><div class="c-line add" data-ln="454" data-sig="+"><span class="c-txt">        )));</span></div><div class="c-line add" data-ln="455" data-sig="+"><span class="c-txt">    }</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="release_unit で前回開始コミットを含む履歴だけを許可">作業履歴が途中で失われた状態を解除前に拒否する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で前回開始コミットを含む履歴だけを許可"><div class="review-range-title">release_unit で前回開始コミットを含む履歴だけを許可</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="456" data-sig="+"><span class="c-txt">    let previous = unit.resume_commit.as_deref().unwrap_or(&amp;unit.base_commit);</span></div><div class="c-line add" data-ln="457" data-sig="+"><span class="c-txt">    git(</span></div><div class="c-line add" data-ln="458" data-sig="+"><span class="c-txt">        path,</span></div><div class="c-line add" data-ln="459" data-sig="+"><span class="c-txt">        &amp;[&quot;merge-base&quot;, &quot;--is-ancestor&quot;, &quot;--&quot;, previous, &amp;commit],</span></div><div class="c-line add" data-ln="460" data-sig="+"><span class="c-txt">    )</span></div><div class="c-line add" data-ln="461" data-sig="+"><span class="c-txt">    .map_err(|_| {</span></div><div class="c-line add" data-ln="462" data-sig="+"><span class="c-txt">        WorktreeError::Invalid(format!(</span></div><div class="c-line add" data-ln="463" data-sig="+"><span class="c-txt">            &quot;{} の作業コミットに前回の開始コミット {previous} が含まれていません&quot;,</span></div><div class="c-line add" data-ln="464" data-sig="+"><span class="c-txt">            path.display()</span></div><div class="c-line add" data-ln="465" data-sig="+"><span class="c-txt">        ))</span></div><div class="c-line add" data-ln="466" data-sig="+"><span class="c-txt">    })?;</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="467" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="release_unit で待機状態への更新を確定">コミット後の解除を確認する。待機状態、再開コミットと旧リースの無効化を確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で待機状態への更新を確定"><div class="review-range-title">release_unit で待機状態への更新を確定</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="468" data-sig="+"><span class="c-txt">    store.commit_mutation(state.seq, |state| {</span></div><div class="c-line add" data-ln="469" data-sig="+"><span class="c-txt">        let unit = state.units.get_mut(unit_id).unwrap();</span></div><div class="c-line add" data-ln="470" data-sig="+"><span class="c-txt">        unit.active_attempt_id = None;</span></div><div class="c-line add" data-ln="471" data-sig="+"><span class="c-txt">        unit.active_lease_nonce = None;</span></div><div class="c-line add" data-ln="472" data-sig="+"><span class="c-txt">        unit.status = UnitStatus::Ready;</span></div><div class="c-line add" data-ln="473" data-sig="+"><span class="c-txt">        unit.resume_commit = Some(commit.clone());</span></div><div class="c-line add" data-ln="474" data-sig="+"><span class="c-txt">        state</span></div><div class="c-line add" data-ln="475" data-sig="+"><span class="c-txt">            .attempts</span></div><div class="c-line add" data-ln="476" data-sig="+"><span class="c-txt">            .get_mut(&amp;attempt.attempt_id)</span></div><div class="c-line add" data-ln="477" data-sig="+"><span class="c-txt">            .unwrap()</span></div><div class="c-line add" data-ln="478" data-sig="+"><span class="c-txt">            .quarantined = true;</span></div><div class="c-line add" data-ln="479" data-sig="+"><span class="c-txt">    })?;</span></div><div class="c-line add" data-ln="480" data-sig="+"><span class="c-txt">    Ok(commit)</span></div><div class="c-line add" data-ln="481" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section></div>
+</div></div>
+<div id="PR-04B-test" style="display:none"><div class="code-panel">
+  <div class="code-hdr"><span><code>tests/pr02_external_store.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04B-3')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04B-3"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -7,6 +7,7 @@ fn unit() -&gt; UnitRecord {</span></div><div class="c-line " data-ln="007" data-sig=" "><span class="c-txt">        assigned_clauses: vec![],</span></div><div class="c-line " data-ln="008" data-sig=" "><span class="c-txt">        depends_on: vec![],</span></div><div class="c-line " data-ln="009" data-sig=" "><span class="c-txt">        base_commit: &quot;base&quot;.into(),</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="UnitRecord に互換性のある resume_commit を追加"><div class="review-range-title">UnitRecord に互換性のある resume_commit を追加</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="010" data-sig="+"><span class="c-txt">        resume_commit: None,</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="011" data-sig=" "><span class="c-txt">        status: UnitStatus::Running,</span></div><div class="c-line " data-ln="012" data-sig=" "><span class="c-txt">        active_attempt_id: Some(&quot;attempt&quot;.into()),</span></div><div class="c-line " data-ln="013" data-sig=" "><span class="c-txt">        active_lease_nonce: Some(&quot;lease&quot;.into()),</span></div></div>
+</div><div class="code-panel">
+  <div class="code-hdr"><span><code>tests/pr03_digest_fencing.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04B-4')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04B-4"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -48,6 +48,7 @@ fn fixture(root: &amp;Path) -&gt; (RuntimeState, UnitRecord, AttemptRecord) {</span></div><div class="c-line " data-ln="048" data-sig=" "><span class="c-txt">        assigned_clauses: vec![&quot;clause-assigned&quot;.into()],</span></div><div class="c-line " data-ln="049" data-sig=" "><span class="c-txt">        depends_on: vec![&quot;unit-upstream&quot;.into()],</span></div><div class="c-line " data-ln="050" data-sig=" "><span class="c-txt">        base_commit: &quot;base-original&quot;.into(),</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="UnitRecord に互換性のある resume_commit を追加"><div class="review-range-title">UnitRecord に互換性のある resume_commit を追加</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="051" data-sig="+"><span class="c-txt">        resume_commit: None,</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="052" data-sig=" "><span class="c-txt">        status: UnitStatus::Running,</span></div><div class="c-line " data-ln="053" data-sig=" "><span class="c-txt">        active_attempt_id: Some(&quot;attempt-current&quot;.into()),</span></div><div class="c-line " data-ln="054" data-sig=" "><span class="c-txt">        active_lease_nonce: Some(&quot;lease-current&quot;.into()),</span></div></div>
+</div><div class="code-panel">
+  <div class="code-hdr"><span><code>tests/pr04_worktree_takeover.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04B-5')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04B-5"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -58,6 +58,7 @@ verification = { required_checks = [&quot;check-test&quot;], manual_checks = [], confirm_m</span></div><div class="c-line " data-ln="058" data-sig=" "><span class="c-txt">        assigned_clauses: vec![&quot;clause-test&quot;.into()],</span></div><div class="c-line " data-ln="059" data-sig=" "><span class="c-txt">        depends_on: vec![],</span></div><div class="c-line " data-ln="060" data-sig=" "><span class="c-txt">        base_commit: git(root, &amp;[&quot;rev-parse&quot;, &quot;HEAD&quot;]),</span></div><div class="c-line add" data-ln="061" data-sig="+"><span class="c-txt">        resume_commit: None,</span></div><div class="c-line " data-ln="062" data-sig=" "><span class="c-txt">        status: UnitStatus::Running,</span></div><div class="c-line " data-ln="063" data-sig=" "><span class="c-txt">        active_attempt_id: Some(&quot;attempt-one&quot;.into()),</span></div><div class="c-line " data-ln="064" data-sig=" "><span class="c-txt">        active_lease_nonce: Some(&quot;old-lease&quot;.into()),</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -181,4 +182,94 @@ fn unstoppable_or_locked_worker_takeover_isolates_old_worktree() {</span></div><div class="c-line " data-ln="182" data-sig=" "><span class="c-txt">        fs::read_to_string(human.join(&quot;source/file&quot;)).unwrap(),</span></div><div class="c-line " data-ln="183" data-sig=" "><span class="c-txt">        &quot;worker work&quot;</span></div><div class="c-line " data-ln="184" data-sig=" "><span class="c-txt">    );</span></div><div class="c-line add" data-ln="185" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="takeover_unit で作業中の人間の再巻き取りを拒否"><div class="review-range-title">takeover_unit で作業中の人間の再巻き取りを拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="186" data-sig="+"><span class="c-txt">    let human_attempt_id = state.units[&quot;unit-test&quot;].active_attempt_id.clone().unwrap();</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="187" data-sig="+"><span class="c-txt">    let spec = SpecStore::load(repo.path()).unwrap();</span></div><div class="c-line add" data-ln="188" data-sig="+"><span class="c-txt">    assert!(</span></div><div class="c-line add" data-ln="189" data-sig="+"><span class="c-txt">        takeover_unit(</span></div><div class="c-line add" data-ln="190" data-sig="+"><span class="c-txt">            repo.path(),</span></div><div class="c-line add" data-ln="191" data-sig="+"><span class="c-txt">            state_dir.path(),</span></div><div class="c-line add" data-ln="192" data-sig="+"><span class="c-txt">            &amp;spec,</span></div><div class="c-line add" data-ln="193" data-sig="+"><span class="c-txt">            &amp;store,</span></div><div class="c-line add" data-ln="194" data-sig="+"><span class="c-txt">            &amp;unit.unit_id,</span></div><div class="c-line add" data-ln="195" data-sig="+"><span class="c-txt">            true,</span></div><div class="c-line add" data-ln="196" data-sig="+"><span class="c-txt">            None</span></div><div class="c-line add" data-ln="197" data-sig="+"><span class="c-txt">        )</span></div><div class="c-line add" data-ln="198" data-sig="+"><span class="c-txt">        .is_err()</span></div><div class="c-line add" data-ln="199" data-sig="+"><span class="c-txt">    );</span></div><div class="c-line add" data-ln="200" data-sig="+"><span class="c-txt">    let release = || {</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="run に Release 分岐と結果表示を追加"><div class="review-range-title">run に Release 分岐と結果表示を追加</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="201" data-sig="+"><span class="c-txt">        Command::new(env!(&quot;CARGO_BIN_EXE_yamata&quot;))</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="202" data-sig="+"><span class="c-txt">            .arg(&quot;--repo&quot;)</span></div><div class="c-line add" data-ln="203" data-sig="+"><span class="c-txt">            .arg(repo.path())</span></div><div class="c-line add" data-ln="204" data-sig="+"><span class="c-txt">            .arg(&quot;--state-dir&quot;)</span></div><div class="c-line add" data-ln="205" data-sig="+"><span class="c-txt">            .arg(state_dir.path())</span></div><div class="c-line add" data-ln="206" data-sig="+"><span class="c-txt">            .args([&quot;--json&quot;, &quot;release&quot;, &quot;unit-test&quot;])</span></div><div class="c-line add" data-ln="207" data-sig="+"><span class="c-txt">            .output()</span></div><div class="c-line add" data-ln="208" data-sig="+"><span class="c-txt">            .unwrap()</span></div><div class="c-line add" data-ln="209" data-sig="+"><span class="c-txt">    };</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で未保存の変更を検出して拒否"><div class="review-range-title">release_unit で未保存の変更を検出して拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="210" data-sig="+"><span class="c-txt">    let rejected = release();</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="211" data-sig="+"><span class="c-txt">    assert!(!rejected.status.success());</span></div><div class="c-line add" data-ln="212" data-sig="+"><span class="c-txt">    let error = String::from_utf8(rejected.stderr).unwrap();</span></div><div class="c-line add" data-ln="213" data-sig="+"><span class="c-txt">    assert!(error.contains(human.to_str().unwrap()));</span></div><div class="c-line add" data-ln="214" data-sig="+"><span class="c-txt">    assert!(error.contains(&quot;git commit&quot;));</span></div><div class="c-line add" data-ln="215" data-sig="+"><span class="c-txt">    assert_eq!(store.load_state().unwrap().seq, state.seq);</span></div><div class="c-line add" data-ln="216" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="217" data-sig="+"><span class="c-txt">    git(&amp;human, &amp;[&quot;add&quot;, &quot;source&quot;]);</span></div><div class="c-line add" data-ln="218" data-sig="+"><span class="c-txt">    assert!(!release().status.success());</span></div><div class="c-line add" data-ln="219" data-sig="+"><span class="c-txt">    git(&amp;human, &amp;[&quot;commit&quot;, &quot;-m&quot;, &quot;human changes&quot;]);</span></div><div class="c-line add" data-ln="220" data-sig="+"><span class="c-txt">    let commit = git(&amp;human, &amp;[&quot;rev-parse&quot;, &quot;HEAD&quot;]);</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で待機状態への更新を確定"><div class="review-range-title">release_unit で待機状態への更新を確定</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="221" data-sig="+"><span class="c-txt">    let released = release();</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="222" data-sig="+"><span class="c-txt">    assert!(</span></div><div class="c-line add" data-ln="223" data-sig="+"><span class="c-txt">        released.status.success(),</span></div><div class="c-line add" data-ln="224" data-sig="+"><span class="c-txt">        &quot;{}&quot;,</span></div><div class="c-line add" data-ln="225" data-sig="+"><span class="c-txt">        String::from_utf8_lossy(&amp;released.stderr)</span></div><div class="c-line add" data-ln="226" data-sig="+"><span class="c-txt">    );</span></div><div class="c-line add" data-ln="227" data-sig="+"><span class="c-txt">    let receipt: serde_json::Value = serde_json::from_slice(&amp;released.stdout).unwrap();</span></div><div class="c-line add" data-ln="228" data-sig="+"><span class="c-txt">    assert_eq!(receipt[&quot;resume_commit&quot;], commit);</span></div><div class="c-line add" data-ln="229" data-sig="+"><span class="c-txt">    let state = store.load_state().unwrap();</span></div><div class="c-line add" data-ln="230" data-sig="+"><span class="c-txt">    let released_unit = &amp;state.units[&quot;unit-test&quot;];</span></div><div class="c-line add" data-ln="231" data-sig="+"><span class="c-txt">    assert_eq!(released_unit.status, UnitStatus::Ready);</span></div><div class="c-line add" data-ln="232" data-sig="+"><span class="c-txt">    assert_eq!(released_unit.base_commit, unit.base_commit);</span></div><div class="c-line add" data-ln="233" data-sig="+"><span class="c-txt">    assert_eq!(</span></div><div class="c-line add" data-ln="234" data-sig="+"><span class="c-txt">        released_unit.resume_commit.as_deref(),</span></div><div class="c-line add" data-ln="235" data-sig="+"><span class="c-txt">        Some(commit.as_str())</span></div><div class="c-line add" data-ln="236" data-sig="+"><span class="c-txt">    );</span></div><div class="c-line add" data-ln="237" data-sig="+"><span class="c-txt">    assert!(released_unit.active_attempt_id.is_none());</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で現行の人間リースを照合"><div class="review-range-title">release_unit で現行の人間リースを照合</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="238" data-sig="+"><span class="c-txt">    assert!(released_unit.active_lease_nonce.is_none());</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="239" data-sig="+"><span class="c-txt">    assert!(state.attempts[&quot;attempt-one&quot;].quarantined);</span></div><div class="c-line add" data-ln="240" data-sig="+"><span class="c-txt">    assert!(state.attempts[&amp;human_attempt_id].quarantined);</span></div><div class="c-line add" data-ln="241" data-sig="+"><span class="c-txt">    assert!(</span></div><div class="c-line add" data-ln="242" data-sig="+"><span class="c-txt">        !state</span></div><div class="c-line add" data-ln="243" data-sig="+"><span class="c-txt">            .cleanup_pending</span></div><div class="c-line add" data-ln="244" data-sig="+"><span class="c-txt">            .contains(&amp;human.to_string_lossy().into_owned())</span></div><div class="c-line add" data-ln="245" data-sig="+"><span class="c-txt">    );</span></div><div class="c-line add" data-ln="246" data-sig="+"><span class="c-txt">    assert!(!release().status.success());</span></div><div class="c-line add" data-ln="247" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="takeover_unit で再開コミットから新規試行を開始"><div class="review-range-title">takeover_unit で再開コミットから新規試行を開始</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="248" data-sig="+"><span class="c-txt">    let (resumed, _) = takeover_unit(</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="249" data-sig="+"><span class="c-txt">        repo.path(),</span></div><div class="c-line add" data-ln="250" data-sig="+"><span class="c-txt">        state_dir.path(),</span></div><div class="c-line add" data-ln="251" data-sig="+"><span class="c-txt">        &amp;spec,</span></div><div class="c-line add" data-ln="252" data-sig="+"><span class="c-txt">        &amp;store,</span></div><div class="c-line add" data-ln="253" data-sig="+"><span class="c-txt">        &amp;unit.unit_id,</span></div><div class="c-line add" data-ln="254" data-sig="+"><span class="c-txt">        false,</span></div><div class="c-line add" data-ln="255" data-sig="+"><span class="c-txt">        None,</span></div><div class="c-line add" data-ln="256" data-sig="+"><span class="c-txt">    )</span></div><div class="c-line add" data-ln="257" data-sig="+"><span class="c-txt">    .unwrap();</span></div><div class="c-line add" data-ln="258" data-sig="+"><span class="c-txt">    assert_ne!(resumed, human);</span></div><div class="c-line add" data-ln="259" data-sig="+"><span class="c-txt">    assert_ne!(resumed, old);</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="takeover_unit で再開コミットから新規試行を開始"><div class="review-range-title">takeover_unit で再開コミットから新規試行を開始</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="260" data-sig="+"><span class="c-txt">    assert_eq!(git(&amp;resumed, &amp;[&quot;rev-parse&quot;, &quot;HEAD&quot;]), commit);</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="release_unit で作業コミットを保持するブランチを確認"><div class="review-range-title">release_unit で作業コミットを保持するブランチを確認</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="261" data-sig="+"><span class="c-txt">    assert_eq!(git(&amp;human, &amp;[&quot;rev-parse&quot;, &quot;HEAD&quot;]), commit);</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="262" data-sig="+"><span class="c-txt">    assert_eq!(</span></div><div class="c-line add" data-ln="263" data-sig="+"><span class="c-txt">        fs::read_to_string(resumed.join(&quot;source/new&quot;)).unwrap(),</span></div><div class="c-line add" data-ln="264" data-sig="+"><span class="c-txt">        &quot;new work&quot;</span></div><div class="c-line add" data-ln="265" data-sig="+"><span class="c-txt">    );</span></div><div class="c-line add" data-ln="266" data-sig="+"><span class="c-txt">    let state = store.load_state().unwrap();</span></div><div class="c-line add" data-ln="267" data-sig="+"><span class="c-txt">    assert_ne!(</span></div><div class="c-line add" data-ln="268" data-sig="+"><span class="c-txt">        state.units[&quot;unit-test&quot;].active_lease_nonce,</span></div><div class="c-line add" data-ln="269" data-sig="+"><span class="c-txt">        Some(&quot;old-lease&quot;.into())</span></div><div class="c-line add" data-ln="270" data-sig="+"><span class="c-txt">    );</span></div><div class="c-line add" data-ln="271" data-sig="+"><span class="c-txt">    assert_ne!(</span></div><div class="c-line add" data-ln="272" data-sig="+"><span class="c-txt">        state.units[&quot;unit-test&quot;].active_lease_nonce.as_ref(),</span></div><div class="c-line add" data-ln="273" data-sig="+"><span class="c-txt">        Some(&amp;state.attempts[&amp;human_attempt_id].lease_nonce)</span></div><div class="c-line add" data-ln="274" data-sig="+"><span class="c-txt">    );</span></div><div class="c-line " data-ln="275" data-sig=" "><span class="c-txt">}</span></div></div>
+</div></div>
+        </div>
+      </section>
+      <section class="pr-view" id="view-PR-04C">
+        <div class="pr-workbench"></div>
+        <div class="canonical-source" hidden>
+<div id="PR-04C-impl"><div class="code-panel">
+  <div class="code-hdr"><span><code>src/main.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04C-0')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04C-0"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -1,5 +1,6 @@</span></div><div class="c-line " data-ln="001" data-sig=" "><span class="c-txt">use clap::{Parser, Subcommand};</span></div><div class="c-line " data-ln="002" data-sig=" "><span class="c-txt">use std::{error::Error, path::PathBuf};</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="ReviewCommands で record と show の引数を定義">設定ファイルを受け取る record と PR 識別子を受け取る show が、CLI のサブコマンドとして定義されているか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="ReviewCommands で record と show の引数を定義"><div class="review-range-title">ReviewCommands で record と show の引数を定義</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt">mod review;</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="004" data-sig=" "><span class="c-txt">use yamatahub::{</span></div><div class="c-line " data-ln="005" data-sig=" "><span class="c-txt">    spec::SpecStore,</span></div><div class="c-line " data-ln="006" data-sig=" "><span class="c-txt">    store::ExternalStore,</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -25,6 +26,11 @@ enum Commands {</span></div><div class="c-line " data-ln="026" data-sig=" "><span class="c-txt">        name: Option&lt;String&gt;, // 初期化するプロジェクト名（省略時はフォルダ名を使用）</span></div><div class="c-line " data-ln="027" data-sig=" "><span class="c-txt">    },</span></div><div class="c-line " data-ln="028" data-sig=" "><span class="c-txt">    Status, // プロジェクトと各タスクの現在状態・有効トークンを一覧表示する</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="ReviewCommands で record と show の引数を定義"><div class="review-range-title">ReviewCommands で record と show の引数を定義</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="029" data-sig="+"><span class="c-txt">    /// 人間のレビュー記録を保存・表示する</span></div><div class="c-line add" data-ln="030" data-sig="+"><span class="c-txt">    Review { // 人間のローカルPRレビュー判定を保存・閲覧する</span></div><div class="c-line add" data-ln="031" data-sig="+"><span class="c-txt">        #[command(subcommand)]</span></div><div class="c-line add" data-ln="032" data-sig="+"><span class="c-txt">        command: ReviewCommands, // レビュー用の下位コマンド（record: 記録 / show: 履歴表示）</span></div><div class="c-line add" data-ln="033" data-sig="+"><span class="c-txt">    },</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="034" data-sig=" "><span class="c-txt">    Takeover { // AIの作業を安全に止めて隔離し、人間が引き継ぐ作業フォルダとUNIT.mdを作る</span></div><div class="c-line " data-ln="035" data-sig=" "><span class="c-txt">        unit_id: String, // 対象とする作業タスクのID</span></div><div class="c-line " data-ln="036" data-sig=" "><span class="c-txt">        #[arg(long)]</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -35,6 +41,11 @@ enum Commands {</span></div><div class="c-line " data-ln="041" data-sig=" "><span class="c-txt">        unit_id: String, // 対象とする作業タスクのID</span></div><div class="c-line " data-ln="042" data-sig=" "><span class="c-txt">    },</span></div><div class="c-line " data-ln="043" data-sig=" "><span class="c-txt">}</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="ReviewCommands で record と show の引数を定義"><div class="review-range-title">ReviewCommands で record と show の引数を定義</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="044" data-sig="+"><span class="c-txt">#[derive(Subcommand)]</span></div><div class="c-line add" data-ln="045" data-sig="+"><span class="c-txt">enum ReviewCommands {</span></div><div class="c-line add" data-ln="046" data-sig="+"><span class="c-txt">    Record { file: PathBuf }, // ビューアから書き出したレビュー判定YAMLファイルを履歴へ追記保存する</span></div><div class="c-line add" data-ln="047" data-sig="+"><span class="c-txt">    Show { pr: String }, // 指定PR（例: PR-01）の保存済みレビュー履歴を古い順に表示する</span></div><div class="c-line add" data-ln="048" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="049" data-sig=" "><span class="c-txt">fn run() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line " data-ln="050" data-sig=" "><span class="c-txt">    let cli = Cli::parse();</span></div><div class="c-line " data-ln="051" data-sig=" "><span class="c-txt">    let state_dir = cli.state_dir.unwrap_or(</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -43,6 +54,16 @@ fn run() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line " data-ln="054" data-sig=" "><span class="c-txt">            .join(&quot;yamatahub&quot;),</span></div><div class="c-line " data-ln="055" data-sig=" "><span class="c-txt">    );</span></div><div class="c-line " data-ln="056" data-sig=" "><span class="c-txt">    match cli.command {</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="yamata review record / show の分岐と出力">record が保存先を表示し、show が該当 PR のレビューを JSON として出力するか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="yamata review record / show の分岐と出力"><div class="review-range-title">yamata review record / show の分岐と出力</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="057" data-sig="+"><span class="c-txt">        Commands::Review { command } =&gt; match command {</span></div><div class="c-line add" data-ln="058" data-sig="+"><span class="c-txt">            ReviewCommands::Record { file } =&gt; {</span></div><div class="c-line add" data-ln="059" data-sig="+"><span class="c-txt">                let path = review::record(&amp;cli.repo, &amp;state_dir, &amp;file)?;</span></div><div class="c-line add" data-ln="060" data-sig="+"><span class="c-txt">                println!(&quot;レビュー記録を保存しました: {}&quot;, path.display());</span></div><div class="c-line add" data-ln="061" data-sig="+"><span class="c-txt">            }</span></div><div class="c-line add" data-ln="062" data-sig="+"><span class="c-txt">            ReviewCommands::Show { pr } =&gt; {</span></div><div class="c-line add" data-ln="063" data-sig="+"><span class="c-txt">                let records = review::show(&amp;cli.repo, &amp;state_dir, &amp;pr)?;</span></div><div class="c-line add" data-ln="064" data-sig="+"><span class="c-txt">                println!(&quot;{}&quot;, serde_json::to_string_pretty(&amp;records)?);</span></div><div class="c-line add" data-ln="065" data-sig="+"><span class="c-txt">            }</span></div><div class="c-line add" data-ln="066" data-sig="+"><span class="c-txt">        },</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="067" data-sig=" "><span class="c-txt">        Commands::Init { name } =&gt; {</span></div><div class="c-line " data-ln="068" data-sig=" "><span class="c-txt">            let name = name.unwrap_or_else(|| {</span></div><div class="c-line " data-ln="069" data-sig=" "><span class="c-txt">                cli.repo</span></div></div>
+</div><div class="code-panel">
+  <div class="code-hdr"><span><code>src/review.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04C-1')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04C-1"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -0,0 +1,131 @@</span></div><div class="c-line add" data-ln="001" data-sig="+"><span class="c-txt">use serde::{Deserialize, Serialize};</span></div><div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">use sha2::{Digest, Sha256};</span></div><div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt">use std::{</span></div><div class="c-line add" data-ln="004" data-sig="+"><span class="c-txt">    error::Error,</span></div><div class="c-line add" data-ln="005" data-sig="+"><span class="c-txt">    fs,</span></div><div class="c-line add" data-ln="006" data-sig="+"><span class="c-txt">    io::Write,</span></div><div class="c-line add" data-ln="007" data-sig="+"><span class="c-txt">    path::{Path, PathBuf},</span></div><div class="c-line add" data-ln="008" data-sig="+"><span class="c-txt">};</span></div><div class="c-line add" data-ln="009" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="Review と項目別判定・行コメントの入力形式">全体判定、項目別判定、コメントの行と差分側をどのように表すか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="Review と項目別判定・行コメントの入力形式"><div class="review-range-title">Review と項目別判定・行コメントの入力形式</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="010" data-sig="+"><span class="c-txt">#[derive(Deserialize, Serialize)]</span></div><div class="c-line add" data-ln="011" data-sig="+"><span class="c-txt">#[serde(deny_unknown_fields)]</span></div><div class="c-line add" data-ln="012" data-sig="+"><span class="c-txt">pub struct Review {</span></div><div class="c-line add" data-ln="013" data-sig="+"><span class="c-txt">    pr: String, // レビュー対象のPR名（例: PR-01）</span></div><div class="c-line add" data-ln="014" data-sig="+"><span class="c-txt">    revision: String, // レビューした差分全体の内容ハッシュ値（小文字16進64桁、別差分への誤適用防止）</span></div><div class="c-line add" data-ln="015" data-sig="+"><span class="c-txt">    decision: Decision, // PR全体に対する最終判定（approved: 承認済み / changes_requested: 差し戻し）</span></div><div class="c-line add" data-ln="016" data-sig="+"><span class="c-txt">    #[serde(default, skip_serializing_if = &quot;Option::is_none&quot;)]</span></div><div class="c-line add" data-ln="017" data-sig="+"><span class="c-txt">    items: Option&lt;Vec&lt;ReviewItem&gt;&gt;, // 小項目ごとの個別判定リスト（旧形式データ互換のためOption）</span></div><div class="c-line add" data-ln="018" data-sig="+"><span class="c-txt">    comments: Vec&lt;Comment&gt;, // コードの各行に付けたレビューコメント一覧</span></div><div class="c-line add" data-ln="019" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="020" data-sig="+"><span class="c-txt">#[derive(Deserialize, Serialize, PartialEq, Eq)]</span></div><div class="c-line add" data-ln="021" data-sig="+"><span class="c-txt">#[serde(rename_all = &quot;snake_case&quot;)]</span></div><div class="c-line add" data-ln="022" data-sig="+"><span class="c-txt">enum Decision {</span></div><div class="c-line add" data-ln="023" data-sig="+"><span class="c-txt">    Approved, // 承認済み: すべての小項目を承認してPR全体を通した判定</span></div><div class="c-line add" data-ln="024" data-sig="+"><span class="c-txt">    ChangesRequested, // 差し戻し: 1件以上の修正が必要なため戻した判定</span></div><div class="c-line add" data-ln="025" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="026" data-sig="+"><span class="c-txt">#[derive(Deserialize, Serialize)]</span></div><div class="c-line add" data-ln="027" data-sig="+"><span class="c-txt">#[serde(deny_unknown_fields)]</span></div><div class="c-line add" data-ln="028" data-sig="+"><span class="c-txt">struct ReviewItem {</span></div><div class="c-line add" data-ln="029" data-sig="+"><span class="c-txt">    title: String, // レビュー小項目の見出し名</span></div><div class="c-line add" data-ln="030" data-sig="+"><span class="c-txt">    decision: ItemDecision, // この小項目の判定（approved: 承認済み / changes_requested: 差し戻し / pending: 未判定）</span></div><div class="c-line add" data-ln="031" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="032" data-sig="+"><span class="c-txt">#[derive(Deserialize, Serialize, PartialEq, Eq)]</span></div><div class="c-line add" data-ln="033" data-sig="+"><span class="c-txt">#[serde(rename_all = &quot;snake_case&quot;)]</span></div><div class="c-line add" data-ln="034" data-sig="+"><span class="c-txt">enum ItemDecision {</span></div><div class="c-line add" data-ln="035" data-sig="+"><span class="c-txt">    Approved, // 承認済み: この小項目の変更内容を認めた状態</span></div><div class="c-line add" data-ln="036" data-sig="+"><span class="c-txt">    ChangesRequested, // 差し戻し: この小項目に修正を求めた状態</span></div><div class="c-line add" data-ln="037" data-sig="+"><span class="c-txt">    Pending, // 未判定: まだ承認も差し戻しも選んでいない状態</span></div><div class="c-line add" data-ln="038" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="039" data-sig="+"><span class="c-txt">#[derive(Deserialize, Serialize)]</span></div><div class="c-line add" data-ln="040" data-sig="+"><span class="c-txt">#[serde(deny_unknown_fields)]</span></div><div class="c-line add" data-ln="041" data-sig="+"><span class="c-txt">struct Comment {</span></div><div class="c-line add" data-ln="042" data-sig="+"><span class="c-txt">    file: String, // コメントを付けたファイルの相対パス</span></div><div class="c-line add" data-ln="043" data-sig="+"><span class="c-txt">    line: u64, // コメントを付けた行番号（1始まり）</span></div><div class="c-line add" data-ln="044" data-sig="+"><span class="c-txt">    side: Side, // 追加行（+）へのコメントか削除行（-）へのコメントか</span></div><div class="c-line add" data-ln="045" data-sig="+"><span class="c-txt">    text: String, // レビュアが記入したコメント本文</span></div><div class="c-line add" data-ln="046" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="047" data-sig="+"><span class="c-txt">#[derive(Deserialize, Serialize)]</span></div><div class="c-line add" data-ln="048" data-sig="+"><span class="c-txt">enum Side {</span></div><div class="c-line add" data-ln="049" data-sig="+"><span class="c-txt">    #[serde(rename = &quot;+&quot;)]</span></div><div class="c-line add" data-ln="050" data-sig="+"><span class="c-txt">    Added, // 追加行（+）: このPRで新しく増えた行へのコメント</span></div><div class="c-line add" data-ln="051" data-sig="+"><span class="c-txt">    #[serde(rename = &quot;-&quot;)]</span></div><div class="c-line add" data-ln="052" data-sig="+"><span class="c-txt">    Removed, // 削除行（-）: このPRで消された元の行へのコメント</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="053" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="valid_pr と directory で保存先をリポジトリと PR に限定">PR 識別子の文字種と長さを検証し、正規化したリポジトリパスのハッシュでレビューを分離するか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="valid_pr と directory で保存先をリポジトリと PR に限定"><div class="review-range-title">valid_pr と directory で保存先をリポジトリと PR に限定</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="054" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="055" data-sig="+"><span class="c-txt">fn valid_pr(pr: &amp;str) -&gt; bool {</span></div><div class="c-line add" data-ln="056" data-sig="+"><span class="c-txt">    !pr.is_empty()</span></div><div class="c-line add" data-ln="057" data-sig="+"><span class="c-txt">        &amp;&amp; pr.len() &lt;= 100</span></div><div class="c-line add" data-ln="058" data-sig="+"><span class="c-txt">        &amp;&amp; pr.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b&#x27;-&#x27; || byte == b&#x27;_&#x27;)</span></div><div class="c-line add" data-ln="059" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="060" data-sig="+"><span class="c-txt">fn directory(repo: &amp;Path, state: &amp;Path, pr: &amp;str) -&gt; Result&lt;PathBuf, Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line add" data-ln="061" data-sig="+"><span class="c-txt">    if !valid_pr(pr) { return Err(&quot;不正なPR識別子です&quot;.into()); }</span></div><div class="c-line add" data-ln="062" data-sig="+"><span class="c-txt">    let canonical = fs::canonicalize(repo)?;</span></div><div class="c-line add" data-ln="063" data-sig="+"><span class="c-txt">    let repo_name = canonical.to_str().ok_or(&quot;リポジトリのパスを文字列として扱えません&quot;)?;</span></div><div class="c-line add" data-ln="064" data-sig="+"><span class="c-txt">    let digest = hex::encode(Sha256::digest(repo_name.as_bytes()));</span></div><div class="c-line add" data-ln="065" data-sig="+"><span class="c-txt">    Ok(state.join(&quot;reviews&quot;).join(digest).join(pr))</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="validate で revision と行コメントの必須値を検証">小文字の16進数64桁と、コメントのファイル・行番号・本文を検証するか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="validate で revision と行コメントの必須値を検証"><div class="review-range-title">validate で revision と行コメントの必須値を検証</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="066" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="067" data-sig="+"><span class="c-txt">fn validate(review: &amp;Review, require_items: bool) -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line add" data-ln="068" data-sig="+"><span class="c-txt">    if !valid_pr(&amp;review.pr) { return Err(&quot;不正なPR識別子です&quot;.into()); }</span></div><div class="c-line add" data-ln="069" data-sig="+"><span class="c-txt">    if review.revision.len() != 64 || !review.revision.bytes().all(|byte| byte.is_ascii_digit() || (b&#x27;a&#x27;..=b&#x27;f&#x27;).contains(&amp;byte)) {</span></div><div class="c-line add" data-ln="070" data-sig="+"><span class="c-txt">        return Err(&quot;revision は小文字16進数64桁で指定してください&quot;.into());</span></div><div class="c-line add" data-ln="071" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="072" data-sig="+"><span class="c-txt">    if review.comments.iter().any(|comment| {</span></div><div class="c-line add" data-ln="073" data-sig="+"><span class="c-txt">        comment.file.trim().is_empty() || comment.line == 0 || comment.text.trim().is_empty()</span></div><div class="c-line add" data-ln="074" data-sig="+"><span class="c-txt">    }) {</span></div><div class="c-line add" data-ln="075" data-sig="+"><span class="c-txt">        return Err(&quot;コメントのファイル、行番号、本文を確認してください&quot;.into());</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="validate で項目別判定の必須性・一意性・整合性を検証">記録時は項目が必要で、空欄や重複を拒み、全体判定と項目別判定の整合を確かめる。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="validate で項目別判定の必須性・一意性・整合性を検証"><div class="review-range-title">validate で項目別判定の必須性・一意性・整合性を検証</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="076" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="077" data-sig="+"><span class="c-txt">    match &amp;review.items {</span></div><div class="c-line add" data-ln="078" data-sig="+"><span class="c-txt">        None if require_items =&gt; return Err(&quot;項目別の判定が必要です&quot;.into()),</span></div><div class="c-line add" data-ln="079" data-sig="+"><span class="c-txt">        Some(items) =&gt; {</span></div><div class="c-line add" data-ln="080" data-sig="+"><span class="c-txt">            if items.is_empty() { return Err(&quot;項目別の判定が空です&quot;.into()); }</span></div><div class="c-line add" data-ln="081" data-sig="+"><span class="c-txt">            let mut titles = std::collections::HashSet::new();</span></div><div class="c-line add" data-ln="082" data-sig="+"><span class="c-txt">            for item in items {</span></div><div class="c-line add" data-ln="083" data-sig="+"><span class="c-txt">                let title = item.title.trim();</span></div><div class="c-line add" data-ln="084" data-sig="+"><span class="c-txt">                if title.is_empty() || !titles.insert(title) {</span></div><div class="c-line add" data-ln="085" data-sig="+"><span class="c-txt">                    return Err(&quot;項目名の空欄または重複があります&quot;.into());</span></div><div class="c-line add" data-ln="086" data-sig="+"><span class="c-txt">                }</span></div><div class="c-line add" data-ln="087" data-sig="+"><span class="c-txt">            }</span></div><div class="c-line add" data-ln="088" data-sig="+"><span class="c-txt">            let consistent = match review.decision {</span></div><div class="c-line add" data-ln="089" data-sig="+"><span class="c-txt">                Decision::Approved =&gt; items.iter().all(|item| item.decision == ItemDecision::Approved),</span></div><div class="c-line add" data-ln="090" data-sig="+"><span class="c-txt">                Decision::ChangesRequested =&gt; items.iter().any(|item| item.decision == ItemDecision::ChangesRequested),</span></div><div class="c-line add" data-ln="091" data-sig="+"><span class="c-txt">            };</span></div><div class="c-line add" data-ln="092" data-sig="+"><span class="c-txt">            if !consistent { return Err(&quot;全体と項目別の判定が一致しません&quot;.into()); }</span></div><div class="c-line add" data-ln="093" data-sig="+"><span class="c-txt">        }</span></div><div class="c-line add" data-ln="094" data-sig="+"><span class="c-txt">        None =&gt; {}</span></div><div class="c-line add" data-ln="095" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="096" data-sig="+"><span class="c-txt">    Ok(())</span></div><div class="c-line add" data-ln="097" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="record でレビューを追記し一時ファイルを片付ける">入力を検証してから一時ファイルに書き、既存レビューを上書きせずに公開できるか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="record でレビューを追記し一時ファイルを片付ける"><div class="review-range-title">record でレビューを追記し一時ファイルを片付ける</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="098" data-sig="+"><span class="c-txt">pub fn record(repo: &amp;Path, state: &amp;Path, input: &amp;Path) -&gt; Result&lt;PathBuf, Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line add" data-ln="099" data-sig="+"><span class="c-txt">    let review: Review = serde_json::from_slice(&amp;fs::read(input)?)?;</span></div><div class="c-line add" data-ln="100" data-sig="+"><span class="c-txt">    validate(&amp;review, true)?;</span></div><div class="c-line add" data-ln="101" data-sig="+"><span class="c-txt">    let folder = directory(repo, state, &amp;review.pr)?;</span></div><div class="c-line add" data-ln="102" data-sig="+"><span class="c-txt">    fs::create_dir_all(&amp;folder)?;</span></div><div class="c-line add" data-ln="103" data-sig="+"><span class="c-txt">    let id = uuid::Uuid::new_v4();</span></div><div class="c-line add" data-ln="104" data-sig="+"><span class="c-txt">    let temp = folder.join(format!(&quot;.{id}.tmp&quot;));</span></div><div class="c-line add" data-ln="105" data-sig="+"><span class="c-txt">    let timestamp = chrono::Utc::now().format(&quot;%Y%m%dT%H%M%S%.9fZ&quot;);</span></div><div class="c-line add" data-ln="106" data-sig="+"><span class="c-txt">    let target = folder.join(format!(&quot;{timestamp}-{id}.json&quot;));</span></div><div class="c-line add" data-ln="107" data-sig="+"><span class="c-txt">    let result = (|| -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line add" data-ln="108" data-sig="+"><span class="c-txt">        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&amp;temp)?;</span></div><div class="c-line add" data-ln="109" data-sig="+"><span class="c-txt">        file.write_all(&amp;serde_json::to_vec_pretty(&amp;review)?)?;</span></div><div class="c-line add" data-ln="110" data-sig="+"><span class="c-txt">        file.sync_all()?;</span></div><div class="c-line add" data-ln="111" data-sig="+"><span class="c-txt">        fs::hard_link(&amp;temp, &amp;target)?;</span></div><div class="c-line add" data-ln="112" data-sig="+"><span class="c-txt">        Ok(())</span></div><div class="c-line add" data-ln="113" data-sig="+"><span class="c-txt">    })();</span></div><div class="c-line add" data-ln="114" data-sig="+"><span class="c-txt">    let _ = fs::remove_file(&amp;temp);</span></div><div class="c-line add" data-ln="115" data-sig="+"><span class="c-txt">    result?;</span></div><div class="c-line add" data-ln="116" data-sig="+"><span class="c-txt">    Ok(target)</span></div><div class="c-line add" data-ln="117" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="show で JSON 記録を順に読み旧形式も表示">保存済み JSON を名前順に読み、項目別判定を持たない過去の記録も表示できるか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="show で JSON 記録を順に読み旧形式も表示"><div class="review-range-title">show で JSON 記録を順に読み旧形式も表示</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="118" data-sig="+"><span class="c-txt">pub fn show(repo: &amp;Path, state: &amp;Path, pr: &amp;str) -&gt; Result&lt;Vec&lt;Review&gt;, Box&lt;dyn Error&gt;&gt; {</span></div><div class="c-line add" data-ln="119" data-sig="+"><span class="c-txt">    let folder = directory(repo, state, pr)?;</span></div><div class="c-line add" data-ln="120" data-sig="+"><span class="c-txt">    if !folder.exists() { return Ok(Vec::new()); }</span></div><div class="c-line add" data-ln="121" data-sig="+"><span class="c-txt">    let mut paths = fs::read_dir(folder)?</span></div><div class="c-line add" data-ln="122" data-sig="+"><span class="c-txt">        .map(|entry| entry.map(|item| item.path()))</span></div><div class="c-line add" data-ln="123" data-sig="+"><span class="c-txt">        .collect::&lt;Result&lt;Vec&lt;_&gt;, _&gt;&gt;()?;</span></div><div class="c-line add" data-ln="124" data-sig="+"><span class="c-txt">    paths.retain(|path| path.extension().is_some_and(|extension| extension == &quot;json&quot;));</span></div><div class="c-line add" data-ln="125" data-sig="+"><span class="c-txt">    paths.sort();</span></div><div class="c-line add" data-ln="126" data-sig="+"><span class="c-txt">    paths.into_iter().map(|path| {</span></div><div class="c-line add" data-ln="127" data-sig="+"><span class="c-txt">        let review: Review = serde_json::from_slice(&amp;fs::read(path)?)?;</span></div><div class="c-line add" data-ln="128" data-sig="+"><span class="c-txt">        validate(&amp;review, false)?;</span></div><div class="c-line add" data-ln="129" data-sig="+"><span class="c-txt">        Ok(review)</span></div><div class="c-line add" data-ln="130" data-sig="+"><span class="c-txt">    }).collect()</span></div><div class="c-line add" data-ln="131" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section></div>
+</div></div>
+<div id="PR-04C-test" style="display:none"><div class="code-panel">
+  <div class="code-hdr"><span><code>tests/review_record.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-04C-2')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-04C-2"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -0,0 +1,80 @@</span></div><div class="c-line add" data-ln="001" data-sig="+"><span class="c-txt">use std::{fs, process::Command};</span></div><div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">use tempfile::tempdir;</span></div><div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="yamata review record / show の分岐と出力"><div class="review-range-title">yamata review record / show の分岐と出力</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="004" data-sig="+"><span class="c-txt">fn run(repo: &amp;std::path::Path, state: &amp;std::path::Path, args: &amp;[&amp;str]) -&gt; std::process::Output {</span></div><div class="c-line add" data-ln="005" data-sig="+"><span class="c-txt">    Command::new(env!(&quot;CARGO_BIN_EXE_yamata&quot;)).arg(&quot;--repo&quot;).arg(repo).arg(&quot;--state-dir&quot;).arg(state).args(args).output().unwrap()</span></div><div class="c-line add" data-ln="006" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="007" data-sig="+"><span class="c-txt">#[test]</span></div><div class="c-line add" data-ln="008" data-sig="+"><span class="c-txt">fn review_records_are_append_only_and_repo_scoped() {</span></div><div class="c-line add" data-ln="009" data-sig="+"><span class="c-txt">    let root = tempdir().unwrap();</span></div><div class="c-line add" data-ln="010" data-sig="+"><span class="c-txt">    let repo = root.path().join(&quot;repo&quot;);</span></div><div class="c-line add" data-ln="011" data-sig="+"><span class="c-txt">    let other = root.path().join(&quot;other&quot;);</span></div><div class="c-line add" data-ln="012" data-sig="+"><span class="c-txt">    let state = root.path().join(&quot;state&quot;);</span></div><div class="c-line add" data-ln="013" data-sig="+"><span class="c-txt">    fs::create_dir_all(&amp;repo).unwrap();</span></div><div class="c-line add" data-ln="014" data-sig="+"><span class="c-txt">    fs::create_dir_all(&amp;other).unwrap();</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="Review と項目別判定・行コメントの入力形式"><div class="review-range-title">Review と項目別判定・行コメントの入力形式</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="015" data-sig="+"><span class="c-txt">    let input = root.path().join(&quot;review.yaml&quot;);</span></div><div class="c-line add" data-ln="016" data-sig="+"><span class="c-txt">    let revision = &quot;a&quot;.repeat(64);</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="yamata review record / show の分岐と出力"><div class="review-range-title">yamata review record / show の分岐と出力</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="017" data-sig="+"><span class="c-txt">    fs::write(&amp;input, format!(r#&quot;{{&quot;pr&quot;:&quot;PR-04B&quot;,&quot;revision&quot;:&quot;{revision}&quot;,&quot;decision&quot;:&quot;approved&quot;,&quot;items&quot;:[{{&quot;title&quot;:&quot;目的&quot;,&quot;decision&quot;:&quot;approved&quot;}}],&quot;comments&quot;:[{{&quot;file&quot;:&quot;src/main.rs&quot;,&quot;line&quot;:123,&quot;side&quot;:&quot;+&quot;,&quot;text&quot;:&quot;確認&quot;}}]}}&quot;#)).unwrap();</span></div><div class="c-line add" data-ln="018" data-sig="+"><span class="c-txt">    assert!(run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;record&quot;, input.to_str().unwrap()]).status.success());</span></div><div class="c-line add" data-ln="019" data-sig="+"><span class="c-txt">    let revised = fs::read_to_string(&amp;input).unwrap().replace(&quot;approved&quot;, &quot;changes_requested&quot;);</span></div><div class="c-line add" data-ln="020" data-sig="+"><span class="c-txt">    fs::write(&amp;input, revised).unwrap();</span></div><div class="c-line add" data-ln="021" data-sig="+"><span class="c-txt">    assert!(run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;record&quot;, input.to_str().unwrap()]).status.success());</span></div><div class="c-line add" data-ln="022" data-sig="+"><span class="c-txt">    let output = run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;show&quot;, &quot;PR-04B&quot;]);</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="record でレビューを追記し一時ファイルを片付ける"><div class="review-range-title">record でレビューを追記し一時ファイルを片付ける</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="023" data-sig="+"><span class="c-txt">    assert!(output.status.success());</span></div><div class="c-line add" data-ln="024" data-sig="+"><span class="c-txt">    let records: serde_json::Value = serde_json::from_slice(&amp;output.stdout).unwrap();</span></div><div class="c-line add" data-ln="025" data-sig="+"><span class="c-txt">    assert_eq!(records.as_array().unwrap().len(), 2);</span></div><div class="c-line add" data-ln="026" data-sig="+"><span class="c-txt">    assert_eq!(records[0][&quot;comments&quot;][0][&quot;text&quot;], &quot;確認&quot;);</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="valid_pr と directory で保存先をリポジトリと PR に限定"><div class="review-range-title">valid_pr と directory で保存先をリポジトリと PR に限定</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="027" data-sig="+"><span class="c-txt">    assert_eq!(records[0][&quot;decision&quot;], &quot;approved&quot;);</span></div><div class="c-line add" data-ln="028" data-sig="+"><span class="c-txt">    assert_eq!(records[1][&quot;decision&quot;], &quot;changes_requested&quot;);</span></div><div class="c-line add" data-ln="029" data-sig="+"><span class="c-txt">    let output = run(&amp;other, &amp;state, &amp;[&quot;review&quot;, &quot;show&quot;, &quot;PR-04B&quot;]);</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="validate で revision と行コメントの必須値を検証"><div class="review-range-title">validate で revision と行コメントの必須値を検証</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="030" data-sig="+"><span class="c-txt">    assert_eq!(serde_json::from_slice::&lt;serde_json::Value&gt;(&amp;output.stdout).unwrap().as_array().unwrap().len(), 0);</span></div><div class="c-line add" data-ln="031" data-sig="+"><span class="c-txt">    assert!(!run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;show&quot;, &quot;../other&quot;]).status.success());</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="032" data-sig="+"><span class="c-txt">    fs::write(&amp;input, r#&quot;{&quot;pr&quot;:&quot;PR-04B&quot;,&quot;revision&quot;:&quot;bad&quot;,&quot;decision&quot;:&quot;approved&quot;,&quot;items&quot;:[{{&quot;title&quot;:&quot;目的&quot;,&quot;decision&quot;:&quot;approved&quot;}}],&quot;comments&quot;:[]}&quot;#).unwrap();</span></div><div class="c-line add" data-ln="033" data-sig="+"><span class="c-txt">    assert!(!run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;record&quot;, input.to_str().unwrap()]).status.success());</span></div><div class="c-line add" data-ln="034" data-sig="+"><span class="c-txt">    let output = run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;show&quot;, &quot;PR-04B&quot;]);</span></div><div class="c-line add" data-ln="035" data-sig="+"><span class="c-txt">    assert_eq!(serde_json::from_slice::&lt;serde_json::Value&gt;(&amp;output.stdout).unwrap().as_array().unwrap().len(), 2);</span></div><div class="c-line add" data-ln="036" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="037" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="038" data-sig="+"><span class="c-txt">#[test]</span></div><div class="c-line add" data-ln="039" data-sig="+"><span class="c-txt">fn item_decisions_are_required_consistent_and_legacy_records_remain_readable() {</span></div><div class="c-line add" data-ln="040" data-sig="+"><span class="c-txt">    let root = tempdir().unwrap();</span></div><div class="c-line add" data-ln="041" data-sig="+"><span class="c-txt">    let repo = root.path().join(&quot;repo&quot;);</span></div><div class="c-line add" data-ln="042" data-sig="+"><span class="c-txt">    let state = root.path().join(&quot;state&quot;);</span></div><div class="c-line add" data-ln="043" data-sig="+"><span class="c-txt">    fs::create_dir_all(&amp;repo).unwrap();</span></div><div class="c-line add" data-ln="044" data-sig="+"><span class="c-txt">    let input = root.path().join(&quot;review.yaml&quot;);</span></div><div class="c-line add" data-ln="045" data-sig="+"><span class="c-txt">    let mut document = serde_json::json!({</span></div><div class="c-line add" data-ln="046" data-sig="+"><span class="c-txt">        &quot;pr&quot;: &quot;PR-04B&quot;, &quot;revision&quot;: &quot;a&quot;.repeat(64), &quot;decision&quot;: &quot;approved&quot;,</span></div><div class="c-line add" data-ln="047" data-sig="+"><span class="c-txt">        &quot;comments&quot;: [], &quot;items&quot;: [{&quot;title&quot;: &quot;目的&quot;, &quot;decision&quot;: &quot;approved&quot;}]</span></div><div class="c-line add" data-ln="048" data-sig="+"><span class="c-txt">    });</span></div><div class="c-line add" data-ln="049" data-sig="+"><span class="c-txt">    let save = |value: &amp;serde_json::Value| {</span></div><div class="c-line add" data-ln="050" data-sig="+"><span class="c-txt">        fs::write(&amp;input, serde_json::to_vec(value).unwrap()).unwrap();</span></div><div class="c-line add" data-ln="051" data-sig="+"><span class="c-txt">        run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;record&quot;, input.to_str().unwrap()]).status.success()</span></div><div class="c-line add" data-ln="052" data-sig="+"><span class="c-txt">    };</span></div><div class="c-line add" data-ln="053" data-sig="+"><span class="c-txt">    assert!(save(&amp;document));</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="validate で項目別判定の必須性・一意性・整合性を検証"><div class="review-range-title">validate で項目別判定の必須性・一意性・整合性を検証</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="054" data-sig="+"><span class="c-txt">    document[&quot;items&quot;] = serde_json::json!([]);</span></div><div class="c-line add" data-ln="055" data-sig="+"><span class="c-txt">    assert!(!save(&amp;document));</span></div><div class="c-line add" data-ln="056" data-sig="+"><span class="c-txt">    document[&quot;items&quot;] = serde_json::json!([</span></div><div class="c-line add" data-ln="057" data-sig="+"><span class="c-txt">        {&quot;title&quot;: &quot;目的&quot;, &quot;decision&quot;: &quot;approved&quot;},</span></div><div class="c-line add" data-ln="058" data-sig="+"><span class="c-txt">        {&quot;title&quot;: &quot; 目的 &quot;, &quot;decision&quot;: &quot;approved&quot;}</span></div><div class="c-line add" data-ln="059" data-sig="+"><span class="c-txt">    ]);</span></div><div class="c-line add" data-ln="060" data-sig="+"><span class="c-txt">    assert!(!save(&amp;document));</span></div><div class="c-line add" data-ln="061" data-sig="+"><span class="c-txt">    document[&quot;items&quot;] = serde_json::json!([</span></div><div class="c-line add" data-ln="062" data-sig="+"><span class="c-txt">        {&quot;title&quot;: &quot;目的&quot;, &quot;decision&quot;: &quot;approved&quot;},</span></div><div class="c-line add" data-ln="063" data-sig="+"><span class="c-txt">        {&quot;title&quot;: &quot;動作&quot;, &quot;decision&quot;: &quot;pending&quot;}</span></div><div class="c-line add" data-ln="064" data-sig="+"><span class="c-txt">    ]);</span></div><div class="c-line add" data-ln="065" data-sig="+"><span class="c-txt">    assert!(!save(&amp;document));</span></div><div class="c-line add" data-ln="066" data-sig="+"><span class="c-txt">    document[&quot;decision&quot;] = &quot;changes_requested&quot;.into();</span></div><div class="c-line add" data-ln="067" data-sig="+"><span class="c-txt">    assert!(!save(&amp;document));</span></div><div class="c-line add" data-ln="068" data-sig="+"><span class="c-txt">    document[&quot;items&quot;][0][&quot;decision&quot;] = &quot;changes_requested&quot;.into();</span></div><div class="c-line add" data-ln="069" data-sig="+"><span class="c-txt">    assert!(save(&amp;document));</span></div><div class="c-line add" data-ln="070" data-sig="+"><span class="c-txt">    document.as_object_mut().unwrap().remove(&quot;items&quot;);</span></div><div class="c-line add" data-ln="071" data-sig="+"><span class="c-txt">    assert!(!save(&amp;document));</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="show で JSON 記録を順に読み旧形式も表示"><div class="review-range-title">show で JSON 記録を順に読み旧形式も表示</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="072" data-sig="+"><span class="c-txt">    let project_folder = fs::read_dir(state.join(&quot;reviews&quot;)).unwrap().next().unwrap().unwrap().path();</span></div><div class="c-line add" data-ln="073" data-sig="+"><span class="c-txt">    let legacy = project_folder.join(&quot;PR-04B&quot;).join(&quot;000-legacy.json&quot;);</span></div><div class="c-line add" data-ln="074" data-sig="+"><span class="c-txt">    fs::write(legacy, serde_json::to_vec(&amp;document).unwrap()).unwrap();</span></div><div class="c-line add" data-ln="075" data-sig="+"><span class="c-txt">    let output = run(&amp;repo, &amp;state, &amp;[&quot;review&quot;, &quot;show&quot;, &quot;PR-04B&quot;]);</span></div><div class="c-line add" data-ln="076" data-sig="+"><span class="c-txt">    assert!(output.status.success());</span></div><div class="c-line add" data-ln="077" data-sig="+"><span class="c-txt">    let records: serde_json::Value = serde_json::from_slice(&amp;output.stdout).unwrap();</span></div><div class="c-line add" data-ln="078" data-sig="+"><span class="c-txt">    assert_eq!(records.as_array().unwrap().len(), 3);</span></div><div class="c-line add" data-ln="079" data-sig="+"><span class="c-txt">    assert!(records[0].get(&quot;items&quot;).is_none());</span></div><div class="c-line add" data-ln="080" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section></div>
+</div></div>
+        </div>
+      </section>
+      <section class="pr-view" id="view-PR-05A">
+        <div class="pr-workbench"></div>
+        <div class="canonical-source" hidden>
+<div id="PR-05A-impl"><div class="code-panel">
+  <div class="code-hdr"><span><code>src/lib.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-05A-0')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-05A-0"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -1,4 +1,5 @@</span></div><div class="c-line " data-ln="001" data-sig=" "><span class="c-txt">pub mod fencing;</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="lib.rs で protocol モジュールを公開"><div class="review-range-title">lib.rs で protocol モジュールを公開</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">pub mod protocol;</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="003" data-sig=" "><span class="c-txt">pub mod spec;</span></div><div class="c-line " data-ln="004" data-sig=" "><span class="c-txt"></span></div><div class="c-line " data-ln="005" data-sig=" "><span class="c-txt">pub fn version() -&gt; &amp;&#x27;static str {</span></div></div>
+</div><div class="code-panel">
+  <div class="code-hdr"><span><code>src/protocol.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-05A-1')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-05A-1"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -0,0 +1,111 @@</span></div><div class="c-line add" data-ln="001" data-sig="+"><span class="c-txt">use crate::{</span></div><div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">    spec::{Clause, SpecSnapshot},</span></div><div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt">    store::UnitRecord,</span></div><div class="c-line add" data-ln="004" data-sig="+"><span class="c-txt">    worktree::{glob_matches, is_reparse_or_symlink},</span></div><div class="c-line add" data-ln="005" data-sig="+"><span class="c-txt">};</span></div><div class="c-line add" data-ln="006" data-sig="+"><span class="c-txt">use serde::{Deserialize, Serialize};</span></div><div class="c-line add" data-ln="007" data-sig="+"><span class="c-txt">use std::{fs, io, path::Path};</span></div><div class="c-line add" data-ln="008" data-sig="+"><span class="c-txt">use thiserror::Error;</span></div><div class="c-line add" data-ln="009" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="StdioRequest で許可した JSON 要求だけを受理">NeedContext を受け付け、要求や断片に定義されていないフィールドを拒否するか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="StdioRequest で許可した JSON 要求だけを受理"><div class="review-range-title">StdioRequest で許可した JSON 要求だけを受理</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="010" data-sig="+"><span class="c-txt">#[derive(Debug, Deserialize, Serialize)]</span></div><div class="c-line add" data-ln="011" data-sig="+"><span class="c-txt">#[serde(tag = &quot;type&quot;, deny_unknown_fields)]</span></div><div class="c-line add" data-ln="012" data-sig="+"><span class="c-txt">pub enum StdioRequest {</span></div><div class="c-line add" data-ln="013" data-sig="+"><span class="c-txt">    NeedContext { fragments: Vec&lt;ContextFragment&gt; }, // 外部AIからの「指定ファイルの特定行を読ませてほしい」という要求</span></div><div class="c-line add" data-ln="014" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="015" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="ContextFragment にファイルと行範囲を定義">ファイル提供要求をパスと開始・終了行で指定する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="ContextFragment にファイルと行範囲を定義"><div class="review-range-title">ContextFragment にファイルと行範囲を定義</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="016" data-sig="+"><span class="c-txt">#[derive(Debug, Deserialize, Serialize)]</span></div><div class="c-line add" data-ln="017" data-sig="+"><span class="c-txt">#[serde(deny_unknown_fields)]</span></div><div class="c-line add" data-ln="018" data-sig="+"><span class="c-txt">pub struct ContextFragment {</span></div><div class="c-line add" data-ln="019" data-sig="+"><span class="c-txt">    pub path: String, // 読み取りを要求するファイルの相対パス（/区切り、..や予約名は不可）</span></div><div class="c-line add" data-ln="020" data-sig="+"><span class="c-txt">    pub start_line: u32, // 読み取る開始行番号（1以上）</span></div><div class="c-line add" data-ln="021" data-sig="+"><span class="c-txt">    pub end_line: u32, // 読み取る終了行番号（start_line以上）</span></div><div class="c-line add" data-ln="022" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="023" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="RequestError で不正な要求と権限不足を返す">不正な断片、参照権限の不足、未登録の担当条項と I/O エラーを区別する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="RequestError で不正な要求と権限不足を返す"><div class="review-range-title">RequestError で不正な要求と権限不足を返す</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="024" data-sig="+"><span class="c-txt">#[derive(Debug, Error)]</span></div><div class="c-line add" data-ln="025" data-sig="+"><span class="c-txt">pub enum RequestError {</span></div><div class="c-line add" data-ln="026" data-sig="+"><span class="c-txt">    #[error(&quot;担当 Clause {0} が仕様に登録されていません&quot;)]</span></div><div class="c-line add" data-ln="027" data-sig="+"><span class="c-txt">    MissingClause(String), // タスクに割り当てた仕様IDが仕様書に見つからないエラー</span></div><div class="c-line add" data-ln="028" data-sig="+"><span class="c-txt">    #[error(&quot;NeedContext のファイルまたは行範囲が無効です&quot;)]</span></div><div class="c-line add" data-ln="029" data-sig="+"><span class="c-txt">    InvalidFragment, // 空要求・不正なパス・開始行&gt;終了行などの形式エラー</span></div><div class="c-line add" data-ln="030" data-sig="+"><span class="c-txt">    #[error(&quot;ファイルの参照は許可されていません&quot;)]</span></div><div class="c-line add" data-ln="031" data-sig="+"><span class="c-txt">    ContextDenied, // 読み取り＋外部送信の両権限がないファイルや外部リンク参照の拒否</span></div><div class="c-line add" data-ln="032" data-sig="+"><span class="c-txt">    #[error(transparent)]</span></div><div class="c-line add" data-ln="033" data-sig="+"><span class="c-txt">    Io(#[from] io::Error), // 対象ファイルの存在確認や実パス解決時のI/Oエラー</span></div><div class="c-line add" data-ln="034" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="035" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="assigned_clauses で担当条項を安全に解決">存在しない担当条項を見つけた場合は許可判定を中止する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="assigned_clauses で担当条項を安全に解決"><div class="review-range-title">assigned_clauses で担当条項を安全に解決</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="036" data-sig="+"><span class="c-txt">fn assigned_clauses&lt;&#x27;spec&gt;(</span></div><div class="c-line add" data-ln="037" data-sig="+"><span class="c-txt">    spec: &amp;&#x27;spec SpecSnapshot,</span></div><div class="c-line add" data-ln="038" data-sig="+"><span class="c-txt">    unit: &amp;UnitRecord,</span></div><div class="c-line add" data-ln="039" data-sig="+"><span class="c-txt">) -&gt; Result&lt;Vec&lt;&amp;&#x27;spec Clause&gt;, RequestError&gt; {</span></div><div class="c-line add" data-ln="040" data-sig="+"><span class="c-txt">    unit.assigned_clauses.iter().map(|id| {</span></div><div class="c-line add" data-ln="041" data-sig="+"><span class="c-txt">        spec.clauses.get(id).ok_or_else(|| RequestError::MissingClause(id.clone()))</span></div><div class="c-line add" data-ln="042" data-sig="+"><span class="c-txt">    }).collect()</span></div><div class="c-line add" data-ln="043" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="044" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="045" data-sig="+"><span class="c-txt">/// Checks authorization and the current filesystem layout for the whole request.</span></div><div class="c-line add" data-ln="046" data-sig="+"><span class="c-txt">/// A caller that reads later must enforce containment when opening the files.</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="authorize_context で同一 Clause の read と export を要求">指定されたファイルと行範囲の提供権限を確認する。同一の担当仕様で読取と提供が許されるか確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_context で同一 Clause の read と export を要求"><div class="review-range-title">authorize_context で同一 Clause の read と export を要求</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="047" data-sig="+"><span class="c-txt">pub fn authorize_context(</span></div><div class="c-line add" data-ln="048" data-sig="+"><span class="c-txt">    spec: &amp;SpecSnapshot,</span></div><div class="c-line add" data-ln="049" data-sig="+"><span class="c-txt">    unit: &amp;UnitRecord,</span></div><div class="c-line add" data-ln="050" data-sig="+"><span class="c-txt">    root: &amp;Path,</span></div><div class="c-line add" data-ln="051" data-sig="+"><span class="c-txt">    fragments: &amp;[ContextFragment],</span></div><div class="c-line add" data-ln="052" data-sig="+"><span class="c-txt">) -&gt; Result&lt;(), RequestError&gt; {</span></div><div class="c-line add" data-ln="053" data-sig="+"><span class="c-txt">    if fragments.is_empty() {</span></div><div class="c-line add" data-ln="054" data-sig="+"><span class="c-txt">        return Err(RequestError::InvalidFragment);</span></div><div class="c-line add" data-ln="055" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="056" data-sig="+"><span class="c-txt">    let clauses = assigned_clauses(spec, unit)?;</span></div><div class="c-line add" data-ln="057" data-sig="+"><span class="c-txt">    let metadata = fs::symlink_metadata(root)?;</span></div><div class="c-line add" data-ln="058" data-sig="+"><span class="c-txt">    if is_reparse_or_symlink(&amp;metadata) || !metadata.is_dir() {</span></div><div class="c-line add" data-ln="059" data-sig="+"><span class="c-txt">        return Err(RequestError::ContextDenied);</span></div><div class="c-line add" data-ln="060" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="061" data-sig="+"><span class="c-txt">    let root = fs::canonicalize(root)?;</span></div><div class="c-line add" data-ln="062" data-sig="+"><span class="c-txt">    for fragment in fragments {</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="063" data-sig="+"><span class="c-txt">        let path = fragment.path.as_str();</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="authorize_context で空・逆順の行範囲を拒否">開始行は 1 以上で、終了行が開始より前になる要求は拒否する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_context で空・逆順の行範囲を拒否"><div class="review-range-title">authorize_context で空・逆順の行範囲を拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="064" data-sig="+"><span class="c-txt">        if fragment.start_line == 0 || fragment.end_line &lt; fragment.start_line</span></div><div class="c-line add" data-ln="065" data-sig="+"><span class="c-txt">            || !path.split(&#x27;/&#x27;).all(valid_component)</span></div><div class="c-line add" data-ln="066" data-sig="+"><span class="c-txt">        {</span></div><div class="c-line add" data-ln="067" data-sig="+"><span class="c-txt">            return Err(RequestError::InvalidFragment);</span></div><div class="c-line add" data-ln="068" data-sig="+"><span class="c-txt">        }</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_context で同一 Clause の read と export を要求"><div class="review-range-title">authorize_context で同一 Clause の read と export を要求</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="069" data-sig="+"><span class="c-txt">        let permitted = clauses.iter().any(|clause| {</span></div><div class="c-line add" data-ln="070" data-sig="+"><span class="c-txt">            clause.authorization.read.iter().any(|pattern| glob_matches(pattern, path))</span></div><div class="c-line add" data-ln="071" data-sig="+"><span class="c-txt">                &amp;&amp; clause.authorization.export.iter().any(|pattern| glob_matches(pattern, path))</span></div><div class="c-line add" data-ln="072" data-sig="+"><span class="c-txt">        });</span></div><div class="c-line add" data-ln="073" data-sig="+"><span class="c-txt">        if !permitted {</span></div><div class="c-line add" data-ln="074" data-sig="+"><span class="c-txt">            return Err(RequestError::ContextDenied);</span></div><div class="c-line add" data-ln="075" data-sig="+"><span class="c-txt">        }</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="is_reparse_or_symlink を共有して外部参照を拒否"><div class="review-range-title">is_reparse_or_symlink を共有して外部参照を拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="076" data-sig="+"><span class="c-txt">        let mut candidate = root.clone();</span></div><div class="c-line add" data-ln="077" data-sig="+"><span class="c-txt">        let mut components = path.split(&#x27;/&#x27;).peekable();</span></div><div class="c-line add" data-ln="078" data-sig="+"><span class="c-txt">        while let Some(component) = components.next() {</span></div><div class="c-line add" data-ln="079" data-sig="+"><span class="c-txt">            candidate.push(component);</span></div><div class="c-line add" data-ln="080" data-sig="+"><span class="c-txt">            let metadata = fs::symlink_metadata(&amp;candidate)?;</span></div><div class="c-line add" data-ln="081" data-sig="+"><span class="c-txt">            let expected_type = if components.peek().is_some() { metadata.is_dir() } else { metadata.is_file() };</span></div><div class="c-line add" data-ln="082" data-sig="+"><span class="c-txt">            if is_reparse_or_symlink(&amp;metadata) || !expected_type {</span></div><div class="c-line add" data-ln="083" data-sig="+"><span class="c-txt">                return Err(RequestError::ContextDenied);</span></div><div class="c-line add" data-ln="084" data-sig="+"><span class="c-txt">            }</span></div><div class="c-line add" data-ln="085" data-sig="+"><span class="c-txt">            #[cfg(unix)]</span></div><div class="c-line add" data-ln="086" data-sig="+"><span class="c-txt">            {</span></div><div class="c-line add" data-ln="087" data-sig="+"><span class="c-txt">                use std::os::unix::fs::MetadataExt;</span></div><div class="c-line add" data-ln="088" data-sig="+"><span class="c-txt">                if metadata.is_file() &amp;&amp; metadata.nlink() != 1 {</span></div><div class="c-line add" data-ln="089" data-sig="+"><span class="c-txt">                    return Err(RequestError::ContextDenied);</span></div><div class="c-line add" data-ln="090" data-sig="+"><span class="c-txt">                }</span></div><div class="c-line add" data-ln="091" data-sig="+"><span class="c-txt">            }</span></div><div class="c-line add" data-ln="092" data-sig="+"><span class="c-txt">        }</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-note:start --><aside class="change-note" data-review-description="authorize_context で正規化後のファイル位置を照合">正規化後も申告したルート内の同じパスであることを確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_context で正規化後のファイル位置を照合"><div class="review-range-title">authorize_context で正規化後のファイル位置を照合</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="093" data-sig="+"><span class="c-txt">        let canonical = fs::canonicalize(candidate)?;</span></div><div class="c-line add" data-ln="094" data-sig="+"><span class="c-txt">        if canonical.strip_prefix(&amp;root).ok() != Some(Path::new(path)) {</span></div><div class="c-line add" data-ln="095" data-sig="+"><span class="c-txt">            return Err(RequestError::ContextDenied);</span></div><div class="c-line add" data-ln="096" data-sig="+"><span class="c-txt">        }</span></div><div class="c-line add" data-ln="097" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="098" data-sig="+"><span class="c-txt">    Ok(())</span></div><div class="c-line add" data-ln="099" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="100" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="valid_component でパス逸脱と予約名を拒否">パストラバーサル、区切り文字、予約名や代替データストリームを拒否する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="valid_component でパス逸脱と予約名を拒否"><div class="review-range-title">valid_component でパス逸脱と予約名を拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="101" data-sig="+"><span class="c-txt">fn valid_component(component: &amp;str) -&gt; bool {</span></div><div class="c-line add" data-ln="102" data-sig="+"><span class="c-txt">    if component.is_empty() || component.ends_with([&#x27; &#x27;, &#x27;.&#x27;])</span></div><div class="c-line add" data-ln="103" data-sig="+"><span class="c-txt">        || component.eq_ignore_ascii_case(&quot;.git&quot;)</span></div><div class="c-line add" data-ln="104" data-sig="+"><span class="c-txt">        || component.chars().any(|character| character.is_control() || &quot;\\:&lt;&gt;\&quot;|?*&quot;.contains(character))</span></div><div class="c-line add" data-ln="105" data-sig="+"><span class="c-txt">    {</span></div><div class="c-line add" data-ln="106" data-sig="+"><span class="c-txt">        return false;</span></div><div class="c-line add" data-ln="107" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="108" data-sig="+"><span class="c-txt">    let stem = component.split(&#x27;.&#x27;).next().unwrap_or_default().trim_end().to_ascii_uppercase();</span></div><div class="c-line add" data-ln="109" data-sig="+"><span class="c-txt">    !matches!(stem.as_str(), &quot;CON&quot; | &quot;PRN&quot; | &quot;AUX&quot; | &quot;NUL&quot; | &quot;CONIN$&quot; | &quot;CONOUT$&quot;)</span></div><div class="c-line add" data-ln="110" data-sig="+"><span class="c-txt">        &amp;&amp; !stem.strip_prefix(&quot;COM&quot;).or_else(|| stem.strip_prefix(&quot;LPT&quot;)).is_some_and(|number| matches!(number, &quot;1&quot; | &quot;2&quot; | &quot;3&quot; | &quot;4&quot; | &quot;5&quot; | &quot;6&quot; | &quot;7&quot; | &quot;8&quot; | &quot;9&quot; | &quot;¹&quot; | &quot;²&quot; | &quot;³&quot;))</span></div><div class="c-line add" data-ln="111" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section></div>
+</div><div class="code-panel">
+  <div class="code-hdr"><span><code>src/worktree.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-05A-2')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-05A-2"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -210,7 +210,7 @@ pub fn glob_matches(pattern: &amp;str, rel_posix: &amp;str) -&gt; bool {</span></div><div class="c-line " data-ln="210" data-sig=" "><span class="c-txt">    match_tokens(&amp;p_segs, &amp;s_segs) || rel_posix == pat || rel_posix.starts_with(&amp;format!(&quot;{pat}/&quot;))</span></div><div class="c-line " data-ln="211" data-sig=" "><span class="c-txt">}</span></div><div class="c-line " data-ln="212" data-sig=" "><span class="c-txt"></span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="is_reparse_or_symlink を共有して外部参照を拒否">リンクの判定をプロトコル側でも共有する。外部への参照を拒否する用途に使われるか確認。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="is_reparse_or_symlink を共有して外部参照を拒否"><div class="review-range-title">is_reparse_or_symlink を共有して外部参照を拒否</div><!-- yamata-review-range:body --><div class="c-line del" data-ln="213" data-sig="-"><span class="c-txt">fn is_reparse_or_symlink(meta: &amp;fs::Metadata) -&gt; bool {</span></div><div class="c-line add" data-ln="213" data-sig="+"><span class="c-txt">pub(crate) fn is_reparse_or_symlink(meta: &amp;fs::Metadata) -&gt; bool {</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="214" data-sig=" "><span class="c-txt">    if meta.file_type().is_symlink() {</span></div><div class="c-line " data-ln="215" data-sig=" "><span class="c-txt">        return true;</span></div><div class="c-line " data-ln="216" data-sig=" "><span class="c-txt">    }</span></div></div>
+</div></div>
+<div id="PR-05A-test" style="display:none"><div class="code-panel">
+  <div class="code-hdr"><span><code>tests/pr05a_protocol.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-05A-3')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-05A-3"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -0,0 +1,100 @@</span></div><div class="c-line add" data-ln="001" data-sig="+"><span class="c-txt">use std::{fs, path::Path};</span></div><div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">use tempfile::tempdir;</span></div><div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt">use yamatahub::{</span></div><div class="c-line add" data-ln="004" data-sig="+"><span class="c-txt">    protocol::{ContextFragment, RequestError, StdioRequest, authorize_context},</span></div><div class="c-line add" data-ln="005" data-sig="+"><span class="c-txt">    spec::{Clause, SpecSnapshot, SpecStore},</span></div><div class="c-line add" data-ln="006" data-sig="+"><span class="c-txt">    store::{UnitRecord, UnitStatus},</span></div><div class="c-line add" data-ln="007" data-sig="+"><span class="c-txt">};</span></div><div class="c-line add" data-ln="008" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="009" data-sig="+"><span class="c-txt">fn fixture(root: &amp;Path) -&gt; (SpecSnapshot, UnitRecord) {</span></div><div class="c-line add" data-ln="010" data-sig="+"><span class="c-txt">    SpecStore::init(root, &quot;Test&quot;).unwrap();</span></div><div class="c-line add" data-ln="011" data-sig="+"><span class="c-txt">    let mut spec = SpecStore::load(root).unwrap();</span></div><div class="c-line add" data-ln="012" data-sig="+"><span class="c-txt">    let clause: Clause = toml::from_str(r#&quot;</span></div><div class="c-line add" data-ln="013" data-sig="+"><span class="c-txt">id = &quot;clause-context&quot;</span></div><div class="c-line add" data-ln="014" data-sig="+"><span class="c-txt">intent_id = &quot;intent-test&quot;</span></div><div class="c-line add" data-ln="015" data-sig="+"><span class="c-txt">area = &quot;test&quot;</span></div><div class="c-line add" data-ln="016" data-sig="+"><span class="c-txt">source_anchor = &quot;request&quot;</span></div><div class="c-line add" data-ln="017" data-sig="+"><span class="c-txt">origin = &quot;assumption&quot;</span></div><div class="c-line add" data-ln="018" data-sig="+"><span class="c-txt">resolution = &quot;unresolved&quot;</span></div><div class="c-line add" data-ln="019" data-sig="+"><span class="c-txt">statement = &quot;Permit selected context&quot;</span></div><div class="c-line add" data-ln="020" data-sig="+"><span class="c-txt">expected = { changes = [], preserve = [], examples = [] }</span></div><div class="c-line add" data-ln="021" data-sig="+"><span class="c-txt">authorization = { read = [&quot;source/**&quot;, &quot;test/**&quot;], write = [], export = [&quot;source/public/**&quot;, &quot;outside/**&quot;], dependency_changes = false, allowed_public_symbols = [] }</span></div><div class="c-line add" data-ln="022" data-sig="+"><span class="c-txt">verification = { required_checks = [], manual_checks = [], confirm_modes = [] }</span></div><div class="c-line add" data-ln="023" data-sig="+"><span class="c-txt">&quot;#).unwrap();</span></div><div class="c-line add" data-ln="024" data-sig="+"><span class="c-txt">    let mut other: Clause = toml::from_str(&amp;toml::to_string(&amp;clause).unwrap()).unwrap();</span></div><div class="c-line add" data-ln="025" data-sig="+"><span class="c-txt">    other.id = &quot;clause-other&quot;.into();</span></div><div class="c-line add" data-ln="026" data-sig="+"><span class="c-txt">    other.authorization.read = vec![&quot;outside/**&quot;.into()];</span></div><div class="c-line add" data-ln="027" data-sig="+"><span class="c-txt">    other.authorization.export.clear();</span></div><div class="c-line add" data-ln="028" data-sig="+"><span class="c-txt">    spec.clauses.insert(clause.id.clone(), clause);</span></div><div class="c-line add" data-ln="029" data-sig="+"><span class="c-txt">    spec.clauses.insert(other.id.clone(), other);</span></div><div class="c-line add" data-ln="030" data-sig="+"><span class="c-txt">    let unit = UnitRecord {</span></div><div class="c-line add" data-ln="031" data-sig="+"><span class="c-txt">        unit_id: &quot;unit-context&quot;.into(),</span></div><div class="c-line add" data-ln="032" data-sig="+"><span class="c-txt">        assigned_clauses: vec![&quot;clause-context&quot;.into(), &quot;clause-other&quot;.into()],</span></div><div class="c-line add" data-ln="033" data-sig="+"><span class="c-txt">        depends_on: vec![],</span></div><div class="c-line add" data-ln="034" data-sig="+"><span class="c-txt">        base_commit: &quot;base&quot;.into(),</span></div><div class="c-line add" data-ln="035" data-sig="+"><span class="c-txt">        resume_commit: None,</span></div><div class="c-line add" data-ln="036" data-sig="+"><span class="c-txt">        status: UnitStatus::Running,</span></div><div class="c-line add" data-ln="037" data-sig="+"><span class="c-txt">        active_attempt_id: None,</span></div><div class="c-line add" data-ln="038" data-sig="+"><span class="c-txt">        active_lease_nonce: None,</span></div><div class="c-line add" data-ln="039" data-sig="+"><span class="c-txt">        accepted_artifact_digest: None,</span></div><div class="c-line add" data-ln="040" data-sig="+"><span class="c-txt">    };</span></div><div class="c-line add" data-ln="041" data-sig="+"><span class="c-txt">    (spec, unit)</span></div><div class="c-line add" data-ln="042" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="043" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="044" data-sig="+"><span class="c-txt">fn fragment(path: &amp;str) -&gt; ContextFragment {</span></div><div class="c-line add" data-ln="045" data-sig="+"><span class="c-txt">    ContextFragment { path: path.into(), start_line: 1, end_line: 2 }</span></div><div class="c-line add" data-ln="046" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="047" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="048" data-sig="+"><span class="c-txt">#[test]</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="StdioRequest で許可した JSON 要求だけを受理"><div class="review-range-title">StdioRequest で許可した JSON 要求だけを受理</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="049" data-sig="+"><span class="c-txt">fn context_request_rejects_unknown_fields() {</span></div><div class="c-line add" data-ln="050" data-sig="+"><span class="c-txt">    let request = serde_json::from_str::&lt;StdioRequest&gt;(r#&quot;{&quot;type&quot;:&quot;NeedContext&quot;,&quot;fragments&quot;:[{&quot;path&quot;:&quot;source/public/name&quot;,&quot;start_line&quot;:1,&quot;end_line&quot;:2}]}&quot;#).unwrap();</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="ContextFragment にファイルと行範囲を定義"><div class="review-range-title">ContextFragment にファイルと行範囲を定義</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="051" data-sig="+"><span class="c-txt">    assert!(matches!(request, StdioRequest::NeedContext { fragments } if fragments.len() == 1));</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="052" data-sig="+"><span class="c-txt">    for invalid in [</span></div><div class="c-line add" data-ln="053" data-sig="+"><span class="c-txt">        r#&quot;{&quot;type&quot;:&quot;NeedContext&quot;,&quot;fragments&quot;:[{&quot;path&quot;:&quot;x&quot;,&quot;start_line&quot;:1,&quot;end_line&quot;:2,&quot;root&quot;:&quot;/&quot;}]}&quot;#,</span></div><div class="c-line add" data-ln="054" data-sig="+"><span class="c-txt">    ] {</span></div><div class="c-line add" data-ln="055" data-sig="+"><span class="c-txt">        assert!(serde_json::from_str::&lt;StdioRequest&gt;(invalid).is_err());</span></div><div class="c-line add" data-ln="056" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="057" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="058" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="059" data-sig="+"><span class="c-txt">#[test]</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_context で同一 Clause の read と export を要求"><div class="review-range-title">authorize_context で同一 Clause の read と export を要求</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="060" data-sig="+"><span class="c-txt">fn context_requires_read_and_export_from_one_assigned_clause() {</span></div><div class="c-line add" data-ln="061" data-sig="+"><span class="c-txt">    let directory = tempdir().unwrap();</span></div><div class="c-line add" data-ln="062" data-sig="+"><span class="c-txt">    let root = directory.path();</span></div><div class="c-line add" data-ln="063" data-sig="+"><span class="c-txt">    let (spec, unit) = fixture(root);</span></div><div class="c-line add" data-ln="064" data-sig="+"><span class="c-txt">    fs::create_dir_all(root.join(&quot;source/public&quot;)).unwrap();</span></div><div class="c-line add" data-ln="065" data-sig="+"><span class="c-txt">    fs::write(root.join(&quot;source/public/name&quot;), &quot;hello\nworld\n&quot;).unwrap();</span></div><div class="c-line add" data-ln="066" data-sig="+"><span class="c-txt">    authorize_context(&amp;spec, &amp;unit, root, &amp;[fragment(&quot;source/public/name&quot;)]).unwrap();</span></div><div class="c-line add" data-ln="067" data-sig="+"><span class="c-txt">    for path in [&quot;source/internal&quot;, &quot;outside/readme&quot;, &quot;test/example&quot;, &quot;elsewhere&quot;] {</span></div><div class="c-line add" data-ln="068" data-sig="+"><span class="c-txt">        assert!(matches!(</span></div><div class="c-line add" data-ln="069" data-sig="+"><span class="c-txt">            authorize_context(&amp;spec, &amp;unit, root, &amp;[fragment(&quot;source/public/name&quot;), fragment(path)]),</span></div><div class="c-line add" data-ln="070" data-sig="+"><span class="c-txt">            Err(RequestError::ContextDenied)</span></div><div class="c-line add" data-ln="071" data-sig="+"><span class="c-txt">        ), &quot;{path}&quot;);</span></div><div class="c-line add" data-ln="072" data-sig="+"><span class="c-txt">    }</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="valid_component でパス逸脱と予約名を拒否"><div class="review-range-title">valid_component でパス逸脱と予約名を拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="073" data-sig="+"><span class="c-txt">    for path in [&quot;/source/public/name&quot;, &quot;source//public/name&quot;, &quot;source/public/../private&quot;, &quot;source\\public\\name&quot;, &quot;C:example&quot;, &quot;source/public/name:stream&quot;, &quot;source/public/NUL.txt&quot;, &quot;source/public/name.&quot;, &quot;source/.git/config&quot;] {</span></div><div class="c-line add" data-ln="074" data-sig="+"><span class="c-txt">        assert!(matches!(authorize_context(&amp;spec, &amp;unit, root, &amp;[fragment(path)]), Err(RequestError::InvalidFragment)), &quot;{path}&quot;);</span></div><div class="c-line add" data-ln="075" data-sig="+"><span class="c-txt">    }</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_context で空・逆順の行範囲を拒否"><div class="review-range-title">authorize_context で空・逆順の行範囲を拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="076" data-sig="+"><span class="c-txt">    let mut invalid_range = fragment(&quot;source/public/name&quot;);</span></div><div class="c-line add" data-ln="077" data-sig="+"><span class="c-txt">    invalid_range.end_line = 0;</span></div><div class="c-line add" data-ln="078" data-sig="+"><span class="c-txt">    assert!(matches!(authorize_context(&amp;spec, &amp;unit, root, &amp;[invalid_range]), Err(RequestError::InvalidFragment)));</span></div><div class="c-line add" data-ln="079" data-sig="+"><span class="c-txt">    assert!(matches!(authorize_context(&amp;spec, &amp;unit, root, &amp;[fragment(&quot;source/public&quot;)]), Err(RequestError::ContextDenied)));</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="080" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="081" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="082" data-sig="+"><span class="c-txt">#[cfg(unix)]</span></div><div class="c-line add" data-ln="083" data-sig="+"><span class="c-txt">#[test]</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="is_reparse_or_symlink を共有して外部参照を拒否"><div class="review-range-title">is_reparse_or_symlink を共有して外部参照を拒否</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="084" data-sig="+"><span class="c-txt">fn context_rejects_external_file_and_ancestor_links() {</span></div><div class="c-line add" data-ln="085" data-sig="+"><span class="c-txt">    use std::os::unix::fs::symlink;</span></div><div class="c-line add" data-ln="086" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="087" data-sig="+"><span class="c-txt">    let directory = tempdir().unwrap();</span></div><div class="c-line add" data-ln="088" data-sig="+"><span class="c-txt">    let outside = tempdir().unwrap();</span></div><div class="c-line add" data-ln="089" data-sig="+"><span class="c-txt">    let root = directory.path();</span></div><div class="c-line add" data-ln="090" data-sig="+"><span class="c-txt">    let (spec, unit) = fixture(root);</span></div><div class="c-line add" data-ln="091" data-sig="+"><span class="c-txt">    fs::create_dir_all(root.join(&quot;source/public&quot;)).unwrap();</span></div><div class="c-line add" data-ln="092" data-sig="+"><span class="c-txt">    let external = outside.path().join(&quot;external&quot;);</span></div><div class="c-line add" data-ln="093" data-sig="+"><span class="c-txt">    fs::write(&amp;external, &quot;not exported&quot;).unwrap();</span></div><div class="c-line add" data-ln="094" data-sig="+"><span class="c-txt">    symlink(&amp;external, root.join(&quot;source/public/direct&quot;)).unwrap();</span></div><div class="c-line add" data-ln="095" data-sig="+"><span class="c-txt">    symlink(outside.path(), root.join(&quot;source/public/nested&quot;)).unwrap();</span></div><div class="c-line add" data-ln="096" data-sig="+"><span class="c-txt">    fs::hard_link(&amp;external, root.join(&quot;source/public/hard&quot;)).unwrap();</span></div><div class="c-line add" data-ln="097" data-sig="+"><span class="c-txt">    for path in [&quot;source/public/direct&quot;, &quot;source/public/nested/external&quot;, &quot;source/public/hard&quot;] {</span></div><div class="c-line add" data-ln="098" data-sig="+"><span class="c-txt">        assert!(matches!(authorize_context(&amp;spec, &amp;unit, root, &amp;[fragment(path)]), Err(RequestError::ContextDenied)), &quot;{path}&quot;);</span></div><div class="c-line add" data-ln="099" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="100" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section></div>
+</div></div>
+        </div>
+      </section>
+      <section class="pr-view" id="view-PR-05B">
+        <div class="pr-workbench"></div>
+        <div class="canonical-source" hidden>
+<div id="PR-05B-impl"><div class="code-panel">
+  <div class="code-hdr"><span><code>src/protocol.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-05B-0')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-05B-0"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -1,5 +1,5 @@</span></div><div class="c-line " data-ln="001" data-sig=" "><span class="c-txt">use crate::{</span></div><div class="c-line del" data-ln="002" data-sig="-"><span class="c-txt">    spec::{Clause, SpecSnapshot},</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="authorize_check で担当条項と登録ポリシーを照合">担当条項の必須検査であり、登録ポリシーの ID も一致する場合に、そのポリシーを返すか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_check で担当条項と登録ポリシーを照合"><div class="review-range-title">authorize_check で担当条項と登録ポリシーを照合</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">    spec::{CheckPolicy, Clause, SpecSnapshot},</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="003" data-sig=" "><span class="c-txt">    store::UnitRecord,</span></div><div class="c-line " data-ln="004" data-sig=" "><span class="c-txt">    worktree::{glob_matches, is_reparse_or_symlink},</span></div><div class="c-line " data-ln="005" data-sig=" "><span class="c-txt">};</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -11,6 +11,10 @@ use thiserror::Error;</span></div><div class="c-line " data-ln="011" data-sig=" "><span class="c-txt">#[serde(tag = &quot;type&quot;, deny_unknown_fields)]</span></div><div class="c-line " data-ln="012" data-sig=" "><span class="c-txt">pub enum StdioRequest {</span></div><div class="c-line " data-ln="013" data-sig=" "><span class="c-txt">    NeedContext { fragments: Vec&lt;ContextFragment&gt; }, // 外部AIからの「指定ファイルの特定行を読ませてほしい」という要求</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="StdioRequest::NeedVerification の受理項目を限定">検査 ID と候補パッチを受け付け、コマンドや未知のフィールドを含む要求を拒否するか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="StdioRequest::NeedVerification の受理項目を限定"><div class="review-range-title">StdioRequest::NeedVerification の受理項目を限定</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="014" data-sig="+"><span class="c-txt">    NeedVerification { // 外部AIからの「指定テストを実行して結果だけ教えてほしい」という要求</span></div><div class="c-line add" data-ln="015" data-sig="+"><span class="c-txt">        check_id: String, // 実行したい登録済み自動テスト設定のID（任意のシェルコマンドは不可）</span></div><div class="c-line add" data-ln="016" data-sig="+"><span class="c-txt">        candidate_patch: String, // テスト時に仮適用して試したい変更パッチ差分</span></div><div class="c-line add" data-ln="017" data-sig="+"><span class="c-txt">    },</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="018" data-sig=" "><span class="c-txt">}</span></div><div class="c-line " data-ln="019" data-sig=" "><span class="c-txt"></span></div><div class="c-line " data-ln="020" data-sig=" "><span class="c-txt">#[derive(Debug, Deserialize, Serialize)]</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -29,6 +33,8 @@ pub enum RequestError {</span></div><div class="c-line " data-ln="033" data-sig=" "><span class="c-txt">    InvalidFragment, // 空要求・不正なパス・開始行&gt;終了行などの形式エラー</span></div><div class="c-line " data-ln="034" data-sig=" "><span class="c-txt">    #[error(&quot;ファイルの参照は許可されていません&quot;)]</span></div><div class="c-line " data-ln="035" data-sig=" "><span class="c-txt">    ContextDenied, // 読み取り＋外部送信の両権限がないファイルや外部リンク参照の拒否</span></div><!-- yamata-review-note:start --><aside class="change-note" data-review-description="RequestError::CheckDenied で許可境界の拒否を返す">未割当の検査、未登録の検査、コマンド文字列を検査 ID とした要求が CheckDenied になるか確認する。</aside><!-- yamata-review-note:end --><!-- yamata-review-range:start --><section class="review-range" data-review-item="RequestError::CheckDenied で許可境界の拒否を返す"><div class="review-range-title">RequestError::CheckDenied で許可境界の拒否を返す</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="036" data-sig="+"><span class="c-txt">    #[error(&quot;チェックはこのユニットに許可されていません&quot;)]</span></div><div class="c-line add" data-ln="037" data-sig="+"><span class="c-txt">    CheckDenied, // 担当仕様に許可されていないテストIDの実行拒否</span></div><!-- yamata-review-range:end --></section><div class="c-line " data-ln="038" data-sig=" "><span class="c-txt">    #[error(transparent)]</span></div><div class="c-line " data-ln="039" data-sig=" "><span class="c-txt">    Io(#[from] io::Error), // 対象ファイルの存在確認や実パス解決時のI/Oエラー</span></div><div class="c-line " data-ln="040" data-sig=" "><span class="c-txt">}</span></div><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -109,3 +115,16 @@ fn valid_component(component: &amp;str) -&gt; bool {</span></div><div class="c-line " data-ln="115" data-sig=" "><span class="c-txt">    !matches!(stem.as_str(), &quot;CON&quot; | &quot;PRN&quot; | &quot;AUX&quot; | &quot;NUL&quot; | &quot;CONIN$&quot; | &quot;CONOUT$&quot;)</span></div><div class="c-line " data-ln="116" data-sig=" "><span class="c-txt">        &amp;&amp; !stem.strip_prefix(&quot;COM&quot;).or_else(|| stem.strip_prefix(&quot;LPT&quot;)).is_some_and(|number| matches!(number, &quot;1&quot; | &quot;2&quot; | &quot;3&quot; | &quot;4&quot; | &quot;5&quot; | &quot;6&quot; | &quot;7&quot; | &quot;8&quot; | &quot;9&quot; | &quot;¹&quot; | &quot;²&quot; | &quot;³&quot;))</span></div><div class="c-line " data-ln="117" data-sig=" "><span class="c-txt">}</span></div><div class="c-line add" data-ln="118" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_check で担当条項と登録ポリシーを照合"><div class="review-range-title">authorize_check で担当条項と登録ポリシーを照合</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="119" data-sig="+"><span class="c-txt">pub fn authorize_check&lt;&#x27;spec&gt;(</span></div><div class="c-line add" data-ln="120" data-sig="+"><span class="c-txt">    spec: &amp;&#x27;spec SpecSnapshot,</span></div><div class="c-line add" data-ln="121" data-sig="+"><span class="c-txt">    unit: &amp;UnitRecord,</span></div><div class="c-line add" data-ln="122" data-sig="+"><span class="c-txt">    check_id: &amp;str,</span></div><div class="c-line add" data-ln="123" data-sig="+"><span class="c-txt">) -&gt; Result&lt;&amp;&#x27;spec CheckPolicy, RequestError&gt; {</span></div><div class="c-line add" data-ln="124" data-sig="+"><span class="c-txt">    let clauses = assigned_clauses(spec, unit)?;</span></div><div class="c-line add" data-ln="125" data-sig="+"><span class="c-txt">    let allowed = clauses.iter().any(|clause| {</span></div><div class="c-line add" data-ln="126" data-sig="+"><span class="c-txt">        clause.verification.required_checks.iter().any(|id| id == check_id)</span></div><div class="c-line add" data-ln="127" data-sig="+"><span class="c-txt">    });</span></div><div class="c-line add" data-ln="128" data-sig="+"><span class="c-txt">    spec.checks.get(check_id).filter(|policy| allowed &amp;&amp; policy.check_id == check_id)</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="RequestError::CheckDenied で許可境界の拒否を返す"><div class="review-range-title">RequestError::CheckDenied で許可境界の拒否を返す</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="129" data-sig="+"><span class="c-txt">        .ok_or(RequestError::CheckDenied)</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="130" data-sig="+"><span class="c-txt">}</span></div></div>
+</div></div>
+<div id="PR-05B-test" style="display:none"><div class="code-panel">
+  <div class="code-hdr"><span><code>tests/pr05b_verify_permission.rs</code></span><button type="button" class="btn" onclick="copyBlk('block-PR-05B-1')">コードをコピー</button></div>
+  <div class="code-body" id="block-PR-05B-1"><div class="c-line meta" data-ln="..." data-sig="@"><span class="c-txt">@@ -0,0 +1,69 @@</span></div><div class="c-line add" data-ln="001" data-sig="+"><span class="c-txt">use std::path::Path;</span></div><div class="c-line add" data-ln="002" data-sig="+"><span class="c-txt">use tempfile::tempdir;</span></div><div class="c-line add" data-ln="003" data-sig="+"><span class="c-txt">use yamatahub::{</span></div><div class="c-line add" data-ln="004" data-sig="+"><span class="c-txt">    protocol::{RequestError, StdioRequest, authorize_check},</span></div><div class="c-line add" data-ln="005" data-sig="+"><span class="c-txt">    spec::{CheckPolicy, Clause, SpecSnapshot, SpecStore},</span></div><div class="c-line add" data-ln="006" data-sig="+"><span class="c-txt">    store::{UnitRecord, UnitStatus},</span></div><div class="c-line add" data-ln="007" data-sig="+"><span class="c-txt">};</span></div><div class="c-line add" data-ln="008" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="009" data-sig="+"><span class="c-txt">fn fixture(root: &amp;Path) -&gt; (SpecSnapshot, UnitRecord) {</span></div><div class="c-line add" data-ln="010" data-sig="+"><span class="c-txt">    SpecStore::init(root, &quot;Test&quot;).unwrap();</span></div><div class="c-line add" data-ln="011" data-sig="+"><span class="c-txt">    let mut spec = SpecStore::load(root).unwrap();</span></div><div class="c-line add" data-ln="012" data-sig="+"><span class="c-txt">    let clause: Clause = toml::from_str(r#&quot;</span></div><div class="c-line add" data-ln="013" data-sig="+"><span class="c-txt">id = &quot;clause-context&quot;</span></div><div class="c-line add" data-ln="014" data-sig="+"><span class="c-txt">intent_id = &quot;intent-test&quot;</span></div><div class="c-line add" data-ln="015" data-sig="+"><span class="c-txt">area = &quot;test&quot;</span></div><div class="c-line add" data-ln="016" data-sig="+"><span class="c-txt">source_anchor = &quot;request&quot;</span></div><div class="c-line add" data-ln="017" data-sig="+"><span class="c-txt">origin = &quot;assumption&quot;</span></div><div class="c-line add" data-ln="018" data-sig="+"><span class="c-txt">resolution = &quot;unresolved&quot;</span></div><div class="c-line add" data-ln="019" data-sig="+"><span class="c-txt">statement = &quot;Permit selected context&quot;</span></div><div class="c-line add" data-ln="020" data-sig="+"><span class="c-txt">expected = { changes = [], preserve = [], examples = [] }</span></div><div class="c-line add" data-ln="021" data-sig="+"><span class="c-txt">authorization = { read = [&quot;source/**&quot;, &quot;test/**&quot;], write = [], export = [&quot;source/public/**&quot;, &quot;outside/**&quot;], dependency_changes = false, allowed_public_symbols = [] }</span></div><div class="c-line add" data-ln="022" data-sig="+"><span class="c-txt">verification = { required_checks = [&quot;check-unit&quot;, &quot;check-missing&quot;], manual_checks = [], confirm_modes = [] }</span></div><div class="c-line add" data-ln="023" data-sig="+"><span class="c-txt">&quot;#).unwrap();</span></div><div class="c-line add" data-ln="024" data-sig="+"><span class="c-txt">    spec.clauses.insert(clause.id.clone(), clause);</span></div><div class="c-line add" data-ln="025" data-sig="+"><span class="c-txt">    for check_id in [&quot;check-unit&quot;, &quot;check-unassigned&quot;] {</span></div><div class="c-line add" data-ln="026" data-sig="+"><span class="c-txt">        spec.checks.insert(check_id.into(), CheckPolicy {</span></div><div class="c-line add" data-ln="027" data-sig="+"><span class="c-txt">            check_id: check_id.into(),</span></div><div class="c-line add" data-ln="028" data-sig="+"><span class="c-txt">            command: vec![&quot;cargo&quot;.into(), &quot;test&quot;.into()],</span></div><div class="c-line add" data-ln="029" data-sig="+"><span class="c-txt">            protected_inputs: vec![],</span></div><div class="c-line add" data-ln="030" data-sig="+"><span class="c-txt">            min_executed_tests: 1,</span></div><div class="c-line add" data-ln="031" data-sig="+"><span class="c-txt">            timeout_secs: 10,</span></div><div class="c-line add" data-ln="032" data-sig="+"><span class="c-txt">        });</span></div><div class="c-line add" data-ln="033" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="034" data-sig="+"><span class="c-txt">    let unit = UnitRecord {</span></div><div class="c-line add" data-ln="035" data-sig="+"><span class="c-txt">        unit_id: &quot;unit-context&quot;.into(),</span></div><div class="c-line add" data-ln="036" data-sig="+"><span class="c-txt">        assigned_clauses: vec![&quot;clause-context&quot;.into()],</span></div><div class="c-line add" data-ln="037" data-sig="+"><span class="c-txt">        depends_on: vec![],</span></div><div class="c-line add" data-ln="038" data-sig="+"><span class="c-txt">        base_commit: &quot;base&quot;.into(),</span></div><div class="c-line add" data-ln="039" data-sig="+"><span class="c-txt">        resume_commit: None,</span></div><div class="c-line add" data-ln="040" data-sig="+"><span class="c-txt">        status: UnitStatus::Running,</span></div><div class="c-line add" data-ln="041" data-sig="+"><span class="c-txt">        active_attempt_id: None,</span></div><div class="c-line add" data-ln="042" data-sig="+"><span class="c-txt">        active_lease_nonce: None,</span></div><div class="c-line add" data-ln="043" data-sig="+"><span class="c-txt">        accepted_artifact_digest: None,</span></div><div class="c-line add" data-ln="044" data-sig="+"><span class="c-txt">    };</span></div><div class="c-line add" data-ln="045" data-sig="+"><span class="c-txt">    (spec, unit)</span></div><div class="c-line add" data-ln="046" data-sig="+"><span class="c-txt">}</span></div><div class="c-line add" data-ln="047" data-sig="+"><span class="c-txt"></span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="StdioRequest::NeedVerification の受理項目を限定"><div class="review-range-title">StdioRequest::NeedVerification の受理項目を限定</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="048" data-sig="+"><span class="c-txt">#[test]</span></div><div class="c-line add" data-ln="049" data-sig="+"><span class="c-txt">fn verification_request_rejects_commands_and_unknown_fields() {</span></div><div class="c-line add" data-ln="050" data-sig="+"><span class="c-txt">    let request = serde_json::from_str::&lt;StdioRequest&gt;(r#&quot;{&quot;type&quot;:&quot;NeedVerification&quot;,&quot;check_id&quot;:&quot;check-unit&quot;,&quot;candidate_patch&quot;:&quot;&quot;}&quot;#).unwrap();</span></div><div class="c-line add" data-ln="051" data-sig="+"><span class="c-txt">    assert!(matches!(request, StdioRequest::NeedVerification { check_id, .. } if check_id == &quot;check-unit&quot;));</span></div><div class="c-line add" data-ln="052" data-sig="+"><span class="c-txt">    for invalid in [</span></div><div class="c-line add" data-ln="053" data-sig="+"><span class="c-txt">        r#&quot;{&quot;type&quot;:&quot;NeedVerification&quot;,&quot;check_id&quot;:&quot;check-unit&quot;,&quot;candidate_patch&quot;:&quot;&quot;,&quot;command&quot;:&quot;sh&quot;}&quot;#,</span></div><div class="c-line add" data-ln="054" data-sig="+"><span class="c-txt">        r#&quot;{&quot;type&quot;:&quot;NeedVerification&quot;,&quot;command&quot;:&quot;sh&quot;}&quot;#,</span></div><div class="c-line add" data-ln="055" data-sig="+"><span class="c-txt">        r#&quot;{&quot;type&quot;:&quot;NeedVerification&quot;,&quot;check_id&quot;:&quot;check-unit&quot;,&quot;candidate_patch&quot;:&quot;&quot;,&quot;extra&quot;:true}&quot;#,</span></div><div class="c-line add" data-ln="056" data-sig="+"><span class="c-txt">    ] {</span></div><div class="c-line add" data-ln="057" data-sig="+"><span class="c-txt">        assert!(serde_json::from_str::&lt;StdioRequest&gt;(invalid).is_err());</span></div><div class="c-line add" data-ln="058" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="059" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section><div class="c-line add" data-ln="060" data-sig="+"><span class="c-txt"></span></div><div class="c-line add" data-ln="061" data-sig="+"><span class="c-txt">#[test]</span></div><!-- yamata-review-range:start --><section class="review-range" data-review-item="authorize_check で担当条項と登録ポリシーを照合"><div class="review-range-title">authorize_check で担当条項と登録ポリシーを照合</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="062" data-sig="+"><span class="c-txt">fn verification_requires_a_registered_and_assigned_check() {</span></div><div class="c-line add" data-ln="063" data-sig="+"><span class="c-txt">    let directory = tempdir().unwrap();</span></div><div class="c-line add" data-ln="064" data-sig="+"><span class="c-txt">    let (spec, unit) = fixture(directory.path());</span></div><div class="c-line add" data-ln="065" data-sig="+"><span class="c-txt">    assert_eq!(authorize_check(&amp;spec, &amp;unit, &quot;check-unit&quot;).unwrap().command, [&quot;cargo&quot;, &quot;test&quot;]);</span></div><!-- yamata-review-range:end --></section><!-- yamata-review-range:start --><section class="review-range" data-review-item="RequestError::CheckDenied で許可境界の拒否を返す"><div class="review-range-title">RequestError::CheckDenied で許可境界の拒否を返す</div><!-- yamata-review-range:body --><div class="c-line add" data-ln="066" data-sig="+"><span class="c-txt">    for id in [&quot;check-unassigned&quot;, &quot;check-missing&quot;, &quot;sh -c test&quot;] {</span></div><div class="c-line add" data-ln="067" data-sig="+"><span class="c-txt">        assert!(matches!(authorize_check(&amp;spec, &amp;unit, id), Err(RequestError::CheckDenied)));</span></div><div class="c-line add" data-ln="068" data-sig="+"><span class="c-txt">    }</span></div><div class="c-line add" data-ln="069" data-sig="+"><span class="c-txt">}</span></div><!-- yamata-review-range:end --></section></div>
+</div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script>
+const BATCH_NO = 2;
+const PR_META = {"PR-04B": {"branch": "pr/04b-takeover-release", "model": "codex:gpt-6.1-terra", "title": "人間巻き取りの安全解除 (yamata release) と再開コミット保持", "checks": "non-root Docker cargo test (release & dirty guard passed)"}, "PR-04C": {"branch": "pr/04c-review-record", "model": "codex:gpt-6.1-terra", "title": "ローカルPRレビュー判定・行コメント追記記録 CLI (review record/show)", "checks": "non-root Docker cargo test --test review_record (passed)"}, "PR-05A": {"branch": "pr/05a-context-permission", "model": "codex:gpt-6.2-sol", "title": "文脈参照の境界検問 NeedContext (同一Clause read+export・外部リンク拒否)", "checks": "non-root Docker cargo test --test pr05a_protocol (passed)"}, "PR-05B": {"branch": "pr/05b-verify-permission", "model": "codex:gpt-6.2-sol", "title": "検証実行の許可境界 NeedVerification (担当Clause登録check_id限定)", "checks": "non-root Docker cargo test --test pr05a_protocol (passed)"}};
+
+function syncTopRightRail() {
+  const tbl = document.getElementById('sum-tbl');
+  if (!tbl) return;
+  const r = tbl.getBoundingClientRect();
+  if (r.width > 0) {
+    const padR = Math.max(12, Math.round(window.innerWidth - r.right + 13));
+    document.documentElement.style.setProperty('--top-pad-r', padR + 'px');
+  }
+}
+
+function selPr(id) {
+  document.querySelectorAll('.pr-row').forEach(r => r.classList.toggle('active', r.dataset.target === id));
+  document.querySelectorAll('#sum-tbl tbody tr').forEach(r => r.classList.toggle('active-row', r.dataset.pr === id));
+  document.querySelectorAll('.pr-view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+  syncTopRightRail();
+}
+
+async function copyLines(lines) {
+  const toast = document.getElementById('toast');
+  try {
+    await navigator.clipboard.writeText(lines.join('\n'));
+    toast.textContent = 'コピー完了 (' + lines.length + '行)';
+  } catch {
+    toast.textContent = 'コピーできませんでした';
+  }
+}
+
+(() => {
+  const sash = document.getElementById('sash');
+  let sx = 0, w = 340;
+  sash.onpointerdown = e => { sx = e.clientX; sash.classList.add('drag'); sash.setPointerCapture(e.pointerId); };
+  sash.onpointermove = e => {
+    if (!sash.classList.contains('drag')) return;
+    w = Math.max(240, Math.min(560, w + (e.clientX - sx)));
+    sx = e.clientX;
+    document.documentElement.style.setProperty('--w-left', w + 'px');
+    syncTopRightRail();
+  };
+  sash.onpointerup = sash.onpointercancel = () => sash.classList.remove('drag');
+
+  const tbl = document.getElementById('sum-tbl');
+  const ths = Array.from(tbl.querySelectorAll('th'));
+  const cols = Array.from(tbl.querySelectorAll('col'));
+  ths.forEach((th, i) => {
+    if (i === ths.length - 1) return;
+    const g = document.createElement('span');
+    g.className = 'grip';
+    th.appendChild(g);
+    let x0 = 0, p0 = 0, p1 = 0, totalW = 1;
+    g.onpointerdown = e => {
+      e.preventDefault();
+      totalW = tbl.getBoundingClientRect().width || 1;
+      const pcts = ths.map(c => (c.getBoundingClientRect().width / totalW) * 100);
+      pcts.forEach((v, k) => cols[k].style.width = v.toFixed(3) + '%');
+      x0 = e.clientX; p0 = pcts[i]; p1 = pcts[i + 1];
+      g.classList.add('drag'); g.setPointerCapture(e.pointerId);
+    };
+    g.onpointermove = e => {
+      if (!g.classList.contains('drag')) return;
+      const minPct = (56 / totalW) * 100;
+      const dp = ((e.clientX - x0) / totalW) * 100;
+      const clamped = Math.max(minPct - p0, Math.min(p1 - minPct, dp));
+      cols[i].style.width = (p0 + clamped).toFixed(3) + '%';
+      cols[i + 1].style.width = (p1 - clamped).toFixed(3) + '%';
+    };
+    g.onpointerup = g.onpointercancel = () => g.classList.remove('drag');
+  });
+
+  window.addEventListener('resize', syncTopRightRail);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(syncTopRightRail).observe(tbl);
+  }
+})();
+
+(async () => {
+  let storage;
+  try { storage = window.localStorage; } catch {}
+  const canonicalSide = s => s.replace('＋', '+').replace(/[－−]/g, '-');
+
+  const openCommentDrafts = new Map();
+  const openNoteDrafts = new Set();
+  const noteSources = [];
+
+  window.addEventListener('beforeunload', event => {
+    const dirtyComment = [...openCommentDrafts.values()].some(d => d.changed());
+    const dirtyNote = [...openNoteDrafts].some(fn => fn());
+    if (dirtyComment || dirtyNote) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+
+  const exportNotesBtn = document.getElementById('export-notes-btn');
+  const exportNotesStatus = document.getElementById('export-notes-status');
+  exportNotesBtn.onclick = () => {
+    if ([...openNoteDrafts].some(fn => fn())) {
+      exportNotesStatus.textContent = '未保存の解説があります';
+      return;
+    }
+    try {
+      const notes = noteSources.flatMap(({pr, title, key, original}) => {
+        const value = storage?.getItem(key) ?? null;
+        return value === null || value === original ? [] : [{pr, title, description: value || null}];
+      });
+      const yaml = JSON.stringify({batch: BATCH_NO, notes}, null, 2) + '\n';
+      const url = URL.createObjectURL(new Blob([yaml], {type: 'application/yaml;charset=utf-8'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'yamata-review-notes-batch' + BATCH_NO + '.yaml';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      exportNotesStatus.textContent = '解説YAMLを書き出しました';
+    } catch {
+      exportNotesStatus.textContent = '解説を書き出せませんでした';
+    }
+  };
+
+  const legacyLineComments = new Map();
+  const legacyItemDecisions = new Map();
+  if (storage) {
+    const linePrefix = 'yamatahub-batch' + BATCH_NO + '-review:';
+    const itemPrefix = 'yamatahub-review-item:';
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (!k) continue;
+      if (k.startsWith(linePrefix)) {
+        try {
+          const arr = JSON.parse(k.slice(linePrefix.length));
+          if (Array.isArray(arr) && arr.length >= 5) {
+            const idxKey = JSON.stringify([arr[0], arr[1], canonicalSide(String(arr[3])), Number(arr[4])]);
+            legacyLineComments.set(idxKey, {oldKey: k, val: storage.getItem(k) || ''});
+          }
+        } catch {}
+      } else if (k.startsWith(itemPrefix)) {
+        try {
+          const arr = JSON.parse(k.slice(itemPrefix.length));
+          if (Array.isArray(arr) && arr.length >= 3) {
+            const idxKey = JSON.stringify([arr[0], arr[2]]);
+            const v = storage.getItem(k);
+            if (v === 'approved' || v === 'changes_requested') {
+              legacyItemDecisions.set(idxKey, v);
+            }
+          }
+        } catch {}
+      }
+    }
+  }
+
+  function makeCommentChannel(viewId, key, file, lineNo, side, locationLabel) {
+    let value = storage?.getItem(key) ?? null;
+    if (value === null && storage) {
+      const hit = legacyLineComments.get(JSON.stringify([viewId, file, side, lineNo]));
+      if (hit && hit.val) {
+        value = hit.val;
+        try {
+          storage.setItem(key, value);
+          if (hit.oldKey !== key) storage.removeItem(hit.oldKey);
+        } catch {}
+      }
+    }
+    value = value ?? '';
+    const listeners = new Set();
+    return {
+      key, file, line: lineNo, side, locationLabel,
+      get: () => value,
+      set: next => {
+        if (next) storage.setItem(key, next);
+        else storage.removeItem(key);
+        value = next;
+        listeners.forEach(fn => fn(value));
+      },
+      subscribe: fn => { listeners.add(fn); fn(value); }
+    };
+  }
+
+  const ICON_COMMENT_ADD = '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2h10v7.5H5.5L2.5 12V9.5H2V2Z" stroke="currentColor" stroke-width="1.3"/><path d="M7 4v3.5M5.25 5.75h3.5" stroke="currentColor" stroke-width="1.3"/></svg>';
+  const ICON_COMMENT_HAS = '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2h10v7.5H5.5L2.5 12V9.5H2V2Z" stroke="currentColor" stroke-width="1.3" fill="currentColor" fill-opacity="0.18"/><path d="M4.5 4.75h5M4.5 7h3.5" stroke="currentColor" stroke-width="1.3"/></svg>';
+
+  function renderInteractiveLine(srcLine, channel, view, isContext) {
+    const row = document.createElement('div');
+    const sig = srcLine.dataset.sig;
+    const ln = srcLine.dataset.ln;
+    const txt = srcLine.querySelector('.c-txt').textContent;
+    row.className = 'c-line'
+      + (srcLine.classList.contains('add') ? ' add' : '')
+      + (srcLine.classList.contains('del') ? ' del' : '')
+      + (isContext ? ' is-ctx' : '');
+    row.dataset.ln = ln;
+    row.dataset.sig = sig;
+    const span = document.createElement('span');
+    span.className = 'c-txt';
+    span.textContent = txt;
+    row.append(span);
+
+    if (!isContext && channel) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'review-toggle';
+      toggle.setAttribute('aria-expanded', 'false');
+      channel.subscribe(val => {
+        toggle.innerHTML = val ? ICON_COMMENT_HAS : ICON_COMMENT_ADD;
+        toggle.classList.toggle('has-comment', Boolean(val));
+        toggle.title = channel.locationLabel + 'のコメントを' + (val ? '編集' : '追加');
+        toggle.setAttribute('aria-label', toggle.title);
+      });
+      toggle.onclick = () => {
+        const existing = row.nextElementSibling;
+        if (existing?.classList.contains('review-editor')) {
+          if (openCommentDrafts.get(existing)?.changed()) {
+            existing.querySelector('.review-error').textContent = '未保存のコメントがあります。保存またはキャンセルしてください。';
+            return;
+          }
+          openCommentDrafts.delete(existing);
+          existing.remove();
+          toggle.setAttribute('aria-expanded', 'false');
+          return;
+        }
+        const initial = channel.get();
+        const editor = document.createElement('form');
+        editor.className = 'review-editor';
+        editor.innerHTML = '<label></label><textarea required></textarea>'
+          + '<div class="review-actions">'
+          + '<button class="btn" type="submit">保存</button>'
+          + '<button class="btn" type="button" data-action="delete">削除</button>'
+          + '<button class="btn" type="button" data-action="cancel">キャンセル</button>'
+          + '</div>'
+          + '<small class="review-storage">コメントはこのブラウザーに保存され、YAML書き出しに含まれます。</small>'
+          + '<div class="review-error" role="status"></div>';
+        editor.querySelector('label').textContent = channel.locationLabel + ' レビューコメント';
+        const textarea = editor.querySelector('textarea');
+        const delBtn = editor.querySelector('[data-action="delete"]');
+        const err = editor.querySelector('.review-error');
+        textarea.value = initial;
+        delBtn.hidden = !initial;
+        openCommentDrafts.set(editor, {view, changed: () => textarea.value !== initial});
+
+        function closeEditor() {
+          openCommentDrafts.delete(editor);
+          editor.remove();
+          toggle.setAttribute('aria-expanded', 'false');
+          toggle.focus();
+        }
+        editor.onsubmit = ev => {
+          ev.preventDefault();
+          const trimmed = textarea.value.trim();
+          if (!trimmed) { err.textContent = 'コメントを入力してください。'; return; }
+          try { channel.set(trimmed); closeEditor(); }
+          catch { err.textContent = 'コメントを保存できませんでした。'; }
+        };
+        delBtn.onclick = () => {
+          try { channel.set(''); closeEditor(); }
+          catch { err.textContent = 'コメントを削除できませんでした。'; }
+        };
+        editor.querySelector('[data-action="cancel"]').onclick = closeEditor;
+        row.after(editor);
+        toggle.setAttribute('aria-expanded', 'true');
+        textarea.focus();
+      };
+      row.append(toggle);
+    }
+    return row;
+  }
+
+  function formatSpan(lines) {
+    const nums = lines.filter(l => l.dataset.ln && l.dataset.ln.trim() && l.dataset.sig !== '@');
+    if (!nums.length) return '';
+    const a = nums[0], b = nums[nums.length - 1];
+    const first = a.dataset.sig.trim() + a.dataset.ln.trim();
+    const last = b.dataset.sig.trim() + b.dataset.ln.trim();
+    return first === last ? first + '行' : first + '〜' + last + '行';
+  }
+
+  function findEnclosingTest(allLines, targetFirstIdx, targetLastIdx) {
+    let fnStart = -1;
+    let metaName = '';
+    let metaIdx = -1;
+    for (let i = targetFirstIdx; i >= 0; i--) {
+      const txt = allLines[i].querySelector('.c-txt').textContent;
+      if (allLines[i].classList.contains('meta')) {
+        metaIdx = i;
+        const mm = txt.match(/@@\s+fn\s+([A-Za-z0-9_]+)/);
+        if (mm) metaName = mm[1];
+        break;
+      }
+      if (/^fn\s+[A-Za-z0-9_]+\s*\(/.test(txt)) {
+        fnStart = i;
+        break;
+      }
+    }
+    if (fnStart < 0 && !metaName) return null;
+    if (fnStart < 0 && metaName) {
+      let fnEnd = allLines.length - 1;
+      for (let i = metaIdx + 1; i < allLines.length; i++) {
+        if (allLines[i].classList.contains('meta')) { fnEnd = i - 1; break; }
+      }
+      return { name: metaName, attrStart: metaIdx + 1, fnStart: metaIdx, fnEnd, fromMeta: true };
+    }
+    let attrStart = fnStart;
+    while (attrStart > 0 && /^#\[/.test(allLines[attrStart - 1].querySelector('.c-txt').textContent.trim())) {
+      attrStart--;
+    }
+    let fnEnd = targetLastIdx;
+    for (let i = fnStart + 1; i < allLines.length; i++) {
+      const txt = allLines[i].querySelector('.c-txt').textContent;
+      if (allLines[i].classList.contains('meta')) break;
+      if (txt === '}') {
+        fnEnd = i;
+        break;
+      }
+    }
+    const sigTxt = allLines[fnStart].querySelector('.c-txt').textContent;
+    const m = sigTxt.match(/^fn\s+([A-Za-z0-9_]+)/);
+    return { name: m ? m[1] : '', attrStart, fnStart, fnEnd, fromMeta: false };
+  }
+
+  function buildHunkBlock(kind, path, targetLines, allLines, lineChannels, view) {
+    const firstIdx = allLines.indexOf(targetLines[0]);
+    const lastIdx = allLines.indexOf(targetLines[targetLines.length - 1]);
+    const targetSet = new Set(targetLines);
+
+    let displayLines = [];
+    let fnLabel = '';
+    if (kind === 'test') {
+      const enc = findEnclosingTest(allLines, firstIdx, lastIdx);
+      if (enc) {
+        fnLabel = enc.name ? ' :: fn ' + enc.name : '';
+        const spanLen = enc.fnEnd - enc.attrStart + 1;
+        if (!enc.fromMeta && spanLen <= 40) {
+          for (let i = enc.attrStart; i <= enc.fnEnd; i++) {
+            if (!allLines[i].classList.contains('meta')) displayLines.push(allLines[i]);
+          }
+        } else {
+          const winStart = Math.max(enc.fromMeta ? enc.attrStart : enc.fnStart + 1, firstIdx - 5);
+          const winEnd = Math.min(enc.fnEnd, lastIdx + 9);
+          if (!enc.fromMeta) {
+            for (let i = enc.attrStart; i <= enc.fnStart; i++) {
+              if (!allLines[i].classList.contains('meta')) displayLines.push(allLines[i]);
+            }
+          }
+          for (let i = winStart; i <= winEnd; i++) {
+            if (!allLines[i].classList.contains('meta')) displayLines.push(allLines[i]);
+          }
+        }
+      }
+    }
+    if (!displayLines.length) {
+      const ctxBefore = [];
+      for (let i = firstIdx - 1; i >= Math.max(0, firstIdx - 2); i--) {
+        if (allLines[i].dataset.sig === ' ') ctxBefore.unshift(allLines[i]);
+        else break;
+      }
+      const ctxAfter = [];
+      for (let i = lastIdx + 1; i <= Math.min(allLines.length - 1, lastIdx + 2); i++) {
+        if (allLines[i].dataset.sig === ' ') ctxAfter.push(allLines[i]);
+        else break;
+      }
+      displayLines = [...ctxBefore, ...targetLines, ...ctxAfter];
+    }
+
+    const hunk = document.createElement('div');
+    hunk.className = 'item-hunk';
+    hunk.dataset.kind = kind;
+    const hdr = document.createElement('div');
+    hdr.className = 'hunk-hdr';
+    const lhs = document.createElement('div');
+    lhs.className = 'hunk-hdr-lhs';
+    const kindChip = document.createElement('span');
+    kindChip.className = 'chip';
+    kindChip.dataset.tone = kind === 'test' ? 'warn' : 'acc';
+    kindChip.textContent = kind === 'test' ? 'テスト' : '本体';
+    const fileCode = document.createElement('code');
+    fileCode.className = 'hunk-file';
+    fileCode.textContent = path + fnLabel;
+    const spanInfo = document.createElement('span');
+    spanInfo.className = 'hunk-lines';
+    spanInfo.textContent = formatSpan(targetLines);
+    lhs.append(kindChip, fileCode, spanInfo);
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn';
+    copyBtn.textContent = 'コードをコピー';
+    const copyable = displayLines
+      .filter(l => !l.classList.contains('del') && !l.classList.contains('meta'))
+      .map(l => l.querySelector('.c-txt').textContent);
+    copyBtn.onclick = () => copyLines(copyable);
+    hdr.append(lhs, copyBtn);
+
+    const body = document.createElement('div');
+    body.className = 'hunk-body';
+    displayLines.forEach(l => {
+      const isTarget = targetSet.has(l);
+      body.append(renderInteractiveLine(l, isTarget ? lineChannels.get(l) : null, view, !isTarget));
+    });
+    hunk.append(hdr, body);
+    return hunk;
+  }
+
+  for (const view of document.querySelectorAll('.pr-view')) {
+    const pr = view.id.slice('view-'.length);
+    const meta = PR_META[pr] || {branch: pr, model: 'codex', title: pr, checks: '-'};
+    const canonical = view.querySelector('.canonical-source');
+    const workbench = view.querySelector('.pr-workbench');
+
+    const diffRecord = [];
+    const commentChannels = [];
+    const lineChannelMap = new Map();
+    const panelInfoMap = new Map();
+    let implAdd = 0, testAdd = 0;
+
+    canonical.querySelectorAll('.code-panel').forEach(panel => {
+      const isTest = Boolean(panel.closest('[id$="-test"]'));
+      const kind = isTest ? 'test' : 'impl';
+      const path = panel.querySelector('.code-hdr code').textContent;
+      const lines = Array.from(panel.querySelectorAll('.c-line'));
+      panelInfoMap.set(panel, {kind, path, lines});
+
+      diffRecord.push([path, lines.map(l => [
+        canonicalSide(l.dataset.sig),
+        l.dataset.ln,
+        l.querySelector('.c-txt').textContent
+      ])]);
+
+      let hunkHdr = '';
+      lines.forEach(line => {
+        if (line.classList.contains('meta')) { hunkHdr = line.textContent; return; }
+        if (line.classList.contains('add')) {
+          if (isTest) testAdd++; else implAdd++;
+        }
+        if (!line.matches('.add, .del')) return;
+        const number = line.dataset.ln;
+        const side = line.dataset.sig;
+        const key = 'yamatahub-batch' + BATCH_NO + '-review:' + JSON.stringify([view.id, path, hunkHdr, side, number, line.textContent]);
+        const ch = makeCommentChannel(view.id, key, path, Number(number), canonicalSide(side), path + ' ' + side + number + '行');
+        commentChannels.push(ch);
+        lineChannelMap.set(line, ch);
+      });
+    });
+
+    const bytes = new TextEncoder().encode(JSON.stringify(diffRecord));
+    const digestBuf = await crypto.subtle.digest('SHA-256', bytes);
+    const revisionHash = Array.from(new Uint8Array(digestBuf), b => b.toString(16).padStart(2, '0')).join('');
+
+    const descriptions = new Map();
+    canonical.querySelectorAll('.change-note[data-review-description]').forEach(note => {
+      const t = note.textContent.trim();
+      if (t) descriptions.set(note.dataset.reviewDescription, t);
+    });
+
+    const groups = new Map();
+    const assignedLines = new Set();
+    canonical.querySelectorAll('.review-range[data-review-item]').forEach(range => {
+      const title = range.dataset.reviewItem;
+      if (!groups.has(title)) groups.set(title, []);
+      groups.get(title).push(range);
+      range.querySelectorAll('.c-line').forEach(l => assignedLines.add(l));
+    });
+
+    const headCard = document.createElement('div');
+    headCard.className = 'pr-head-card';
+    const ratio = implAdd > 0 ? (testAdd / implAdd).toFixed(2) + 'x' : '-';
+    headCard.innerHTML = `
+      <div class="pr-head-top">
+        <div class="pr-head-lhs">
+          <span class="chip" data-tone="acc">${pr}</span>
+          <strong class="pr-head-title">${meta.title}</strong>
+          <span class="pr-head-sub" data-role="progress"></span>
+        </div>
+        <span class="st-box" data-role="pr-badge">未判定</span>
+      </div>
+      <div class="kv-grid">
+        <div class="kv"><span class="k">BRANCH</span><span class="v" title="${meta.branch}">${meta.branch}</span></div>
+        <div class="kv"><span class="k">MODEL</span><span class="v" title="${meta.model}">${meta.model}</span></div>
+        <div class="kv"><span class="k">DIFF</span><span class="v" title="本体 +${implAdd}行 / テスト +${testAdd}行 (${ratio})">+${implAdd} / +${testAdd} (${ratio})</span></div>
+        <div class="kv"><span class="k">VERIFY</span><span class="v" title="${meta.checks}">${meta.checks}</span></div>
+      </div>
+      <form class="pr-toolbar">
+        <div class="btn-group">
+          <button class="btn" type="button" data-pr-decision="approved" aria-pressed="false" title="全小項目を承認するとPR承認を選択できます">承認</button>
+          <button class="btn" type="button" data-pr-decision="changes_requested" aria-pressed="false" title="差し戻しが1件以上あると選択できます">差し戻し</button>
+          <button class="btn" type="submit" data-role="export-pr" disabled title="判定とコメントをYAMLで書き出します (yamata review record 用)">書き出す</button>
+          <span class="review-export-status" role="status"></span>
+        </div>
+        <div class="btn-group" role="group" aria-label="小項目フィルタ">
+          <button class="btn active" type="button" data-filter="all">すべて表示</button>
+          <button class="btn" type="button" data-filter="pending">未判定のみ</button>
+          <button class="btn" type="button" data-filter="changes_requested">差戻しのみ</button>
+        </div>
+      </form>`;
+    workbench.append(headCard);
+
+    const stream = document.createElement('div');
+    stream.className = 'item-stream';
+    workbench.append(stream);
+
+    const emptyFilterCard = document.createElement('div');
+    emptyFilterCard.className = 'empty-filter-card';
+    emptyFilterCard.hidden = true;
+    emptyFilterCard.innerHTML = '<span class="chip">案内</span><span>該当する小項目はありません（「すべて表示」で全項目を確認できます）。</span>';
+    stream.append(emptyFilterCard);
+
+    const itemStates = [];
+    let currentFilter = 'all';
+    let prDecision = '';
+    let exporting = false;
+
+    const progressEl = headCard.querySelector('[data-role="progress"]');
+    const prBadgeEl = headCard.querySelector('[data-role="pr-badge"]');
+    const prDecisionBtns = Array.from(headCard.querySelectorAll('[data-pr-decision]'));
+    const exportPrBtn = headCard.querySelector('[data-role="export-pr"]');
+    const exportPrStatus = headCard.querySelector('.review-export-status');
+    const filterBtns = Array.from(headCard.querySelectorAll('[data-filter]'));
+
+    const navRow = document.querySelector(`.pr-row[data-target="${pr}"]`);
+    const tblRow = document.querySelector(`#sum-tbl tbody tr[data-pr="${pr}"]`);
+    if (tblRow) {
+      tblRow.querySelector('[data-col="diff"]').textContent = `+${implAdd} / +${testAdd}`;
+    }
+
+    function applyFilter() {
+      let visibleCount = 0;
+      for (const st of itemStates) {
+        const show = currentFilter === 'all'
+          || (currentFilter === 'pending' && !st.getDecision())
+          || (currentFilter === 'changes_requested' && st.getDecision() === 'changes_requested');
+        st.card.hidden = !show;
+        if (show) visibleCount++;
+      }
+      emptyFilterCard.hidden = visibleCount > 0;
+    }
+
+    filterBtns.forEach(btn => {
+      btn.onclick = () => {
+        currentFilter = btn.dataset.filter;
+        filterBtns.forEach(b => b.classList.toggle('active', b === btn));
+        applyFilter();
+      };
+    });
+
+    function refreshPrSummary() {
+      const total = itemStates.length;
+      const reviewed = itemStates.filter(s => s.getDecision() !== '').length;
+      const allApproved = total > 0 && itemStates.every(s => s.getDecision() === 'approved');
+      const anyRejected = itemStates.some(s => s.getDecision() === 'changes_requested');
+
+      progressEl.textContent = `小項目 ${reviewed} / ${total} 件判定済み`;
+
+      let label = '未判定', tone = '';
+      if (prDecision === 'approved') { label = '承認選択中'; tone = 'ok'; }
+      else if (prDecision === 'changes_requested') { label = '差戻選択中'; tone = 'ng'; }
+      else if (anyRejected) { label = '差戻しあり'; tone = 'ng'; }
+      else if (allApproved) { label = '承認可能'; tone = 'ok'; }
+      else if (reviewed > 0) { label = `判定中 ${reviewed}/${total}`; tone = 'acc'; }
+
+      prBadgeEl.textContent = label;
+      if (tone) prBadgeEl.dataset.tone = tone; else delete prBadgeEl.dataset.tone;
+
+      if (navRow) {
+        const navChip = navRow.querySelector('.chip');
+        navChip.textContent = label.replace(/\s.*$/, '');
+        if (tone) navChip.dataset.tone = tone; else delete navChip.dataset.tone;
+        navRow.querySelector('.pr-prog').textContent = `${reviewed}/${total}`;
+      }
+      if (tblRow) {
+        tblRow.querySelector('[data-col="prog"]').textContent = `${reviewed} / ${total} 件`;
+        tblRow.querySelector('[data-col="state"]').textContent = label;
+      }
+
+      prDecisionBtns[0].disabled = !allApproved || exporting;
+      prDecisionBtns[1].disabled = !anyRejected || exporting;
+      if ((!allApproved && prDecision === 'approved') || (!anyRejected && prDecision === 'changes_requested')) {
+        prDecision = '';
+      }
+      prDecisionBtns.forEach(b => {
+        const sel = b.dataset.prDecision === prDecision;
+        b.classList.toggle('active', sel);
+        b.setAttribute('aria-pressed', String(sel));
+      });
+      exportPrBtn.disabled = !prDecision || exporting;
+      applyFilter();
+    }
+
+    prDecisionBtns.forEach(btn => {
+      btn.onclick = () => {
+        prDecision = prDecision === btn.dataset.prDecision ? '' : btn.dataset.prDecision;
+        exportPrStatus.textContent = '';
+        refreshPrSummary();
+      };
+    });
+
+    headCard.querySelector('form.pr-toolbar').onsubmit = ev => {
+      ev.preventDefault();
+      if (!prDecision || exportPrBtn.disabled) return;
+      if ([...openCommentDrafts.values()].some(d => d.view === view && d.changed())) {
+        exportPrStatus.textContent = '未保存のコメントがあります。先に保存またはキャンセルしてください。';
+        return;
+      }
+      exporting = true;
+      refreshPrSummary();
+      try {
+        const comments = commentChannels.flatMap(ch => {
+          const text = ch.get();
+          return text ? [{file: ch.file, line: ch.line, side: ch.side, text}] : [];
+        });
+        const items = itemStates.map(s => ({
+          title: s.title,
+          decision: s.getDecision() || 'pending'
+        }));
+        const yaml = JSON.stringify({pr, revision: revisionHash, decision: prDecision, comments, items}, null, 2) + '\n';
+        const url = URL.createObjectURL(new Blob([yaml], {type: 'application/yaml;charset=utf-8'}));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = pr + '-review.yaml';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        exportPrStatus.textContent = pr + '-review.yaml を書き出しました';
+      } catch {
+        exportPrStatus.textContent = 'YAMLの書き出しに失敗しました';
+      } finally {
+        exporting = false;
+        refreshPrSummary();
+      }
+    };
+
+    let idx = 0;
+    for (const [title, ranges] of groups) {
+      idx++;
+      const numLabel = '項目 ' + String(idx).padStart(2, '0');
+      const card = document.createElement('article');
+      card.className = 'item-card';
+      card.dataset.reviewItem = title;
+
+      const legacy = ranges.find(r => r.dataset.reviewLegacyAnchors)?.dataset.reviewLegacyAnchors;
+      const anchors = legacy ? JSON.parse(legacy) : ranges.map(range => {
+        const panel = range.closest('.code-panel');
+        const file = panelInfoMap.get(panel).path;
+        const rows = range.querySelectorAll('.c-line');
+        const first = rows[0], last = rows[rows.length - 1];
+        return [file, first.dataset.sig, first.dataset.ln, last.dataset.sig, last.dataset.ln];
+      });
+      const decisionKey = 'yamatahub-review-item:' + JSON.stringify([pr, revisionHash, title, anchors]);
+      let itemDecision = '';
+      try {
+        const saved = storage?.getItem(decisionKey);
+        if (saved === 'approved' || saved === 'changes_requested') {
+          itemDecision = saved;
+        } else {
+          const migrated = legacyItemDecisions.get(JSON.stringify([pr, title]));
+          if (migrated === 'approved' || migrated === 'changes_requested') {
+            itemDecision = migrated;
+            storage?.setItem(decisionKey, migrated);
+          }
+        }
+      } catch {}
+
+      const originalNote = descriptions.get(title) || '';
+      const noteKey = 'yamatahub-review-note:' + JSON.stringify([pr, title]);
+      noteSources.push({pr, title, key: noteKey, original: originalNote});
+      let noteText = originalNote;
+      try { noteText = storage?.getItem(noteKey) ?? originalNote; } catch {}
+
+      const hdr = document.createElement('div');
+      hdr.className = 'item-hdr';
+      const hdrLhs = document.createElement('div');
+      hdrLhs.className = 'item-hdr-lhs';
+      const idxChip = document.createElement('span');
+      idxChip.className = 'chip';
+      idxChip.textContent = numLabel;
+      const titleEl = document.createElement('strong');
+      titleEl.className = 'item-title';
+      titleEl.textContent = title;
+      hdrLhs.append(idxChip, titleEl);
+
+      const hdrActions = document.createElement('div');
+      hdrActions.className = 'btn-group';
+      const editNoteBtn = document.createElement('button');
+      editNoteBtn.type = 'button';
+      editNoteBtn.className = 'btn review-note-edit';
+
+      const itemDecisionBtns = [['approved', '承認'], ['changes_requested', '差し戻し']].map(([val, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn';
+        b.dataset.decision = val;
+        b.textContent = label;
+        b.setAttribute('aria-label', title + 'を' + label);
+        b.onclick = () => {
+          const next = itemDecision === val ? '' : val;
+          try {
+            if (next) storage.setItem(decisionKey, next);
+            else storage.removeItem(decisionKey);
+            itemDecision = next;
+            syncItemUi();
+            refreshPrSummary();
+          } catch {}
+        };
+        return b;
+      });
+      hdrActions.append(editNoteBtn, ...itemDecisionBtns);
+      hdr.append(hdrLhs, hdrActions);
+      card.append(hdr);
+
+      const noteRow = document.createElement('div');
+      noteRow.className = 'item-note-row';
+      const noteChip = document.createElement('span');
+      noteChip.className = 'chip';
+      noteChip.textContent = '解説';
+      const noteCol = document.createElement('div');
+      const noteP = document.createElement('p');
+      noteP.className = 'item-note-text';
+      noteCol.append(noteP);
+      noteRow.append(noteChip, noteCol);
+      card.append(noteRow);
+
+      let editingNote = false;
+      function syncNoteUi() {
+        noteP.textContent = noteText;
+        noteP.hidden = editingNote || !noteText;
+        noteRow.hidden = !editingNote && !noteText;
+        editNoteBtn.textContent = noteText ? '解説を編集' : '解説を追加';
+        editNoteBtn.disabled = editingNote;
+      }
+      syncNoteUi();
+
+      editNoteBtn.onclick = () => {
+        if (editingNote) return;
+        editingNote = true;
+        syncNoteUi();
+        const form = document.createElement('form');
+        form.className = 'review-note-editor';
+        form.innerHTML = '<textarea aria-label="小項目の解説"></textarea>'
+          + '<div class="review-actions">'
+          + '<button class="btn" type="submit" title="空欄で保存すると解説を削除します">保存</button>'
+          + '<button class="btn" type="button" data-action="cancel">キャンセル</button>'
+          + '</div><div class="review-error" role="status"></div>';
+        const ta = form.querySelector('textarea');
+        ta.value = noteText;
+        const dirtyFn = () => ta.value !== noteText;
+        openNoteDrafts.add(dirtyFn);
+        function closeNoteEditor() {
+          openNoteDrafts.delete(dirtyFn);
+          form.remove();
+          editingNote = false;
+          syncNoteUi();
+          editNoteBtn.focus();
+        }
+        form.onsubmit = ev => {
+          ev.preventDefault();
+          const val = ta.value.trim();
+          try {
+            if (val === originalNote) storage.removeItem(noteKey);
+            else storage.setItem(noteKey, val);
+            noteText = val;
+            closeNoteEditor();
+          } catch {
+            form.querySelector('.review-error').textContent = '解説を保存できませんでした。';
+          }
+        };
+        form.querySelector('[data-action="cancel"]').onclick = closeNoteEditor;
+        noteCol.append(form);
+        ta.focus();
+      };
+
+      const orderedRanges = [...ranges].sort((a, b) => {
+        const ka = panelInfoMap.get(a.closest('.code-panel')).kind === 'test' ? 1 : 0;
+        const kb = panelInfoMap.get(b.closest('.code-panel')).kind === 'test' ? 1 : 0;
+        return ka - kb;
+      });
+      for (const range of orderedRanges) {
+        const panel = range.closest('.code-panel');
+        const {kind, path, lines: allLines} = panelInfoMap.get(panel);
+        const targetLines = Array.from(range.querySelectorAll('.c-line'));
+        if (targetLines.length) {
+          card.append(buildHunkBlock(kind, path, targetLines, allLines, lineChannelMap, view));
+        }
+      }
+
+      function syncItemUi() {
+        card.dataset.reviewDecision = itemDecision;
+        if (itemDecision === 'approved') idxChip.dataset.tone = 'ok';
+        else if (itemDecision === 'changes_requested') idxChip.dataset.tone = 'ng';
+        else delete idxChip.dataset.tone;
+        itemDecisionBtns.forEach(b => {
+          const sel = b.dataset.decision === itemDecision;
+          b.classList.toggle('active', sel);
+          b.setAttribute('aria-pressed', String(sel));
+        });
+      }
+      syncItemUi();
+
+      itemStates.push({title, card, getDecision: () => itemDecision});
+      stream.append(card);
+    }
+
+    const auxHunks = [];
+    canonical.querySelectorAll('.code-panel').forEach(panel => {
+      const {kind, path, lines: allLines} = panelInfoMap.get(panel);
+      let chunk = [];
+      const flush = () => {
+        if (chunk.some(l => l.textContent.trim() !== '')) {
+          auxHunks.push(buildHunkBlock(kind, path, chunk, allLines, lineChannelMap, view));
+        }
+        chunk = [];
+      };
+      allLines.forEach(line => {
+        if (line.matches('.add, .del') && !assignedLines.has(line)) {
+          chunk.push(line);
+        } else if (chunk.length) {
+          flush();
+        }
+      });
+      if (chunk.length) flush();
+    });
+
+    if (auxHunks.length) {
+      const auxCard = document.createElement('details');
+      auxCard.className = 'item-card item-card-aux';
+      const sum = document.createElement('summary');
+      sum.innerHTML = `<div class="item-hdr-lhs"><span class="chip">補足</span><strong class="item-title">共通定義・周辺差分（import / テスト補助関数など ${auxHunks.length} 箇所）</strong></div><span class="st-box">クリックで開閉</span>`;
+      auxCard.append(sum, ...auxHunks);
+      stream.append(auxCard);
+    }
+
+    refreshPrSummary();
+  }
+
+  exportNotesBtn.disabled = false;
+  syncTopRightRail();
+})();
+</script>
+</body>
+</html>
