@@ -1,4 +1,5 @@
 pub mod fencing;
+pub mod protocol;
 pub mod spec;
 
 pub fn version() -> &'static str {

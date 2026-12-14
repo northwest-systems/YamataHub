@@ -210,7 +210,7 @@ pub fn glob_matches(pattern: &str, rel_posix: &str) -> bool {
     match_tokens(&p_segs, &s_segs) || rel_posix == pat || rel_posix.starts_with(&format!("{pat}/"))
 }
 
-fn is_reparse_or_symlink(meta: &fs::Metadata) -> bool {
+pub(crate) fn is_reparse_or_symlink(meta: &fs::Metadata) -> bool {
     if meta.file_type().is_symlink() {
         return true;
     }
