@@ -252,7 +252,7 @@ impl SpecStore {
     }
 }
 
-fn validate_id(id: &str) -> Result<(), SpecError> {
+pub(crate) fn validate_id(id: &str) -> Result<(), SpecError> {
     let device = id
         .split('.')
         .next()

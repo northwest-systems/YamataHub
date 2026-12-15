@@ -104,3 +104,60 @@ fn git_branch_switch_in_repo_does_not_rollback_external_lease() {
         Some("lease")
     );
 }
+
+#[test]
+fn missing_or_corrupt_pointer_never_reinitializes_existing_store() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ExternalStore::open_or_init(dir.path(), "project").unwrap();
+    store
+        .mutate_state(|s| {
+            s.units.insert("unit".into(), unit());
+        })
+        .unwrap();
+    let state = dir.path().join("project/state");
+    let pointer = state.join("current.json");
+    let backup = fs::read(&pointer).unwrap();
+    let snapshots = state.join("snapshots");
+    let committed = snapshots.join("00000001.json");
+    let bytes = fs::read(&committed).unwrap();
+    let temp = state.join("current.json.tmp.pending");
+    fs::write(&temp, "partial").unwrap();
+
+    fs::remove_file(&pointer).unwrap();
+    assert!(matches!(
+        ExternalStore::open_or_init(dir.path(), "project"),
+        Err(StoreError::Invalid(_))
+    ));
+    assert!(!pointer.exists());
+    fs::write(&pointer, "{").unwrap();
+    assert!(matches!(
+        ExternalStore::open_or_init(dir.path(), "project"),
+        Err(StoreError::Json(_))
+    ));
+    assert_eq!(fs::read(&pointer).unwrap(), b"{");
+    assert_eq!(fs::read(&temp).unwrap(), b"partial");
+    assert_eq!(fs::read_dir(snapshots).unwrap().count(), 2);
+    assert_eq!(fs::read(committed).unwrap(), bytes);
+
+    fs::write(pointer, backup).unwrap();
+    let recovered = ExternalStore::open_or_init(dir.path(), "project")
+        .unwrap()
+        .load_state()
+        .unwrap();
+    assert_eq!(
+        recovered.units["unit"].active_lease_nonce.as_deref(),
+        Some("lease")
+    );
+}
+
+#[test]
+fn reserved_project_ids_are_rejected_before_creating_directories() {
+    let dir = tempfile::tempdir().unwrap();
+    for id in ["CON", "aux.txt", "Com1", "LPT9.json"] {
+        assert!(matches!(
+            ExternalStore::open_or_init(dir.path(), id),
+            Err(StoreError::Invalid(_))
+        ));
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}

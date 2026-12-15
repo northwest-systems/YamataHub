@@ -94,32 +94,21 @@ pub struct ExternalStore {
 
 impl ExternalStore {
     pub fn open_or_init(state_root: &Path, project_id: &str) -> Result<Self, StoreError> {
-        if project_id.is_empty()
-            || project_id.starts_with('.')
-            || project_id.ends_with('.')
-            || project_id.contains("..")
-            || !project_id
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-        {
-            return Err(StoreError::Invalid("invalid project ID".into()));
-        }
+        crate::spec::validate_id(project_id)
+            .map_err(|_| StoreError::Invalid("invalid project ID".into()))?;
         let store = Self {
             root: state_root.join(project_id),
             project_id: project_id.into(),
         };
-        for folder in ["locks", "state/snapshots", "events"] {
-            fs::create_dir_all(store.root.join(folder))?;
-        }
+        fs::create_dir_all(store.root.join("locks"))?;
         let _guard = store.lock()?;
-        for entry in fs::read_dir(store.root.join("state"))? {
-            let entry = entry?;
-            if entry.file_name().to_string_lossy().contains(".tmp.") && entry.file_type()?.is_file()
-            {
-                fs::remove_file(entry.path())?;
-            }
-        }
-        if !store.root.join("state/current.json").exists() {
+        let state_dir = store.root.join("state");
+        let events = store.root.join("events");
+        // Only a fresh store may create seq 0. Even an empty state directory
+        // can be evidence of an interrupted initialization or data loss.
+        if !state_dir.try_exists()? && !events.try_exists()? {
+            fs::create_dir(&state_dir)?;
+            fs::create_dir(state_dir.join("snapshots"))?;
             let state = RuntimeState {
                 project_id: project_id.into(),
                 seq: 0,
@@ -127,14 +116,24 @@ impl ExternalStore {
                 attempts: BTreeMap::new(),
                 cleanup_pending: Vec::new(),
             };
-            if store.root.join("state/snapshots/00000000.json").exists() {
-                store.finish_mutation(state)?;
-            } else {
-                store.write_snapshot(&state)?;
-            }
+            store.write_snapshot(&state)?;
         } else {
+            if !state_dir.join("current.json").try_exists()? {
+                return Err(StoreError::Invalid(
+                    "missing current.json; restore the committed pointer from backup".into(),
+                ));
+            }
             store.load_state()?;
+            for entry in fs::read_dir(&state_dir)? {
+                let entry = entry?;
+                if entry.file_name().to_string_lossy().starts_with("current.json.tmp.")
+                    && entry.file_type()?.is_file()
+                {
+                    fs::remove_file(entry.path())?;
+                }
+            }
         }
+        fs::create_dir_all(events)?;
         Ok(store)
     }
 
@@ -215,11 +214,15 @@ impl ExternalStore {
 
     fn write_snapshot(&self, state: &RuntimeState) -> Result<(), StoreError> {
         let filename = format!("{:08}.json", state.seq);
-        let mut snapshot = OpenOptions::new()
+        let snapshot = OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(self.root.join("state/snapshots").join(&filename))?;
-        serde_json::to_writer(&mut snapshot, state)?;
+        #[cfg(test)]
+        let mut writer = process_tests::SnapshotWriter(&snapshot);
+        #[cfg(not(test))]
+        let mut writer = &snapshot;
+        serde_json::to_writer(&mut writer, state)?;
         snapshot.sync_all()?;
         let pointer = StatePointer {
             seq: state.seq,
@@ -237,6 +240,8 @@ impl ExternalStore {
         serde_json::to_writer(&mut file, &pointer)?;
         file.sync_all()?;
         drop(file);
+        #[cfg(test)]
+        process_tests::checkpoint("before_rename");
         fs::rename(temp, self.root.join("state/current.json"))?;
         Ok(())
     }
@@ -319,3 +324,6 @@ impl Drop for FileLockGuard {
         }
     }
 }
+
+#[cfg(test)]
+mod process_tests;
