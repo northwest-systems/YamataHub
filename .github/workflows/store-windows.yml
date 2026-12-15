@@ -1,0 +1,17 @@
+name: Windows store tests
+on:
+  pull_request:
+    paths:
+      - 'src/store.rs'
+      - 'src/store/**'
+      - 'src/spec.rs'
+      - 'tests/pr02_external_store.rs'
+      - '.github/workflows/store-windows.yml'
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked --lib --test pr02_external_store
