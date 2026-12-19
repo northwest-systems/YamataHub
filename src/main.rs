@@ -1,3 +1,3 @@
-fn main() {
-    println!("yamata {}", yamatahub::version());
+fn main() -> anyhow::Result<()> {
+    yamatahub::hub::run()
 }
