@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 534" width="1040" height="534" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">Core の管理情報とファイルの保存先</title>
+  <desc id="diagram-desc">Core の State に Base、Hub、Check がある。Base と各 Hub の Tree は相対パスを Blob に対応付け、Blob のハッシュで Objects に保存した内容を参照する。</desc>
+  <style>
+    text { font-family: "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; font-size: 19px; fill: #233949 }
+    .label { font-weight: bold; font-size: 23px }
+    .code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 18px; fill: #265270 }
+    .sub { font-size: 17px; fill: #485f73 }
+    .white { fill: #fff }
+    .green { fill: #066654 }
+    .line { stroke: #cfdae1; stroke-width: 1.5 }
+  </style>
+  <rect width="1040" height="534" rx="16" fill="#eff4f7"/>
+  <rect x="20" y="20" width="1000" height="64" rx="10" fill="#152f44"/>
+  <text x="44" y="60" class="label white">Core</text>
+  <text x="143" y="59" class="white">プロジェクト単位で管理</text>
+  <text x="992" y="59" text-anchor="end" class="code white">--home</text>
+
+  <rect x="20" y="102" width="630" height="412" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="44" y="141" class="label">State</text>
+  <text x="626" y="140" class="code" text-anchor="end">state.json</text>
+  <path class="line" d="M20 160H650"/>
+  <rect x="40" y="180" width="590" height="82" rx="8" fill="#e2f4ed"/>
+  <text x="58" y="213" class="label green">Base</text>
+  <text x="58" y="242" class="code green">base</text>
+  <text x="235" y="212">受け入れ済みのファイル一覧</text>
+  <text x="235" y="242" class="code">Tree</text>
+  <text x="608" y="242" class="code" text-anchor="end">revision</text>
+  <rect x="40" y="276" width="590" height="116" rx="8" fill="#eaf1fb"/>
+  <text x="58" y="310" class="label">Hub</text>
+  <text x="58" y="340" class="code">hubs</text>
+  <text x="235" y="310">名前ごとの作業状態と予約範囲</text>
+  <text x="235" y="341" class="code">start / paused</text>
+  <text x="608" y="341" text-anchor="end" class="code">Tree</text>
+  <text x="235" y="371" class="code">scopes</text>
+  <text x="608" y="371" text-anchor="end" class="code">Scope[]</text>
+  <rect x="40" y="406" width="590" height="88" rx="8" fill="#f2f1fa"/>
+  <text x="58" y="441" class="label">Check</text>
+  <text x="58" y="472" class="code">checks</text>
+  <text x="235" y="441">登録された検査の一覧</text>
+  <text x="235" y="472" class="code">scope / test_file / command</text>
+
+  <rect x="718" y="102" width="302" height="246" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="742" y="141" class="label">Tree</text>
+  <path class="line" d="M718 160H1020"/>
+  <text x="742" y="197" class="sub">相対パス</text>
+  <text x="996" y="197" text-anchor="end" class="code">cart.rs</text>
+  <rect x="738" y="219" width="262" height="109" rx="8" fill="#eff4f7"/>
+  <text x="756" y="251" class="label">Blob</text>
+  <text x="756" y="280" class="code">executable</text>
+  <text x="756" y="307" class="code">hash</text>
+  <path d="M630 221H700M630 334H676V221" fill="none" stroke="#316887" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M698 214L711 221L698 228Z" fill="#316887"/>
+  <circle cx="676" cy="221" r="4" fill="#316887"/>
+  <path d="M777 328V394" stroke="#087965" stroke-width="3"/>
+  <path d="M770 392L777 405L784 392Z" fill="#087965"/>
+  <text x="798" y="381" class="sub green">ハッシュで参照</text>
+  <rect x="718" y="412" width="302" height="102" rx="10" fill="#076957"/>
+  <text x="742" y="452" class="label white">Objects</text>
+  <text x="742" y="486" class="code white">objects/&lt;SHA-256&gt;</text>
+</svg>
