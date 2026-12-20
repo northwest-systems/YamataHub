@@ -1,5 +1,6 @@
 //! Content-addressed file storage. Live workspaces are ordinary, independent copies.
 use anyhow::{Context, Result, ensure};
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
@@ -11,29 +12,74 @@ pub struct Blob {
 }
 pub type Tree = BTreeMap<String, Blob>;
 
+/// ファイル内容の SHA-256 ハッシュを十六進数で返す。
 pub fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-fn excluded(name: &str) -> bool {
-    let n = name.to_ascii_lowercase();
-    matches!(
-        n.as_str(),
-        ".git" | "node_modules" | "target" | "dist" | "__pycache__" | ".venv" | ".env"
-    ) || n.starts_with(".env.")
-        || n.ends_with(".pem")
-        || n.ends_with(".key")
+#[derive(Deserialize)]
+struct Config {
+    ignore: Vec<String>,
 }
 
+#[derive(Clone)]
+pub struct Ignore {
+    pub patterns: Vec<String>,
+    matcher: Gitignore,
+}
+
+impl Ignore {
+    /// HubRoot に設定がなければ初期設定を作り、除外パターンを読み込む。
+    pub fn load(root: &Path) -> Result<Self> {
+        let path = root.join("config.toml");
+        if !path.try_exists()? {
+            fs::File::create_new(&path)?.write_all(include_bytes!("../config.toml"))?;
+        }
+        let config: Config =
+            toml::from_str(&fs::read_to_string(&path)?).context("invalid HubRoot config.toml")?;
+        let mut builder = GitignoreBuilder::new("");
+        builder.case_insensitive(true)?;
+        for pattern in &config.ignore {
+            builder
+                .add_line(None, pattern)
+                .with_context(|| format!("invalid ignore pattern: {pattern}"))?;
+        }
+        Ok(Self {
+            patterns: config.ignore,
+            matcher: builder.build()?,
+        })
+    }
+
+    /// 管理中のファイルとその親を残し、それ以外は親ディレクトリも含めて除外を判定する。
+    pub fn excluded(&self, key: &str, is_dir: bool, tracked: &Tree) -> bool {
+        if tracked.contains_key(key) {
+            return false;
+        }
+        let path = Path::new(key);
+        let ignored = path
+            .ancestors()
+            .take_while(|p| !p.as_os_str().is_empty())
+            .any(|p| self.matcher.matched(p, is_dir || p != path).is_ignore());
+        if !ignored || !is_dir {
+            return ignored;
+        }
+        let prefix = format!("{key}/");
+        tracked
+            .range(prefix.clone()..)
+            .next()
+            .is_none_or(|(p, _)| !p.starts_with(&prefix))
+    }
+}
+
+/// 各パス要素を検査し、不正な相対パスや予約名を拒否する。
 pub fn valid_path(path: &str) -> Result<()> {
     for p in path.split('/') {
         ensure!(
             !p.is_empty()
                 && !p.ends_with(['.', ' '])
                 && !p.contains([':', '\\', '#'])
-                && !p.chars().any(char::is_control)
-                && !excluded(p),
-            "invalid or excluded path: {path:?}"
+                && !p.chars().any(char::is_control),
+            "invalid path: {path:?}"
         );
         let stem = p.split('.').next().unwrap().to_ascii_uppercase();
         ensure!(
@@ -48,6 +94,7 @@ pub fn valid_path(path: &str) -> Result<()> {
     Ok(())
 }
 
+/// 指定先がリンクではない実ディレクトリであることを確認する。
 pub fn directory(path: &Path) -> Result<()> {
     let meta = path.symlink_metadata()?;
     ensure!(
@@ -57,6 +104,7 @@ pub fn directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
+// シンボリックリンクまたは Windows の再解析ポイントかどうかを判定する。
 fn link(m: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -69,6 +117,7 @@ fn link(m: &fs::Metadata) -> bool {
     }
 }
 
+/// 同じディレクトリ内の一時ファイルを使って保存先を一括で置き換える。
 pub fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().context("missing parent")?;
     let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
@@ -82,11 +131,13 @@ pub fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 
 pub struct Objects(pub std::path::PathBuf);
 impl Objects {
+    /// 保存した内容を読み出し、ハッシュが一致することを確認する。
     pub fn get(&self, b: &Blob) -> Result<Vec<u8>> {
         let data = fs::read(self.0.join(&b.hash))?;
         ensure!(digest(&data) == b.hash, "corrupt object {}", b.hash);
         Ok(data)
     }
+    /// 同じ内容のデータを再利用し、ハッシュと実行権限を返す。
     pub fn put(&self, data: &[u8], executable: bool) -> Result<Blob> {
         let b = Blob {
             hash: digest(data),
@@ -100,7 +151,8 @@ impl Objects {
         }
         Ok(b)
     }
-    pub fn scan(&self, root: &Path, save: bool) -> Result<Tree> {
+    /// 除外対象を飛ばしてファイル一覧を作り、必要に応じて内容を保存する。
+    pub fn scan(&self, root: &Path, save: bool, ignore: &Ignore, tracked: &Tree) -> Result<Tree> {
         directory(root)?;
         let mut out = Tree::new();
         let mut stack = vec![String::new()];
@@ -112,13 +164,13 @@ impl Objects {
                     .file_name()
                     .into_string()
                     .map_err(|_| anyhow::anyhow!("non UTF-8 filename"))?;
-                if excluded(&name) {
+                let key = format!("{prefix}{name}");
+                let m = entry.path().symlink_metadata()?;
+                if ignore.excluded(&key, m.is_dir(), tracked) {
                     continue;
                 }
-                let key = format!("{prefix}{name}");
                 valid_path(&key)?;
                 ensure!(seen.insert(key.to_lowercase()), "case collision: {key}");
-                let m = entry.path().symlink_metadata()?;
                 ensure!(!link(&m), "links not supported: {key}");
                 if m.is_dir() {
                     stack.push(format!("{key}/"));
@@ -147,6 +199,7 @@ impl Objects {
         Ok(out)
     }
 
+    /// 空のディレクトリに保存済みのファイル一式を復元する。
     pub fn checkout(&self, tree: &Tree, root: &Path) -> Result<()> {
         directory(root)?;
         ensure!(

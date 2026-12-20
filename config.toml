@@ -1,0 +1,13 @@
+# HubRoot の初期設定。未管理のファイルに適用する除外パターンを指定します。
+ignore = [
+    ".git",
+    "node_modules",
+    "target",
+    "dist",
+    "__pycache__",
+    ".venv",
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+]

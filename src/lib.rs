@@ -1,9 +1,10 @@
 pub mod spec;
 
+/// ビルド時のパッケージバージョンを返す。
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
 mod files;
-mod scope;
 pub mod hub;
+mod scope;

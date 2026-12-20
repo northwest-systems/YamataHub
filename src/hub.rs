@@ -1,7 +1,7 @@
 //! Serialized decisions, immutable content, disposable work directories.
 //! The lock protects metadata only. No child process runs under the lock.
 use crate::{
-    files::{self, Objects, Tree},
+    files::{self, Ignore, Objects, Tree},
     scope::{self, Scope},
 };
 use anyhow::{Context, Result, ensure};
@@ -26,7 +26,7 @@ pub struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
-    /// Import a source tree once, without Git metadata
+    /// Import a source tree once using the ignore rules in HOME/config.toml
     Init {
         source: PathBuf,
     },
@@ -122,15 +122,18 @@ struct State {
 struct Store {
     root: PathBuf,
     objects: Objects,
+    ignore: Ignore,
     _lock: fs::File,
     state: State,
 }
 
+// 読み込んだバイト列を UTF-8 の文字列に変換する。
 fn text(data: Vec<u8>) -> Result<String> {
     Ok(String::from_utf8(data)?)
 }
 
 impl Store {
+    // プロジェクトをロックし、保存状態とオブジェクトの格納先を確認する。
     fn load(root: PathBuf) -> Result<Self> {
         files::directory(&root)?;
         ensure!(root.join("state.json").is_file(), "missing project state");
@@ -147,25 +150,35 @@ impl Store {
         let objects = Objects(root.join("objects"));
         files::directory(&objects.0)?;
         Ok(Self {
+            ignore: Ignore::load(&root)?,
             root,
             objects,
             state,
             _lock: lock,
         })
     }
+    // 現在のプロジェクト状態を state.json に保存する。
     fn save(&self) -> Result<()> {
         files::atomic(
             &self.root.join("state.json"),
             &serde_json::to_vec(&self.state)?,
         )
     }
+    // 指定された名前の Hub を取得する。
     fn hub(&self, n: &str) -> Result<&Hub> {
         self.state.hubs.get(n).context("unknown Hub")
     }
+    // Hub 固有の識別子から作業ディレクトリのパスを組み立てる。
     fn work(&self, n: &str) -> Result<PathBuf> {
         Ok(self.root.join(format!("work-{}", self.hub(n)?.id)))
     }
+    // 編集対象の指定を検査し、関数指定の場合は Base にその関数があることを確認する。
     fn validate(&self, s: &Scope) -> Result<()> {
+        ensure!(
+            !self.ignore.excluded(&s.file, false, &self.state.base),
+            "ignored path: {}",
+            s.file
+        );
         if let Some(f) = &s.function {
             let b = self.state.base.get(&s.file).context("unknown file")?;
             ensure!(
@@ -175,6 +188,7 @@ impl Store {
         }
         Ok(())
     }
+    // 既存の予約や保護されたテストとの競合を確認し、編集範囲を追加する。
     fn reserve(&mut self, n: &str, s: Scope) -> Result<()> {
         self.validate(&s)?;
         for (name, h) in &self.state.hubs {
@@ -197,9 +211,15 @@ impl Store {
         Ok(())
     }
 
-    // Apply only proven in-scope changes onto the latest Base. Parsing both
-    // versions also rejects declarations, imports and sibling changes.
+    // 開始時との差分が予約範囲に収まることを確認し、最新の Base に反映する。
     fn project(&self, h: &Hub, draft: &Tree, base: &Tree) -> Result<Tree> {
+        for scope in &h.scopes {
+            ensure!(
+                !self.ignore.excluded(&scope.file, false, &h.start),
+                "reserved path now ignored: {}",
+                scope.file
+            );
+        }
         let mut merged = base.clone();
         for p in h.start.keys().chain(draft.keys()).collect::<BTreeSet<_>>() {
             let a = h.start.get(p);
@@ -243,15 +263,18 @@ impl Store {
         }
         Ok(merged)
     }
+    // 保存中または編集中の下書きから最新の Base に対するマージ候補を作る。
     fn candidate(&self, n: &str) -> Result<Tree> {
         let h = self.hub(n)?;
         let draft = if let Some(t) = &h.paused {
             t.clone()
         } else {
-            self.objects.scan(&self.work(n)?, true)?
+            self.objects
+                .scan(&self.work(n)?, true, &self.ignore, &h.start)?
         };
         self.project(h, &draft, &self.state.base)
     }
+    // Base の版、Hub、予約範囲、検査、除外設定とマージ候補から承認用の識別子を作る。
     fn ticket(&self, n: &str, t: &Tree) -> Result<String> {
         let h = self.hub(n)?;
         Ok(files::digest(&serde_json::to_vec(&(
@@ -259,16 +282,19 @@ impl Store {
             &h.id,
             &h.scopes,
             &self.state.checks,
+            &self.ignore.patterns,
             t,
         ))?))
     }
+    // 下書きの保存後に作業ディレクトリを回収し、Hub を休止する。
     fn pause(&mut self, n: &str) -> Result<()> {
         ensure!(self.hub(n)?.paused.is_none(), "already paused");
         let path = self.work(n)?;
-        let draft = self.objects.scan(&path, true)?;
-        let projected = self.project(self.hub(n)?, &draft, &self.state.base)?;
+        let hub = self.hub(n)?;
+        let draft = self.objects.scan(&path, true, &self.ignore, &hub.start)?;
+        let projected = self.project(hub, &draft, &self.state.base)?;
         ensure!(
-            draft == self.objects.scan(&path, false)?,
+            draft == self.objects.scan(&path, false, &self.ignore, &hub.start)?,
             "files changed during pause"
         );
         let h = self.state.hubs.get_mut(n).unwrap();
@@ -278,6 +304,7 @@ impl Store {
         fs::remove_dir_all(path)?;
         Ok(())
     }
+    // 休止中の下書きを作業ディレクトリに復元し、編集を再開する。
     fn resume(&mut self, n: &str) -> Result<()> {
         let path = self.work(n)?;
         let h = self.state.hubs.get_mut(n).context("unknown Hub")?;
@@ -285,7 +312,7 @@ impl Store {
         let tmp = tempfile::tempdir_in(&self.root)?;
         self.objects.checkout(&t, tmp.path())?;
         ensure!(
-            self.objects.scan(tmp.path(), false)? == t,
+            self.objects.scan(tmp.path(), false, &self.ignore, &t)? == t,
             "checkout mismatch"
         );
         ensure!(
@@ -297,6 +324,7 @@ impl Store {
         println!("{}", path.display());
         Ok(())
     }
+    // 承認された検証済みの候補を Base に取り込み、休止中の Hub を同期する。
     fn merge(&mut self, n: &str, accept: &str) -> Result<()> {
         let candidate = self.candidate(n)?;
         let h = self.hub(n)?;
@@ -334,6 +362,7 @@ impl Store {
         }
         self.gc()
     }
+    // Base、Hub、追加テストのいずれからも参照されないオブジェクトを削除する。
     fn gc(&self) -> Result<()> {
         let mut used = BTreeSet::new();
         for tree in std::iter::once(&self.state.base).chain(
@@ -360,6 +389,7 @@ impl Store {
         }
         Ok(())
     }
+    // Base とマージ候補の変更ファイルを列挙し、テキストの行差分を表示する。
     fn diff(&self, t: &Tree) -> Result<()> {
         let base = &self.state.base;
         for p in base.keys().chain(t.keys()).collect::<BTreeSet<_>>() {
@@ -390,6 +420,7 @@ impl Store {
     }
 }
 
+// 登録済みの全検査を個別のコピーで実行し、合格した候補の承認用識別子を記録する。
 fn verify(mut store: Store, n: &str) -> Result<()> {
     let tree = store.candidate(n)?;
     ensure!(tree != store.state.base, "no changes");
@@ -420,6 +451,7 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
     store.state.hubs.get_mut(n).unwrap().verified = None;
     store.save()?;
     let home = store.root.clone();
+    let ignore = store.ignore.clone();
     drop(store);
     let mut failed = false;
     for check in &checks {
@@ -465,7 +497,8 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
         let stdout = String::from_utf8_lossy(&result.stdout);
         let passed = result.status.success()
             && stdout.lines().any(|line| line == "YAMATA_PASS")
-            && Objects(home.join("objects")).scan(dir.path(), false)? == test_tree;
+            && Objects(home.join("objects")).scan(dir.path(), false, &ignore, &test_tree)?
+                == test_tree;
         let label = if passed { "PASS" } else { "FAIL" };
         println!(
             "{label} {}#{} ({})",
@@ -495,6 +528,7 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
     Ok(())
 }
 
+// 元のディレクトリから初期の Base を作り、外部の保存先に記録する。
 fn init(home: &Path, source: &Path) -> Result<()> {
     files::directory(source)?;
     let src = source.canonicalize()?;
@@ -513,10 +547,23 @@ fn init(home: &Path, source: &Path) -> Result<()> {
         );
     }
     let dir = parent.join(home.file_name().context("invalid home")?);
-    fs::create_dir(&dir)?;
+    if dir.try_exists()? {
+        files::directory(&dir)?;
+        ensure!(dir.canonicalize()? != src, "home must be outside source");
+        for entry in fs::read_dir(&dir)? {
+            let entry = entry?;
+            ensure!(
+                entry.file_name() == "config.toml" && entry.file_type()?.is_file(),
+                "home must be empty or contain only config.toml"
+            );
+        }
+    } else {
+        fs::create_dir(&dir)?;
+    }
+    let ignore = Ignore::load(&dir)?;
     let objects = Objects(dir.join("objects"));
     fs::create_dir(&objects.0)?;
-    let base = objects.scan(&src, true)?;
+    let base = objects.scan(&src, true, &ignore, &Tree::new())?;
     let state = State {
         base,
         ..State::default()
@@ -524,6 +571,7 @@ fn init(home: &Path, source: &Path) -> Result<()> {
     files::atomic(&dir.join("state.json"), &serde_json::to_vec(&state)?)
 }
 
+/// コマンドライン引数を解析し、指定された操作を実行する。
 pub fn run() -> Result<()> {
     let Cli { home, action } = Cli::parse();
     if let Action::Init { source } = action {
@@ -547,6 +595,10 @@ pub fn run() -> Result<()> {
             let scope = Scope::parse(&scope)?;
             store.validate(&scope)?;
             files::valid_path(&test_file)?;
+            ensure!(
+                !store.ignore.excluded(&test_file, false, &store.state.base),
+                "ignored path: {test_file}"
+            );
             let extra = if let Some(path) = from {
                 ensure!(
                     !store.state.base.contains_key(&test_file),
@@ -660,7 +712,10 @@ pub fn run() -> Result<()> {
             if let Some(t) = &h.paused {
                 fs::create_dir(&dest)?;
                 store.objects.checkout(t, &dest)?;
-                ensure!(store.objects.scan(&dest, false)? == *t, "checkout mismatch");
+                ensure!(
+                    store.objects.scan(&dest, false, &store.ignore, t)? == *t,
+                    "checkout mismatch"
+                );
             } else {
                 fs::rename(store.work(&name)?, &dest)?;
             }

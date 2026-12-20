@@ -12,6 +12,7 @@ pub struct Scope {
 }
 
 impl Scope {
+    /// パスと任意の関数名を読み取り、編集範囲に変換する。
     pub fn parse(raw: &str) -> Result<Self> {
         let (path, function) = match raw.split_once('#') {
             Some((p, f)) => {
@@ -27,6 +28,7 @@ impl Scope {
         })
     }
 
+    /// 同じファイルに対する二つの編集範囲が重なるかを判定する。
     pub fn conflicts(&self, other: &Self) -> bool {
         self.file.eq_ignore_ascii_case(&other.file)
             && (self.function.is_none()
@@ -35,6 +37,7 @@ impl Scope {
     }
 }
 
+/// 構文木からトップレベル関数の名前と本体のバイト範囲を抽出する。
 pub fn bodies(path: &str, src: &str) -> Result<BTreeMap<String, Range<usize>>> {
     let (lang, kind) = match path.rsplit('.').next() {
         Some("rs") => (tree_sitter_rust::LANGUAGE, "function_item"),
@@ -69,6 +72,7 @@ pub fn bodies(path: &str, src: &str) -> Result<BTreeMap<String, Range<usize>>> {
     Ok(result)
 }
 
+// 指定された関数名の順に本体のバイト範囲を取得する。
 fn ranges(path: &str, src: &str, names: &[&str]) -> Result<Vec<Range<usize>>> {
     let index = bodies(path, src)?;
     names
@@ -82,6 +86,7 @@ fn ranges(path: &str, src: &str, names: &[&str]) -> Result<Vec<Range<usize>>> {
         .collect()
 }
 
+// 置換位置がずれないように末尾側から関数本体を差し替える。
 fn render(src: &str, spans: &[Range<usize>], values: &[&str]) -> String {
     let mut out = src.to_owned();
     let mut edits: Vec<_> = spans.iter().zip(values).collect();
@@ -92,8 +97,7 @@ fn render(src: &str, spans: &[Range<usize>], values: &[&str]) -> String {
     out
 }
 
-/// Reject edits outside the reserved bodies, including edits between two
-/// distant bodies. Never assume offsets from the old version still apply.
+/// 各版で関数の位置を調べ直し、予約範囲外の変更と競合を拒否して本体だけを統合する。
 pub fn integrate(
     path: &str,
     names: &[&str],
@@ -127,6 +131,7 @@ pub fn integrate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    // 予約した関数本体だけが置換され、他の関数の変更が保たれることを確認する。
     #[test]
     fn body_only_replaces_exact_node() {
         for old in [
@@ -148,6 +153,7 @@ mod tests {
             assert!(integrate(file, &["a"], old, &draft, &draft).is_err());
         }
     }
+    // 予約した関数間の変更と重複する関数名が拒否されることを確認する。
     #[test]
     fn disjoint_reservations_dont_grant_intervening_text() {
         let src = "fn a(){}\nconst K:i32=1;\nfn b(){}";
