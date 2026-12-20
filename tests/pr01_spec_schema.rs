@@ -71,7 +71,7 @@ fn detects_direct_human_editor_modification() {
     let before = SpecStore::load(repo.path()).unwrap();
     fs::write(
         repo.path().join(CLAUSE_PATH),
-        format!("{CLAUSE}\n# editor change\n"),
+        format!("{CLAUSE}\n# エディタでの変更\n"),
     )
     .unwrap();
     let after = SpecStore::load(repo.path()).unwrap();

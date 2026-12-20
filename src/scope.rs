@@ -1,13 +1,16 @@
-//! A body reservation owns exactly one syntax node. Everything between
-//! reserved nodes must be byte-identical to the original file.
+//! 関数本体の予約は構文木の一つのノードに対応する。
+//! 予約した本体の間にある部分は元のファイルとバイト単位で一致する必要がある。
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, ops::Range};
 use tree_sitter::Parser;
 
+/// ファイル全体または一つの関数本体を指定する編集範囲。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Scope {
+    /// プロジェクトのルートから見た対象ファイルの相対パス。
     pub file: String,
+    /// 編集する関数名。未指定ならファイル全体を対象とする。
     pub function: Option<String>,
 }
 

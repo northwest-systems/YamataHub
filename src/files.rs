@@ -1,15 +1,19 @@
-//! Content-addressed file storage. Live workspaces are ordinary, independent copies.
+//! ファイルを内容のハッシュで管理し、各作業ディレクトリに独立したコピーを展開する。
 use anyhow::{Context, Result, ensure};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
+/// 保存したファイルの内容と実行権限を表す。
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct Blob {
+    /// 保存先のキーとなるファイル内容の SHA-256 ハッシュ。
     pub hash: String,
+    /// 復元時に実行権限を付けるかどうか。
     pub executable: bool,
 }
+/// プロジェクト内の相対パスと保存したファイルの対応表。
 pub type Tree = BTreeMap<String, Blob>;
 
 /// ファイル内容の SHA-256 ハッシュを十六進数で返す。
@@ -17,14 +21,19 @@ pub fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
+/// HubRoot の設定ファイルから読み込む項目。
 #[derive(Deserialize)]
 struct Config {
+    /// 未管理のファイルに適用する除外パターンの一覧。
     ignore: Vec<String>,
 }
 
+/// 除外パターンの原文と照合用のルールを保持する。
 #[derive(Clone)]
 pub struct Ignore {
+    /// 検証後の設定変更を検出するために保持するパターンの原文。
     pub patterns: Vec<String>,
+    /// パスの照合に使う解析済みの除外ルール。
     matcher: Gitignore,
 }
 
@@ -129,7 +138,11 @@ pub fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-pub struct Objects(pub std::path::PathBuf);
+/// ファイルの内容をハッシュ単位で保存・復元する。
+pub struct Objects(
+    /// ハッシュをファイル名として使う保存先ディレクトリ。
+    pub std::path::PathBuf,
+);
 impl Objects {
     /// 保存した内容を読み出し、ハッシュが一致することを確認する。
     pub fn get(&self, b: &Blob) -> Result<Vec<u8>> {

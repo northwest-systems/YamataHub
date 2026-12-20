@@ -4,7 +4,9 @@ use std::{
     process::{Command, Output},
 };
 const SRC: &str = "def a():\n    return 1\n\ndef b():\n    return a() * 2\n";
+/// CLI の結合テストごとに作成する一時プロジェクト。
 struct Project {
+    /// 元フォルダと HubRoot をまとめて保持する一時ディレクトリ。
     root: tempfile::TempDir,
 }
 impl Project {
@@ -260,7 +262,7 @@ fn reject_cross_boundary_and_stale_approval() {
     for edit in [
         SRC.replace("a():", "a(x):"),
         SRC.replace("* 2", "+ 2"),
-        format!("{SRC}\n# outside"),
+        format!("{SRC}\n# 予約範囲外の追記"),
         SRC.replace("return 1", "return ("),
     ] {
         fs::write(a.join("app.py"), edit).unwrap();

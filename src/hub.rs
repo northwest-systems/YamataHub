@@ -1,5 +1,5 @@
-//! Serialized decisions, immutable content, disposable work directories.
-//! The lock protects metadata only. No child process runs under the lock.
+//! Base と Hub の状態を排他的に更新し、保存済みの内容から作業コピーを作る。
+//! ロックは管理情報の保護に使い、検査コマンドを起動する前に解放する。
 use crate::{
     files::{self, Ignore, Objects, Tree},
     scope::{self, Scope},
@@ -15,115 +15,159 @@ use std::{
 };
 use uuid::Uuid;
 
+/// Base と Hub を管理し、予約した範囲の変更を検証して取り込む。
 #[derive(Parser)]
 #[command(name = "yamata", version)]
 pub struct Cli {
-    /// Dedicated external directory for this project
+    /// 元のプロジェクトの外に置く専用の保存先（HubRoot）。
     #[arg(long)]
     home: PathBuf,
+    /// 実行するサブコマンド。
     #[command(subcommand)]
     action: Action,
 }
+/// CLI から実行できる操作とその引数。
 #[derive(Subcommand)]
 enum Action {
-    /// Import a source tree once using the ignore rules in HOME/config.toml
+    /// HubRoot の config.toml に従って元フォルダを一度だけ取り込む。
     Init {
+        /// 取り込む元フォルダのパス。
         source: PathBuf,
     },
-    /// List reservable top-level function bodies
+    /// 予約できるトップレベル関数を一覧表示する。
     List {
+        /// 関数を調べるファイルの相対パス。
         file: String,
     },
-    /// Register a trusted check for a path or path#function
+    /// ファイルまたは関数に対する検査を登録する。
     Check {
+        /// 対象の相対パス、または「相対パス#関数名」。
         scope: String,
+        /// 検証用コピーで使うテストファイルの相対パス。
         test_file: String,
-        /// Pin a new local test from outside Base, only in verification copies
+        /// 検証用コピーだけに配置する外部テストの取り込み元。
         #[arg(long)]
         from: Option<PathBuf>,
+        /// テストファイルの相対パスを引数に含む検査コマンド。
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
-    /// Reserve non-overlapping paths or path#function bodies
+    /// 編集範囲を予約して新しい Hub を開く。
     Open {
+        /// 対象の Hub 名。
         name: String,
+        /// 予約する相対パスまたは「相対パス#関数名」の一覧。
         #[arg(required = true)]
         scopes: Vec<String>,
     },
-    /// Explicitly extend a reservation
+    /// 既存の Hub に編集範囲を追加する。
     Extend {
+        /// 対象の Hub 名。
         name: String,
+        /// 対象の相対パス、または「相対パス#関数名」。
         scope: String,
     },
+    /// Base の版と各 Hub の状態を表示する。
     Status,
-    /// Show only the reserved code from the latest Base
+    /// 最新の Base から予約した範囲のコードを表示する。
     Context {
+        /// 対象の Hub 名。
         name: String,
     },
-    /// Show the exact candidate delta against the latest Base
+    /// 最新の Base とマージ候補の差分を表示する。
     Diff {
+        /// 対象の Hub 名。
         name: String,
     },
-    /// Stop editing and release the work directory, retaining the draft
+    /// 下書きを保存し、作業ディレクトリを回収して休止する。
     Pause {
+        /// 対象の Hub 名。
         name: String,
     },
-    /// Materialize a paused draft on the current Base
+    /// 休止中の下書きを復元し、編集を再開する。
     Resume {
+        /// 対象の Hub 名。
         name: String,
     },
-    /// Refresh a stopped editor's working copy
+    /// 編集を止めた作業コピーに最新の Base を反映する。
     Sync {
+        /// 対象の Hub 名。
         name: String,
     },
-    /// Run every registered check against fresh copies of the candidate
+    /// マージ候補のコピーを検査ごとに作り、登録済みの全検査を実行する。
     Verify {
+        /// 対象の Hub 名。
         name: String,
     },
-    /// Accept exactly the verified candidate
+    /// 承認用の識別子と一致する検証済みの候補を Base に取り込む。
     Merge {
+        /// 対象の Hub 名。
         name: String,
+        /// 検証に成功したときに表示された承認用識別子。
         #[arg(long)]
         accept: String,
     },
-    /// Export the current Base to an empty directory inside app storage
+    /// 現在の Base を HubRoot 内の新しいディレクトリに書き出す。
     Export,
-    /// Release reservations without destroying a live draft
+    /// 下書きを退避して予約を解除する。
     Cancel {
+        /// 対象の Hub 名。
         name: String,
     },
-    /// Reclaim unreferenced content
+    /// 参照されていない保存データを削除する。
     Gc,
 }
 
+/// 編集範囲に対して登録した検査の実行条件。
 #[derive(Serialize, Deserialize, Clone)]
 struct Check {
+    /// 検査の対象となる編集範囲。
     scope: Scope,
+    /// 検証用コピー内のテストファイルの相対パス。
     test_file: String,
+    /// 外部から追加したテストの保存内容。Base 内のテストなら未指定。
     extra: Option<files::Blob>,
+    /// 検査に使うコマンドと引数。
     command: Vec<String>,
 }
+/// 一つの作業単位の予約範囲、下書き、検証結果。
 #[derive(Serialize, Deserialize)]
 struct Hub {
+    /// 作業ディレクトリを識別する UUID。
     id: String,
+    /// この Hub が予約している編集範囲。
     scopes: Vec<Scope>,
+    /// 編集開始時または直近の同期時の Base。
     start: Tree,
+    /// 休止時に保存した下書き。編集中は未指定。
     paused: Option<Tree>,
+    /// 検証に合格したマージ候補の承認用識別子。
     verified: Option<String>,
 }
+/// HubRoot の state.json に保存するプロジェクトの状態。
 #[derive(Serialize, Deserialize, Default)]
 struct State {
+    /// マージのたびに増える Base の版番号。
     revision: u64,
+    /// 現在の Base に含まれるファイル一覧。
     base: Tree,
+    /// 名前をキーとする作業中および休止中の Hub。
     hubs: BTreeMap<String, Hub>,
+    /// 検証時に実行する登録済みの検査一覧。
     checks: Vec<Check>,
 }
 
+/// プロジェクトの保存先と、排他ロックで保護された状態をまとめる。
 struct Store {
+    /// プロジェクト専用の保存先（HubRoot）。
     root: PathBuf,
+    /// ファイル内容をハッシュで管理する保存先。
     objects: Objects,
+    /// 未管理ファイルに適用する除外ルール。
     ignore: Ignore,
+    /// 状態の更新中に排他ロックを保持するファイル。
     _lock: fs::File,
+    /// 読み込んだプロジェクトの状態。
     state: State,
 }
 
@@ -428,7 +472,7 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
     let checks = store.state.checks.clone();
     for s in &hub.scopes {
         let mut required = vec![s.clone()];
-        // Siblings can be affected even when their bytes did not change.
+        // 本体を変更していない関数も、呼び出し先の変更で動作が変わることがある。
         if s.function.is_some() {
             let source = text(store.objects.get(&store.state.base[&s.file])?)?;
             required = scope::bodies(&s.file, &source)?
@@ -455,8 +499,7 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
     drop(store);
     let mut failed = false;
     for check in &checks {
-        // Materialize only one candidate at a time. Pin the object set
-        // during checkout, then let other Hubs proceed while tests run.
+        // 検証用コピーの展開中だけ保存データを保護し、検査中は他の Hub の操作を許す。
         let dir = tempfile::tempdir_in(&home)?;
         let mut test_tree = tree.clone();
         if let Some(blob) = &check.extra {
