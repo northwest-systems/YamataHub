@@ -6,7 +6,7 @@ use std::{
 const SRC: &str = "def a():\n    return 1\n\ndef b():\n    return a() * 2\n";
 /// CLI の結合テストごとに作成する一時プロジェクト。
 struct Project {
-    /// 元フォルダと HubRoot をまとめて保持する一時ディレクトリ。
+    /// 元フォルダと Core の保存先をまとめて保持する一時ディレクトリ。
     root: tempfile::TempDir,
 }
 impl Project {
@@ -83,7 +83,7 @@ impl Project {
     }
 }
 
-// 空の元フォルダを HubRoot に指定しても管理ファイルが作られないことを確認する。
+// 空の元フォルダを Core の保存先に指定しても管理ファイルが作られないことを確認する。
 #[test]
 fn init_rejects_source_as_home() {
     let p = Project {
@@ -114,7 +114,7 @@ fn custom_ignore_replaces_defaults_at_init() {
     let config = home.join("config.toml");
     let init = ["init", src.to_str().unwrap()];
     fs::write(&config, "ignore = 5").unwrap();
-    p.reject(&init, "invalid HubRoot config.toml");
+    p.reject(&init, "invalid Core config.toml");
     assert!(!home.join("objects").exists());
     fs::write(&config, r#"ignore = ["*.log", "!keep.log"]"#).unwrap();
     p.ok(&init);

@@ -21,7 +21,7 @@ pub fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
-/// HubRoot の設定ファイルから読み込む項目。
+/// Core の設定ファイルから読み込む項目。
 #[derive(Deserialize)]
 struct Config {
     /// 未管理のファイルに適用する除外パターンの一覧。
@@ -38,14 +38,14 @@ pub struct Ignore {
 }
 
 impl Ignore {
-    /// HubRoot に設定がなければ初期設定を作り、除外パターンを読み込む。
+    /// Core に設定がなければ初期設定を作り、除外パターンを読み込む。
     pub fn load(root: &Path) -> Result<Self> {
         let path = root.join("config.toml");
         if !path.try_exists()? {
             fs::File::create_new(&path)?.write_all(include_bytes!("../config.toml"))?;
         }
         let config: Config =
-            toml::from_str(&fs::read_to_string(&path)?).context("invalid HubRoot config.toml")?;
+            toml::from_str(&fs::read_to_string(&path)?).context("invalid Core config.toml")?;
         let mut builder = GitignoreBuilder::new("");
         builder.case_insensitive(true)?;
         for pattern in &config.ignore {

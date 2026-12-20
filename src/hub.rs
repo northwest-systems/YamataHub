@@ -19,7 +19,7 @@ use uuid::Uuid;
 #[derive(Parser)]
 #[command(name = "yamata", version)]
 pub struct Cli {
-    /// 元のプロジェクトの外に置く専用の保存先（HubRoot）。
+    /// Core の保存先。元のプロジェクトの外に指定する。
     #[arg(long)]
     home: PathBuf,
     /// 実行するサブコマンド。
@@ -29,7 +29,7 @@ pub struct Cli {
 /// CLI から実行できる操作とその引数。
 #[derive(Subcommand)]
 enum Action {
-    /// HubRoot の config.toml に従って元フォルダを一度だけ取り込む。
+    /// Core の config.toml に従って元フォルダを一度だけ取り込む。
     Init {
         /// 取り込む元フォルダのパス。
         source: PathBuf,
@@ -107,7 +107,7 @@ enum Action {
         #[arg(long)]
         accept: String,
     },
-    /// 現在の Base を HubRoot 内の新しいディレクトリに書き出す。
+    /// 現在の Base を Core の保存先に作る新しいディレクトリに書き出す。
     Export,
     /// 下書きを退避して予約を解除する。
     Cancel {
@@ -144,7 +144,7 @@ struct Hub {
     /// 検証に合格したマージ候補の承認用識別子。
     verified: Option<String>,
 }
-/// HubRoot の state.json に保存するプロジェクトの状態。
+/// Core の state.json に保存するプロジェクトの状態。
 #[derive(Serialize, Deserialize, Default)]
 struct State {
     /// マージのたびに増える Base の版番号。
@@ -157,9 +157,9 @@ struct State {
     checks: Vec<Check>,
 }
 
-/// プロジェクトの保存先と、排他ロックで保護された状態をまとめる。
-struct Store {
-    /// プロジェクト専用の保存先（HubRoot）。
+/// Base、各 Hub、検査設定を管理し、状態の更新を排他制御する。
+struct Core {
+    /// Core が管理するデータの保存先。
     root: PathBuf,
     /// ファイル内容をハッシュで管理する保存先。
     objects: Objects,
@@ -176,7 +176,7 @@ fn text(data: Vec<u8>) -> Result<String> {
     Ok(String::from_utf8(data)?)
 }
 
-impl Store {
+impl Core {
     // プロジェクトをロックし、保存状態とオブジェクトの格納先を確認する。
     fn load(root: PathBuf) -> Result<Self> {
         files::directory(&root)?;
@@ -465,16 +465,16 @@ impl Store {
 }
 
 // 登録済みの全検査を個別のコピーで実行し、合格した候補の承認用識別子を記録する。
-fn verify(mut store: Store, n: &str) -> Result<()> {
-    let tree = store.candidate(n)?;
-    ensure!(tree != store.state.base, "no changes");
-    let hub = store.hub(n)?;
-    let checks = store.state.checks.clone();
+fn verify(mut core: Core, n: &str) -> Result<()> {
+    let tree = core.candidate(n)?;
+    ensure!(tree != core.state.base, "no changes");
+    let hub = core.hub(n)?;
+    let checks = core.state.checks.clone();
     for s in &hub.scopes {
         let mut required = vec![s.clone()];
         // 本体を変更していない関数も、呼び出し先の変更で動作が変わることがある。
         if s.function.is_some() {
-            let source = text(store.objects.get(&store.state.base[&s.file])?)?;
+            let source = text(core.objects.get(&core.state.base[&s.file])?)?;
             required = scope::bodies(&s.file, &source)?
                 .into_keys()
                 .map(|f| Scope {
@@ -491,12 +491,12 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
             );
         }
     }
-    let ticket = store.ticket(n, &tree)?;
-    store.state.hubs.get_mut(n).unwrap().verified = None;
-    store.save()?;
-    let home = store.root.clone();
-    let ignore = store.ignore.clone();
-    drop(store);
+    let ticket = core.ticket(n, &tree)?;
+    core.state.hubs.get_mut(n).unwrap().verified = None;
+    core.save()?;
+    let home = core.root.clone();
+    let ignore = core.ignore.clone();
+    drop(core);
     let mut failed = false;
     for check in &checks {
         // 検証用コピーの展開中だけ保存データを保護し、検査中は他の Hub の操作を許す。
@@ -511,7 +511,7 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
             );
         }
         {
-            let current = Store::load(home.clone())?;
+            let current = Core::load(home.clone())?;
             ensure!(
                 current.ticket(n, &tree)? == ticket,
                 "inputs changed during checks"
@@ -558,20 +558,20 @@ fn verify(mut store: Store, n: &str) -> Result<()> {
         !failed,
         "check failed, no positive test result, or files changed during verification"
     );
-    let mut store = Store::load(home)?;
-    let current = store.candidate(n)?;
+    let mut core = Core::load(home)?;
+    let current = core.candidate(n)?;
     ensure!(
-        store.ticket(n, &current)? == ticket,
+        core.ticket(n, &current)? == ticket,
         "changed during verification"
     );
-    store.state.hubs.get_mut(n).unwrap().verified = Some(ticket.clone());
-    store.save()?;
-    store.diff(&tree)?;
+    core.state.hubs.get_mut(n).unwrap().verified = Some(ticket.clone());
+    core.save()?;
+    core.diff(&tree)?;
     println!("--accept {ticket}");
     Ok(())
 }
 
-// 元のディレクトリから初期の Base を作り、外部の保存先に記録する。
+// 元のディレクトリから初期の Base を作り、Core に保存する。
 fn init(home: &Path, source: &Path) -> Result<()> {
     files::directory(source)?;
     let src = source.canonicalize()?;
@@ -620,12 +620,12 @@ pub fn run() -> Result<()> {
     if let Action::Init { source } = action {
         return init(&home, &source);
     }
-    let mut store = Store::load(home)?;
+    let mut core = Core::load(home)?;
     match action {
         Action::Init { .. } => unreachable!(),
         Action::List { file } => {
-            let b = store.state.base.get(&file).context("unknown file")?;
-            for name in scope::bodies(&file, &text(store.objects.get(b)?)?)?.keys() {
+            let b = core.state.base.get(&file).context("unknown file")?;
+            for name in scope::bodies(&file, &text(core.objects.get(b)?)?)?.keys() {
                 println!("{file}#{name}");
             }
         }
@@ -636,27 +636,27 @@ pub fn run() -> Result<()> {
             command,
         } => {
             let scope = Scope::parse(&scope)?;
-            store.validate(&scope)?;
+            core.validate(&scope)?;
             files::valid_path(&test_file)?;
             ensure!(
-                !store.ignore.excluded(&test_file, false, &store.state.base),
+                !core.ignore.excluded(&test_file, false, &core.state.base),
                 "ignored path: {test_file}"
             );
             let extra = if let Some(path) = from {
                 ensure!(
-                    !store.state.base.contains_key(&test_file),
+                    !core.state.base.contains_key(&test_file),
                     "cannot replace a Base test"
                 );
-                Some(store.objects.put(&fs::read(path)?, false)?)
+                Some(core.objects.put(&fs::read(path)?, false)?)
             } else {
                 ensure!(
-                    store.state.base.contains_key(&test_file),
+                    core.state.base.contains_key(&test_file),
                     "test must exist in Base or use --from"
                 );
                 None
             };
             ensure!(
-                !store.state.hubs.values().any(|h| h
+                !core.state.hubs.values().any(|h| h
                     .scopes
                     .iter()
                     .any(|s| s.file.eq_ignore_ascii_case(&test_file))),
@@ -667,28 +667,28 @@ pub fn run() -> Result<()> {
                 "pass the registered test path to the runner"
             );
             ensure!(
-                !store
+                !core
                     .state
                     .checks
                     .iter()
                     .any(|c| c.scope == scope && c.test_file == test_file),
                 "test already registered"
             );
-            store.state.checks.push(Check {
+            core.state.checks.push(Check {
                 scope,
                 extra,
                 test_file,
                 command,
             });
-            for h in store.state.hubs.values_mut() {
+            for h in core.state.hubs.values_mut() {
                 h.verified = None
             }
-            store.save()?;
+            core.save()?;
         }
         Action::Open { name, scopes } => {
-            ensure!(!store.state.hubs.contains_key(&name), "duplicate Hub");
-            let base = store.state.base.clone();
-            store.state.hubs.insert(
+            ensure!(!core.state.hubs.contains_key(&name), "duplicate Hub");
+            let base = core.state.base.clone();
+            core.state.hubs.insert(
                 name.clone(),
                 Hub {
                     id: Uuid::new_v4().to_string(),
@@ -699,33 +699,33 @@ pub fn run() -> Result<()> {
                 },
             );
             for s in scopes {
-                store.reserve(&name, Scope::parse(&s)?)?;
+                core.reserve(&name, Scope::parse(&s)?)?;
             }
-            store.resume(&name)?;
+            core.resume(&name)?;
         }
         Action::Extend { name, scope } => {
-            store.reserve(&name, Scope::parse(&scope)?)?;
-            store.save()?;
+            core.reserve(&name, Scope::parse(&scope)?)?;
+            core.save()?;
         }
         Action::Status => {
-            println!("Base revision {}", store.state.revision);
-            for (name, h) in &store.state.hubs {
+            println!("Base revision {}", core.state.revision);
+            for (name, h) in &core.state.hubs {
                 let state = if h.paused.is_some() {
                     "paused".to_string()
                 } else {
-                    store.work(name)?.display().to_string()
+                    core.work(name)?.display().to_string()
                 };
                 println!(
                     "{name} {state} {:?} pending={}",
                     h.scopes,
-                    h.start != store.state.base
+                    h.start != core.state.base
                 );
             }
         }
         Action::Context { name } => {
-            for s in &store.hub(&name)?.scopes {
-                if let Some(b) = store.state.base.get(&s.file) {
-                    let src = text(store.objects.get(b)?)?;
+            for s in &core.hub(&name)?.scopes {
+                if let Some(b) = core.state.base.get(&s.file) {
+                    let src = text(core.objects.get(b)?)?;
                     let span = if let Some(f) = &s.function {
                         scope::bodies(&s.file, &src)?[f].clone()
                     } else {
@@ -740,37 +740,37 @@ pub fn run() -> Result<()> {
                 }
             }
         }
-        Action::Diff { name } => store.diff(&store.candidate(&name)?)?,
-        Action::Pause { name } => store.pause(&name)?,
-        Action::Resume { name } => store.resume(&name)?,
+        Action::Diff { name } => core.diff(&core.candidate(&name)?)?,
+        Action::Pause { name } => core.pause(&name)?,
+        Action::Resume { name } => core.resume(&name)?,
         Action::Sync { name } => {
-            store.pause(&name)?;
-            store.resume(&name)?;
+            core.pause(&name)?;
+            core.resume(&name)?;
         }
-        Action::Verify { name } => verify(store, &name)?,
-        Action::Merge { name, accept } => store.merge(&name, &accept)?,
+        Action::Verify { name } => verify(core, &name)?,
+        Action::Merge { name, accept } => core.merge(&name, &accept)?,
         Action::Cancel { name } => {
-            let h = store.hub(&name)?;
-            let dest = store.root.join(format!("saved-{}", Uuid::new_v4()));
+            let h = core.hub(&name)?;
+            let dest = core.root.join(format!("saved-{}", Uuid::new_v4()));
             if let Some(t) = &h.paused {
                 fs::create_dir(&dest)?;
-                store.objects.checkout(t, &dest)?;
+                core.objects.checkout(t, &dest)?;
                 ensure!(
-                    store.objects.scan(&dest, false, &store.ignore, t)? == *t,
+                    core.objects.scan(&dest, false, &core.ignore, t)? == *t,
                     "checkout mismatch"
                 );
             } else {
-                fs::rename(store.work(&name)?, &dest)?;
+                fs::rename(core.work(&name)?, &dest)?;
             }
-            store.state.hubs.remove(&name);
-            store.save()?;
+            core.state.hubs.remove(&name);
+            core.save()?;
             println!("saved {}", dest.display());
         }
-        Action::Gc => store.gc()?,
+        Action::Gc => core.gc()?,
         Action::Export => {
-            let dest = store.root.join(format!("export-{}", Uuid::new_v4()));
+            let dest = core.root.join(format!("export-{}", Uuid::new_v4()));
             fs::create_dir(&dest)?;
-            store.objects.checkout(&store.state.base, &dest)?;
+            core.objects.checkout(&core.state.base, &dest)?;
             println!("{}", dest.display());
         }
     }

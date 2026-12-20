@@ -1,7 +1,8 @@
 # YamataHub
 
-既存のプロジェクトに管理ファイルを追加せず、複数の担当者が同じファイルの別の関数を変更できるローカル CLI です。元のフォルダから一度取り込み、以降はアプリ用フォルダだけに書き込みます。内部で Git を起動しません。
+既存のプロジェクトに管理ファイルを追加せず、複数の担当者が同じファイルの別の関数を変更できるローカル CLI です。元のフォルダから一度取り込み、以降は Core の保存先だけに書き込みます。内部で Git を起動しません。
 
+- **Core** はプロジェクトごとに Base、各 Hub、検査設定を管理します。保存先は `--home` で指定します。
 - **Base** は受け入れ済みのファイル一式です。同じ内容は一度だけ保存します。
 - **Hub** は人や AI が編集できる独立したコピーです。通常のエディタで使えます。
 - **Scope** は Base に取り込める範囲です。例えば `app.py#a` は関数 a の本体だけを指します。ここではこの変更区分を Hunk と呼びます。
@@ -18,7 +19,7 @@ printf 'def a():\n    return 1\n\ndef b():\n    return a() * 2\n' > "$root/sourc
 printf 'from app import a\nassert a() > 0\nprint("YAMATA_PASS")\n' > "$root/source/test_a.py"
 printf 'from app import b\nassert b() == 2\nprint("YAMATA_PASS")\n' > "$root/source/test_b.py"
 
-# この例の HubRoot を使ってコマンドを実行します。
+# この例の Core を使ってコマンドを実行します。
 yamata_demo() { ./target/debug/yamata --home "$root/app" "$@"; }
 yamata_demo init "$root/source"
 yamata_demo list app.py
@@ -42,11 +43,11 @@ yamata_demo sync second
 yamata_demo export
 ```
 
-export はアプリ領域に確定内容を出力します。元への反映や公開は人が行います。上の例では second が開いたままなので、同期前に勝手にファイルを上書きしません。
+export は Core の保存先に現在の Base を出力します。元への反映や公開は人が行います。上の例では second が開いたままなので、同期前に勝手にファイルを上書きしません。
 
 ## 取り込みから除外するファイル
 
-`--home` で指定したアプリ側のフォルダ（HubRoot）にある `config.toml` の `ignore` を編集します。初回の取り込みから指定するには、空の HubRoot にこのファイルだけを置いてから `init` を実行します。指定がなければ [初期設定](config.toml) が HubRoot に作成されます。
+Core の保存先（`--home`）にある `config.toml` の `ignore` を編集します。初回の取り込みから指定するには、保存先にこのファイルだけを置いてから `init` を実行します。ファイルがなければ [初期設定](config.toml) が作成されます。
 
 ```toml
 ignore = [".git", ".env", ".env.*", "*.key", "*.pem", "build/", "*.log", "!keep.log"]
