@@ -1,56 +1,66 @@
 # オブジェクト構造
 
-[フォルダ構造](../README.md#フォルダ構造) · [コマンドと設定](commands.md)
+[フォルダ構造](../README.md#フォルダ構造) · [コマンドと設定](commands.md) · [Git での利用サンプル](git-example.md) · [ビルド方法](build.md)
 
-**Core** はプロジェクトごとに Base、各 Hub、検査設定を管理します。**Base** は受け入れ済みのファイル一式です。**Hub** は一つの作業単位で、編集中は独立した作業コピーを持ち、休止中は下書きを保持します。
+**Core** はプロジェクトごとに軽量な論理状態（`state.json`）、作業単位の文書（`clauses/`）、退避差分（`drafts/`）、稼働中の作業コピー（`hubs/`）、ファイル構成表（`trees/`）、ファイル本文（`objects/`）を管理します。
 
-![Core が管理する State は Base、名前ごとの Hub、登録された Check を持つ。ファイルの実体はハッシュで参照する。](objects.svg)
+![Core は state.json を確定点とし、clauses・drafts・hubs と不変の trees・objects を分離して管理する](objects.svg)
 
-## Core が保持する情報
+## Core と保存領域の分離
 
-| フィールド | 内容 |
+| パス | 役割 |
 | --- | --- |
-| `root` | `--home` で指定した保存先です。 |
-| `state` | `state.json` から読み込んだ `State` です。 |
-| `objects` | ファイルの内容をハッシュで保存・復元する `Objects` です。 |
-| `ignore` | `config.toml` のパターンと、パスの照合用に解析した除外ルールです。 |
-| `_lock` | 状態を更新する間、他の処理による同時更新を防ぐファイルロックです。検査コマンドの実行中は解放します。 |
+| `config.toml` | `.gitignore` 形式の除外パターン設定です。 |
+| `lock` | `state.json` 更新中の同時書き換えを防ぐ OS ファイルロックです。検査コマンド実行中は解放します。 |
+| `state.json` | 現在の Base 版・Tree ID・積み上げ履歴・各 Clause の状態とスコープ・検査設定を保持する一括確定ファイルです。 |
+| `clauses/<ID>.toml` | Clause ごとのタイトルと作業・レビューコメント一覧です。`state.json` から文章を分離し、マージ後も記録として残します。 |
+| `drafts/<ID>.json` | `hub delete`（`stack`）やスコープ変更、または `draft create` で退避したスコープ内の差分データです。 |
+| `hubs/<ID>/` | `active` 状態の Clause だけが持つ実ファイルの作業コピーです。`stack` や `merged` では存在しません。 |
+| `trees/<SHA-256>.json` | 相対パスを `Blob`（内容ハッシュと実行権限）に対応付ける不変のファイル構成表（`Tree`）です。 |
+| `objects/<SHA-256>` | ファイル本文の不変バイト列です。同じ内容は一度だけ保存します。 |
 
-## State とファイルの参照
+すべての識別子（Clause・Comment・Check・Draft）は衝突検査済みの小文字 16 進数 6 桁（`[0-9a-f]{6}`）で採番します。これによりパストラバーサル、Windows 予約デバイス名、大小文字非区別ファイルシステムでの衝突を防ぎます。
+
+## `state.json` と `trees/`・`objects/` の参照
 
 | フィールド | 型 | 内容 |
 | --- | --- | --- |
-| `revision` | `u64` | マージのたびに増える Base の版番号。 |
-| `base` | `Tree` | 現在の Base のファイル一覧。 |
-| `hubs` | `BTreeMap<String, Hub>` | Hub 名と作業状態の対応表。 |
-| `checks` | `Vec<Check>` | 検証時に実行する検査の一覧。 |
+| `revision` | `u64` | マージのたびに増える現在の Base 版番号（`init` 時は `0`）。 |
+| `base` | `String` | 現在の Base のファイル構成を指す `trees/<SHA-256>.json` の ID。 |
+| `source` | `Option<PathBuf>` | `init` 時に登録した元の Base フォルダのパス（`base cd` で参照）。 |
+| `next_seq` | `u64` | Draft の新旧順を決める単調増加の通し番号。 |
+| `history` | `Vec<BaseEntry>` | 各 `revision` の `tree` ID と取り込まれた `clause` ID の積み上げ履歴。 |
+| `clauses` | `BTreeMap<String, ClauseState>` | Clause ID ごとの予約スコープ（`scopes`）と状態（`status`）。 |
+| `checks` | `BTreeMap<String, Check>` | Check ID ごとの検査設定。 |
 
-`Tree` は相対パスをキー、`Blob` を値とする対応表です。たとえば `base["cart.rs"]` の `hash` が指す `objects/<SHA-256>` に実際のバイト列があり、`executable` に実行権限の有無を記録します。Base と複数の Hub に同じ内容があっても、保存する実体は一つです。
+全ファイルのパス一覧（`Tree`）を `trees/<SHA-256>.json` に切り出しているため、ファイル数が多いプロジェクトでも `state.json` は常に数 KB に保たれ、単一ファイルの一時書き出し＋置換（`atomic`）だけで全 Clause の状態遷移を一括確定できます。
 
-`state.json` は一時ファイルを書き出してから置き換えます。電源断からの復旧や全履歴の保持は保証しません。
+## Clause の 3 状態とスコープ管理
 
-## Hub と編集範囲
+`ClauseStatus` は次の 3 状態だけを持ち、作業していない待機状態がスコープ予約を握り続けてデッドロックするのを防ぎます。
 
-| フィールド | 内容 |
-| --- | --- |
-| `id` | 作業コピー `work-<UUID>/` の名前に使う UUID。利用者が付ける Hub 名とは別に生成します。 |
-| `scopes` | 予約した `Scope` の一覧。 |
-| `start` | 編集開始時または直近の同期時の Base を表す `Tree`。変更範囲の判定に使います。 |
-| `paused` | 休止中の下書きを表す `Tree`。編集中は `null` です。 |
-| `verified` | 検証に合格した候補の承認用識別子。検証前や失効処理後は `null` です。 |
+- **`stack`**: 作業コピーを持たず、スコープも専有していない待機状態です。
+- **`active`**: `hubs/<ID>/` に最新 Base を展開し、予約スコープを専有している状態です。`session_id`（UUID）、展開時の Base Tree ID `start`、承認チケット `verified`、検証中の候補 Tree ID `verifying` を保持します。
+- **`merged`**: 検証と承認を経て Base に取り込まれた完了状態です。取り込まれた `revision` を記録します。
 
-`Scope` は相対パス `file` と任意の関数名 `function` の組です。クイックスタートでは `first` が `cart.rs#subtotal`、`second` が `cart.rs#total` を予約します。同じファイルでも関数本体が異なるため両立します。`function` が `null` ならファイル全体を予約するため、どちらの予約とも競合します。
+`Scope` は編集区分 `kind`（`doc` / `comment` / `fn` / `test` / `file`。将来 `yaml` や `docker` 等を追加しやすい列挙型）、相対パス `file`、任意の要素名 `symbol`（関数名など）の組です。同じファイルでも別々のトップレベル関数（例: `fn:cart.py#subtotal` と `fn:cart.py#total`、または `test:test_cart.py#test_a` と `test:test_cart.py#test_b`）であれば同時に `active` にできます。ファイル単位の区分（`doc` / `comment` / `file` / 要素指定なしの `test`）や、`data` と `data/item.json` のような親子パス関係は競合として拒否します。
 
-関数の位置は開始時、編集後、最新の Base でそれぞれ解析します。開始時のファイルに予約済みの本体だけを差し替え、編集結果とバイト単位で比較します。引数や別の関数、予約範囲外の空白まで変わっていれば拒否します。最新の Base で同じ本体が変更されている場合も取り込みません。
+- **`fn` と要素指定 `test`**: 開始時・編集後・最新 Base のそれぞれで構文木から関数本体の位置を解析し、予約した本体以外（引数、別関数、範囲外の空白、実行権限）が 1 バイトでも変わっていれば拒否します。保護テストは `test` 区分を明示した Clause だけが変更できます。
+- **`comment`**: 編集前後のソースを構文木に解析し、コメントノードを除いた非コメント構文木（構造・トークン・Python のブロックインデント含む）と実行権限が完全一致することを確認します。
+- **`doc`**: 非実行権限の UTF-8 テキスト文書であることを確認し、バイナリ混入を拒否します。
 
-## Check と承認用識別子
+## Draft（退避差分）と単一再開ルート
 
-`Check` は検査対象の `scope`、テストの相対パス `test_file`、実行する `command` と引数を保持します。`--from` で外部テストを登録した場合は `extra` にその内容を指す `Blob` を保存し、検証用コピーにだけ展開します。
+`active` から `stack` に巻き戻す際は、作業コピー自体は削除し、開始 Base からのスコープ内変更だけを `drafts/<ID>.json` に退避します（要素単位の変更は `Symbol { kind, file, symbol, old_body, new_body }`、ファイル単位の変更は `Whole { kind, file, old, new }` で保持します）。
 
-`verify` は次の情報をまとめてハッシュ化し、すべての検査に合格した候補の識別子を `verified` に保存します。
+再開時は常に `hub create` で最新 Base を新規展開し、必要な場合のみ `draft apply` で差分を当てます。適用前に対象すべてが現在の予約スコープ内であり、退避元の関数本体またはファイル Blob と一致することをメモリ上で一括検証し、1 箇所でも衝突があればファイルを一切書き換えずに失敗させます。
 
-- Base の版番号、Hub の UUID、予約範囲
-- 登録済みの検査一覧と除外パターン
-- 最新の Base に予約範囲の変更を反映した候補の `Tree`
+## Check・承認チケットと GC 保護
 
-`merge` は同じ手順で現在の識別子を計算します。保存した値、現在の値、`--accept` に指定した値がすべて一致した場合だけ Base を更新します。これにより、検証後に別の編集が入った候補は以前の承認で取り込めません。
+`hub verify` は次の情報をまとめてハッシュ化し、全検査に合格した候補の承認チケットを `verified` に記録します。
+
+- Base の `revision`、稼働セッションの `session_id`、予約 `scopes`
+- 登録済みの全 `checks` と除外パターン `ignore`
+- 最新 Base に予約範囲の変更を投影した候補 `Tree` の ID
+
+検査コマンドの実行中は `lock` を解放しますが、事前に候補 `Tree` を `trees/` に保存して `verifying` に記録するため、並行して `gc` や別 Hub の `hub merge` が走っても検証中のオブジェクトは回収されません。`hub merge` は `state.json` の保存完了時点で成功確定とし、作業コピー削除や GC の後処理失敗は警告として分離します。

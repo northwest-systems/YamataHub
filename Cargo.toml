@@ -3,10 +3,10 @@ name = "yamatahub"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-description = "Contract-driven headless local development OS with blackout-survivable plaintext specs and universal executor adapters"
+description = "Local CLI for managing implementation in small, 10-minute reviewable units with file and function edit-scope control"
 
 [[bin]]
-name = "yamata"
+name = "yhub"
 path = "src/main.rs"
 
 [dependencies]

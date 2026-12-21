@@ -1,61 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 534" width="1040" height="534" role="img" aria-labelledby="diagram-title diagram-desc">
-  <title id="diagram-title">Core の管理情報とファイルの保存先</title>
-  <desc id="diagram-desc">Core の State に Base、Hub、Check がある。Base と各 Hub の Tree は相対パスを Blob に対応付け、Blob のハッシュで Objects に保存した内容を参照する。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 584" width="1060" height="584" role="img" aria-labelledby="diagram-title diagram-desc">
+  <title id="diagram-title">yhub のグローバル登録と Core 保存領域の構造</title>
+  <desc id="diagram-desc">グローバルの projects.json が元の Base フォルダと Core 保存先を対応付ける。Core は軽量な state.json で Base 履歴・元フォルダ source・5区分スコープ付き Clause 状態・Check を一括確定し、タイトルとコメントは clauses/*.toml、退避差分は drafts/*.json、active 作業コピーは hubs/&lt;ID&gt;/、目次と本文は不変の trees/&lt;SHA-256&gt;.json と objects/&lt;SHA-256&gt; に分離する。</desc>
   <style>
-    text { font-family: "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; font-size: 19px; fill: #233949 }
-    .label { font-weight: bold; font-size: 23px }
-    .code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 18px; fill: #265270 }
-    .sub { font-size: 17px; fill: #485f73 }
+    text { font-family: "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; font-size: 17px; fill: #233949 }
+    .label { font-weight: bold; font-size: 21px }
+    .code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 16px; fill: #265270 }
+    .sub { font-size: 15px; fill: #485f73 }
     .white { fill: #fff }
+    .pale { fill: #bfd6e6; font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px }
     .green { fill: #066654 }
     .line { stroke: #cfdae1; stroke-width: 1.5 }
   </style>
-  <rect width="1040" height="534" rx="16" fill="#eff4f7"/>
-  <rect x="20" y="20" width="1000" height="64" rx="10" fill="#152f44"/>
-  <text x="44" y="60" class="label white">Core</text>
-  <text x="143" y="59" class="white">プロジェクト単位で管理</text>
-  <text x="992" y="59" text-anchor="end" class="code white">--home</text>
+  <rect width="1060" height="584" rx="16" fill="#eff4f7"/>
+  <rect x="20" y="18" width="1020" height="64" rx="10" fill="#152f44"/>
+  <text x="42" y="57" class="label white">Core (yhub)</text>
+  <text x="198" y="56" class="white">プロジェクト別保存領域（Base フォルダ・Hub から自動解決）</text>
+  <text x="1016" y="45" text-anchor="end" class="pale">projects.json → homes/&lt;name&gt;-&lt;ID&gt;/</text>
+  <text x="1016" y="68" text-anchor="end" class="pale">または --home &lt;保存先&gt;</text>
 
-  <rect x="20" y="102" width="630" height="412" rx="10" fill="#fff" stroke="#cedce4"/>
-  <text x="44" y="141" class="label">State</text>
-  <text x="626" y="140" class="code" text-anchor="end">state.json</text>
-  <path class="line" d="M20 160H650"/>
-  <rect x="40" y="180" width="590" height="82" rx="8" fill="#e2f4ed"/>
-  <text x="58" y="213" class="label green">Base</text>
-  <text x="58" y="242" class="code green">base</text>
-  <text x="235" y="212">受け入れ済みのファイル一覧</text>
-  <text x="235" y="242" class="code">Tree</text>
-  <text x="608" y="242" class="code" text-anchor="end">revision</text>
-  <rect x="40" y="276" width="590" height="116" rx="8" fill="#eaf1fb"/>
-  <text x="58" y="310" class="label">Hub</text>
-  <text x="58" y="340" class="code">hubs</text>
-  <text x="235" y="310">名前ごとの作業状態と予約範囲</text>
-  <text x="235" y="341" class="code">start / paused</text>
-  <text x="608" y="341" text-anchor="end" class="code">Tree</text>
-  <text x="235" y="371" class="code">scopes</text>
-  <text x="608" y="371" text-anchor="end" class="code">Scope[]</text>
-  <rect x="40" y="406" width="590" height="88" rx="8" fill="#f2f1fa"/>
-  <text x="58" y="441" class="label">Check</text>
-  <text x="58" y="472" class="code">checks</text>
-  <text x="235" y="441">登録された検査の一覧</text>
-  <text x="235" y="472" class="code">scope / test_file / command</text>
+  <rect x="20" y="98" width="636" height="296" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="42" y="133" class="label">State（一括確定点）</text>
+  <text x="632" y="132" class="code" text-anchor="end">state.json / lock</text>
+  <path class="line" d="M20 148H656"/>
 
-  <rect x="718" y="102" width="302" height="246" rx="10" fill="#fff" stroke="#cedce4"/>
-  <text x="742" y="141" class="label">Tree</text>
-  <path class="line" d="M718 160H1020"/>
-  <text x="742" y="197" class="sub">相対パス</text>
-  <text x="996" y="197" text-anchor="end" class="code">cart.rs</text>
-  <rect x="738" y="219" width="262" height="109" rx="8" fill="#eff4f7"/>
-  <text x="756" y="251" class="label">Blob</text>
-  <text x="756" y="280" class="code">executable</text>
-  <text x="756" y="307" class="code">hash</text>
-  <path d="M630 221H700M630 334H676V221" fill="none" stroke="#316887" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M698 214L711 221L698 228Z" fill="#316887"/>
-  <circle cx="676" cy="221" r="4" fill="#316887"/>
-  <path d="M777 328V394" stroke="#087965" stroke-width="3"/>
-  <path d="M770 392L777 405L784 392Z" fill="#087965"/>
-  <text x="798" y="381" class="sub green">ハッシュで参照</text>
-  <rect x="718" y="412" width="302" height="102" rx="10" fill="#076957"/>
-  <text x="742" y="452" class="label white">Objects</text>
-  <text x="742" y="486" class="code white">objects/&lt;SHA-256&gt;</text>
+  <rect x="38" y="162" width="600" height="66" rx="8" fill="#e2f4ed"/>
+  <text x="54" y="190" class="label green">Base &amp; History</text>
+  <text x="252" y="190">承認済み構成・積層履歴・元フォルダ</text>
+  <text x="54" y="216" class="code green">source (base cd)</text>
+  <text x="620" y="216" class="code" text-anchor="end">revision / base: TreeID</text>
+
+  <rect x="38" y="238" width="600" height="78" rx="8" fill="#eaf1fb"/>
+  <text x="54" y="266" class="label">Clauses</text>
+  <text x="252" y="266">stack / active / merged（3状態）</text>
+  <text x="54" y="298" class="code">doc: comment: fn: test: file:</text>
+  <text x="620" y="298" text-anchor="end" class="code">start / verifying: TreeID</text>
+
+  <rect x="38" y="326" width="600" height="52" rx="8" fill="#f2f1fa"/>
+  <text x="54" y="358" class="label">Checks</text>
+  <text x="252" y="358" class="code">id / scope / test_file / extra / command</text>
+
+  <rect x="20" y="412" width="202" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="36" y="444" class="label">Clauses 文書</text>
+  <text x="36" y="472" class="code">clauses/&lt;ID&gt;.toml</text>
+  <text x="36" y="504" class="sub">16進6桁 ID・TOML</text>
+  <text x="36" y="532" class="code">title / comments</text>
+
+  <rect x="237" y="412" width="202" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="253" y="444" class="label">Drafts 退避差分</text>
+  <text x="253" y="472" class="code">drafts/&lt;ID&gt;.json</text>
+  <text x="253" y="504" class="sub">stash 相当の差分のみ</text>
+  <text x="253" y="532" class="code">Symbol / Whole</text>
+
+  <rect x="454" y="412" width="202" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="470" y="444" class="label">Hubs 作業コピー</text>
+  <text x="470" y="472" class="code">hubs/&lt;ID&gt;/</text>
+  <text x="470" y="504" class="sub">active のみ実体展開</text>
+  <text x="470" y="532" class="code">hub cd / ID 自動補完</text>
+
+  <rect x="720" y="98" width="320" height="254" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="742" y="133" class="label">Trees（不変の目次）</text>
+  <path class="line" d="M720 148H1040"/>
+  <text x="742" y="180" class="code">trees/&lt;SHA-256&gt;.json</text>
+  <text x="742" y="210" class="sub">相対パス → Blob 対応表</text>
+  <rect x="740" y="228" width="280" height="104" rx="8" fill="#eff4f7"/>
+  <text x="758" y="258" class="label">Blob 参照</text>
+  <text x="758" y="286" class="code">hash: SHA-256</text>
+  <text x="758" y="313" class="code">executable: bool</text>
+
+  <path d="M638 195H706M638 278H684V195" fill="none" stroke="#316887" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M704 188L717 195L704 202Z" fill="#316887"/>
+  <circle cx="684" cy="195" r="4" fill="#316887"/>
+
+  <path d="M800 332V428" stroke="#087965" stroke-width="3"/>
+  <path d="M793 426L800 439L807 426Z" fill="#087965"/>
+  <text x="820" y="395" class="sub green">ハッシュで参照</text>
+
+  <rect x="720" y="444" width="320" height="120" rx="10" fill="#076957"/>
+  <text x="742" y="488" class="label white">Objects（不変の本文）</text>
+  <text x="742" y="526" class="code white">objects/&lt;SHA-256&gt;</text>
 </svg>

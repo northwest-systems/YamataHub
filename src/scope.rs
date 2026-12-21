@@ -1,58 +1,326 @@
-//! 関数本体の予約は構文木の一つのノードに対応する。
+//! 編集区分ごとに予約、検査、統合、退避と復元の条件を定める。
 //! 予約した本体の間にある部分は元のファイルとバイト単位で一致する必要がある。
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, ops::Range};
 use tree_sitter::Parser;
 
-/// ファイル全体または一つの関数本体を指定する編集範囲。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Scope {
-    /// プロジェクトのルートから見た対象ファイルの相対パス。
-    pub file: String,
-    /// 編集する関数名。未指定ならファイル全体を対象とする。
-    pub function: Option<String>,
-}
+use crate::files::{self, Blob, Objects, Tree};
+use ScopeKind::*;
 
-impl Scope {
-    /// パスと任意の関数名を読み取り、編集範囲に変換する。
-    pub fn parse(raw: &str) -> Result<Self> {
-        let (path, function) = match raw.split_once('#') {
-            Some((p, f)) => {
-                ensure!(!f.is_empty(), "missing function");
-                (p, Some(f.to_owned()))
-            }
-            None => (raw, None),
-        };
-        crate::files::valid_path(path)?;
-        Ok(Self {
-            file: path.into(),
-            function,
+/// 編集を許可する対象の種類。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScopeKind {
+    /// UTF-8 文書全体。
+    Doc,
+    /// ソース中のコメントのみ。
+    Comment,
+    /// 既存のトップレベル関数本体。
+    Fn,
+    /// 登録済みテストを含むテストファイルまたはテスト関数。
+    Test,
+    /// バイナリを含む任意のファイル全体。
+    File,
+}
+impl ScopeKind {
+    /// コマンドの接頭辞を編集区分に変換する。
+    pub fn from_prefix(prefix: &str) -> Result<Self> {
+        Ok(match prefix {
+            "doc" => Doc,
+            "comment" => Comment,
+            "fn" => Fn,
+            "test" => Test,
+            "file" => File,
+            _ => bail!("unknown scope kind: {prefix}"),
         })
     }
-
-    /// 同じファイルに対する二つの編集範囲が重なるかを判定する。
-    pub fn conflicts(&self, other: &Self) -> bool {
-        self.file.eq_ignore_ascii_case(&other.file)
-            && (self.function.is_none()
-                || other.function.is_none()
-                || self.function == other.function)
+    /// 区分の正規表記を返す。
+    pub fn prefix(self) -> &'static str {
+        match self {
+            Doc => "doc",
+            Comment => "comment",
+            Fn => "fn",
+            Test => "test",
+            File => "file",
+        }
+    }
+    /// ファイル単位の差分を退避時と復元時に同じ条件で検査する。
+    fn verify_whole(
+        self,
+        path: &str,
+        old: Option<&Blob>,
+        new: Option<&Blob>,
+        objects: &Objects,
+    ) -> Result<()> {
+        match self {
+            Doc => {
+                if let Some(blob) = new {
+                    ensure!(!blob.executable, "executable document: {path}");
+                    ensure!(
+                        !objects.text(blob)?.contains('\0'),
+                        "binary document: {path}"
+                    );
+                }
+            }
+            Comment => {
+                let before = old.context("missing original")?;
+                let after = new.context("cannot remove scoped file")?;
+                ensure!(
+                    before.executable == after.executable,
+                    "mode change outside scope"
+                );
+                verify_comments_only(path, &objects.text(before)?, &objects.text(after)?)?;
+            }
+            Test | File => {}
+            Fn => bail!("fn scope requires #function"),
+        }
+        Ok(())
     }
 }
 
-/// 構文木からトップレベル関数の名前と本体のバイト範囲を抽出する。
-pub fn bodies(path: &str, src: &str) -> Result<BTreeMap<String, Range<usize>>> {
-    let (lang, kind) = match path.rsplit('.').next() {
-        Some("rs") => (tree_sitter_rust::LANGUAGE, "function_item"),
-        Some("py") => (tree_sitter_python::LANGUAGE, "function_definition"),
-        Some("js" | "mjs" | "cjs") => (tree_sitter_javascript::LANGUAGE, "function_declaration"),
+/// ファイルと任意の要素名を指定する編集範囲。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Scope {
+    /// 許可する変更の種類。
+    pub kind: ScopeKind,
+    /// プロジェクトからの相対パス。
+    pub file: String,
+    /// 対象要素名。ファイル単位の場合は省略する。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<String>,
+}
+impl std::fmt::Display for Scope {
+    /// 省略せずに再入力できる形式で表示する。
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(out, "{}:{}", self.kind.prefix(), self.file)?;
+        if let Some(name) = &self.symbol {
+            write!(out, "#{name}")?;
+        }
+        Ok(())
+    }
+}
+impl Scope {
+    /// 区分の省略時は要素名の有無で関数またはファイルと判断する。
+    pub fn parse(raw: &str) -> Result<Self> {
+        let (kind, rest) = match raw.split_once(':') {
+            Some((prefix, rest)) => (ScopeKind::from_prefix(prefix)?, rest),
+            None => (if raw.contains('#') { Fn } else { File }, raw),
+        };
+        let (file, symbol) = rest
+            .split_once('#')
+            .map_or((rest, None), |(file, name)| (file, Some(name.into())));
+        let scope = Self {
+            kind,
+            file: file.into(),
+            symbol,
+        };
+        scope.validate_shape()?;
+        Ok(scope)
+    }
+    /// 区分ごとにパス、拡張子、要素名の組み合わせを制限する。
+    pub fn validate_shape(&self) -> Result<()> {
+        files::valid_path(&self.file)?;
+        if let Some(name) = &self.symbol {
+            ensure!(!name.is_empty() && !name.contains('#'), "invalid symbol");
+        }
+        match self.kind {
+            Doc | Comment | File => ensure!(
+                self.symbol.is_none(),
+                "{} scope forbids #symbol",
+                self.kind.prefix()
+            ),
+            Fn => ensure!(self.symbol.is_some(), "fn scope requires #function"),
+            Test => {}
+        }
+        match self.kind {
+            Doc => ensure!(
+                matches!(
+                    extension(&self.file).as_str(),
+                    "md" | "markdown" | "txt" | "rst" | "adoc"
+                ),
+                "doc scope requires a document path"
+            ),
+            Comment | Fn => {
+                language(&self.file)?;
+            }
+            Test if self.symbol.is_some() => {
+                language(&self.file)?;
+            }
+            Test | File => {}
+        }
+        Ok(())
+    }
+    /// 保護されたテストを明示的に編集できるか判定する。
+    pub fn allows_protected_test(&self) -> bool {
+        self.kind == Test
+    }
+    /// 異なる関数本体だけは同一ファイルでも並行編集を許す。
+    pub fn conflicts(&self, other: &Self) -> bool {
+        let a = self.file.to_lowercase();
+        let b = other.file.to_lowercase();
+        if a != b {
+            return a.starts_with(&format!("{b}/")) || b.starts_with(&format!("{a}/"));
+        }
+        let isolated = |s: &Scope| matches!(s.kind, Fn | Test) && s.symbol.is_some();
+        !isolated(self) || !isolated(other) || self.symbol == other.symbol
+    }
+    /// 既存の構文や要素を必要とする予約を開始前に検査する。
+    pub fn validate_base(&self, base: &Tree, objects: &Objects) -> Result<()> {
+        self.validate_shape()?;
+        if self.kind == Comment || self.symbol.is_some() {
+            let src = objects.text(base.get(&self.file).context("unknown file")?)?;
+            if let Some(name) = &self.symbol {
+                ensure!(
+                    self.elements(&src)?.contains_key(name),
+                    "unknown function {name}"
+                );
+            } else {
+                syntax(&self.file, &src)?;
+            }
+        }
+        Ok(())
+    }
+    /// 区分に対応する要素の位置を取得する。
+    pub fn elements(&self, src: &str) -> Result<BTreeMap<String, Range<usize>>> {
+        match self.kind {
+            Fn | Test => bodies(&self.file, src),
+            _ => bail!("unsupported symbol scope"),
+        }
+    }
+    /// 復元対象と現在の編集許可が一致するか確認する。
+    pub fn covers(&self, kind: ScopeKind, file: &str, symbol: Option<&str>) -> bool {
+        self.file == file
+            && ((self.kind == kind
+                && (self.symbol.as_deref() == symbol
+                    || self.kind == Test && self.symbol.is_none()))
+                || self.kind == File && matches!(kind, Doc | Comment | Fn))
+    }
+    /// 編集範囲に必要な検査がすべて登録されているか確認する。
+    pub fn checked<'a>(
+        &self,
+        checks: impl Iterator<Item = (&'a Scope, &'a str)> + Clone,
+        base: &Tree,
+        objects: &Objects,
+    ) -> Result<bool> {
+        let has = |kind, name: Option<&str>| {
+            checks
+                .clone()
+                .any(|(s, _)| s.kind == kind && s.file == self.file && s.symbol.as_deref() == name)
+        };
+        Ok(match self.kind {
+            File => has(File, None),
+            Doc => has(Doc, None) || has(File, None),
+            Test => {
+                has(Test, None)
+                    || has(Test, self.symbol.as_deref())
+                    || checks
+                        .clone()
+                        .any(|(_, test)| test.to_lowercase() == self.file.to_lowercase())
+            }
+            Comment if has(Comment, None) || has(File, None) => true,
+            Comment | Fn => {
+                let src = objects.text(base.get(&self.file).context("unknown file")?)?;
+                let names = bodies(&self.file, &src)?;
+                !names.is_empty()
+                    && names
+                        .keys()
+                        .all(|name| has(Fn, Some(name)) || self.kind == Fn && has(Test, Some(name)))
+            }
+        })
+    }
+}
+
+/// 末尾のファイル名から小文字の拡張子を取り出す。
+fn extension(path: &str) -> String {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+}
+/// 対応する構文解析器と関数宣言のノード名を選ぶ。
+fn language(path: &str) -> Result<(tree_sitter::Language, &'static str)> {
+    let (lang, kind) = match extension(path).as_str() {
+        "rs" => (tree_sitter_rust::LANGUAGE, "function_item"),
+        "py" => (tree_sitter_python::LANGUAGE, "function_definition"),
+        "js" | "mjs" | "cjs" => (tree_sitter_javascript::LANGUAGE, "function_declaration"),
         _ => bail!("unsupported syntax for {path}; reserve the whole file"),
     };
+    Ok((lang.into(), kind))
+}
+/// 構文エラーのない木と関数宣言の種別を返す。
+fn syntax(path: &str, src: &str) -> Result<(tree_sitter::Tree, &'static str)> {
+    let (lang, kind) = language(path)?;
     let mut parser = Parser::new();
-    parser.set_language(&lang.into())?;
+    parser.set_language(&lang)?;
     let tree = parser.parse(src, None).context("parser stopped")?;
+    ensure!(!tree.root_node().has_error(), "invalid syntax: {path}");
+    Ok((tree, kind))
+}
+/// コメントとして子孫ごと比較から除くノードを言語別に判定する。
+fn is_comment_node(lang: &str, kind: &str) -> bool {
+    match lang {
+        "rs" => matches!(kind, "line_comment" | "block_comment" | "doc_comment"),
+        "py" | "js" | "mjs" | "cjs" => kind == "comment",
+        _ => false,
+    }
+}
+/// コメントを除いた子の順序、フィールド名、葉の原文を再帰的に比較する。
+fn same_code(
+    lang: &str,
+    left: tree_sitter::Node,
+    old: &str,
+    right: tree_sitter::Node,
+    new: &str,
+) -> bool {
+    if left.kind() != right.kind() {
+        return false;
+    }
+    if left.child_count() == 0 && right.child_count() == 0 {
+        return old[left.byte_range()] == new[right.byte_range()];
+    }
+    let mut lc = left.walk();
+    let mut rc = right.walk();
+    let mut a = left
+        .children(&mut lc)
+        .enumerate()
+        .filter(|(_, n)| !is_comment_node(lang, n.kind()));
+    let mut b = right
+        .children(&mut rc)
+        .enumerate()
+        .filter(|(_, n)| !is_comment_node(lang, n.kind()));
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some((i, x)), Some((j, y)))
+                if left.field_name_for_child(i as u32) == right.field_name_for_child(j as u32)
+                    && same_code(lang, x, old, y, new) => {}
+            _ => return false,
+        }
+    }
+}
+/// 編集前後の構文を検査し、コメント以外の変更を拒否する。
+pub fn verify_comments_only(path: &str, old: &str, new: &str) -> Result<()> {
+    let (before, _) = syntax(path, old)?;
+    let (after, _) = syntax(path, new)?;
+    ensure!(
+        same_code(
+            &extension(path),
+            before.root_node(),
+            old,
+            after.root_node(),
+            new
+        ),
+        "non-comment changes outside comment scope: {path}"
+    );
+    Ok(())
+}
+
+/// トップレベル関数の本体を名前で索引付けする。
+pub fn bodies(path: &str, src: &str) -> Result<BTreeMap<String, Range<usize>>> {
+    let (tree, kind) = syntax(path, src)?;
     let root = tree.root_node();
-    ensure!(!root.has_error(), "invalid syntax: {path}");
     let mut result = BTreeMap::new();
     let mut cursor = root.walk();
     for node in root.named_children(&mut cursor) {
@@ -131,6 +399,174 @@ pub fn integrate(
     Ok(merged)
 }
 
+use DraftChange::*;
+/// 退避前後の内容を比較して復元するための差分。
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum DraftChange {
+    /// ファイル内の指定要素だけの変更。
+    Symbol {
+        /// 退避時の編集区分。
+        kind: ScopeKind,
+        /// 関数を含むファイルの相対パス。
+        file: String,
+        /// 編集した関数の名前。
+        symbol: String,
+        /// 作業開始時の関数本体。
+        old_body: String,
+        /// 退避時の関数本体。
+        new_body: String,
+    },
+    /// ファイル全体の変更。
+    Whole {
+        /// 退避時の編集区分。
+        kind: ScopeKind,
+        /// 変更したファイルの相対パス。
+        file: String,
+        /// 作業開始時のファイル情報。追加時は空。
+        old: Option<Blob>,
+        /// 退避時のファイル情報。削除時は空。
+        new: Option<Blob>,
+    },
+}
+
+/// 同じパスの変更を最新のツリーに統合し、編集区分付きの退避差分を作る。
+pub fn project_file(
+    scopes: &[&Scope],
+    a: Option<&Blob>,
+    b: Option<&Blob>,
+    merged: &mut Tree,
+    objects: &Objects,
+    changes: &mut Vec<DraftChange>,
+) -> Result<()> {
+    let p = &scopes[0].file;
+    if scopes[0].symbol.is_none() {
+        ensure!(a == merged.get(p), "both edited {p}");
+        scopes[0].kind.verify_whole(p, a, b, objects)?;
+        changes.push(Whole {
+            kind: scopes[0].kind,
+            file: p.clone(),
+            old: a.cloned(),
+            new: b.cloned(),
+        });
+        if let Some(blob) = b {
+            merged.insert(p.clone(), blob.clone());
+        } else {
+            merged.remove(p);
+        }
+    } else {
+        let names: Vec<_> = scopes.iter().filter_map(|s| s.symbol.as_deref()).collect();
+        let old = a.context("missing original")?;
+        let new = b.context("cannot remove scoped file")?;
+        ensure!(
+            old.executable == new.executable,
+            "mode change outside scope"
+        );
+        let live = merged.get(p).context("file deleted")?;
+        let before = objects.text(old)?;
+        let after = objects.text(new)?;
+        let result = integrate(p, &names, &before, &after, &objects.text(live)?)?;
+        let left = scopes[0].elements(&before)?;
+        let right = scopes[0].elements(&after)?;
+        for scope in scopes {
+            let name = scope.symbol.as_deref().context("missing symbol")?;
+            let old_body = &before[left[name].clone()];
+            let new_body = &after[right[name].clone()];
+            if old_body != new_body {
+                changes.push(Symbol {
+                    kind: scope.kind,
+                    file: p.clone(),
+                    symbol: name.into(),
+                    old_body: old_body.into(),
+                    new_body: new_body.into(),
+                });
+            }
+        }
+        merged.insert(p.clone(), objects.put(result.as_bytes(), live.executable)?);
+    }
+    Ok(())
+}
+
+/// 退避時の編集区分と現在の予約を照合し、競合のない差分だけを復元する。
+pub fn apply_changes(
+    scopes: &[Scope],
+    current: &Tree,
+    changes: &[DraftChange],
+    objects: &Objects,
+) -> Result<Tree> {
+    let mut next = current.clone();
+    let mut groups = BTreeMap::new();
+    for change in changes {
+        match change {
+            Whole {
+                kind,
+                file,
+                old,
+                new,
+            } => {
+                ensure!(
+                    scopes.iter().any(|s| s.covers(*kind, file, None)),
+                    "outside scope: {file}"
+                );
+                ensure!(
+                    current.get(file) == old.as_ref(),
+                    "draft conflict on {file}"
+                );
+                kind.verify_whole(file, old.as_ref(), new.as_ref(), objects)?;
+                if let Some(blob) = new {
+                    next.insert(file.clone(), blob.clone());
+                } else {
+                    next.remove(file);
+                }
+            }
+            Symbol {
+                kind,
+                file,
+                symbol,
+                old_body,
+                new_body,
+            } => {
+                ensure!(
+                    scopes.iter().any(|s| s.covers(*kind, file, Some(symbol))),
+                    "outside scope: {file}#{symbol}"
+                );
+                groups
+                    .entry(file)
+                    .or_insert_with(Vec::new)
+                    .push((symbol, old_body, new_body));
+            }
+        }
+    }
+    for (file, items) in groups {
+        let conflict = format!("draft conflict on {file}#{}", items[0].0);
+        let blob = current.get(file).context(conflict.clone())?;
+        let mut src = objects.text(blob).context(conflict.clone())?;
+        let spans = bodies(file, &src).context(conflict)?;
+        let mut edits = vec![];
+        for &(name, old, new) in &items {
+            let span = spans
+                .get(name)
+                .with_context(|| format!("draft conflict on {file}#{name}"))?;
+            ensure!(&src[span.clone()] == old, "draft conflict on {file}#{name}");
+            edits.push((span, new));
+        }
+        edits.sort_by_key(|(span, _)| std::cmp::Reverse(span.start));
+        for (span, new) in edits {
+            src.replace_range(span.clone(), new);
+        }
+        let after = bodies(file, &src)?;
+        for (name, _, new) in items {
+            ensure!(
+                after
+                    .get(name)
+                    .is_some_and(|span| &src[span.clone()] == new),
+                "body boundaries shifted"
+            );
+        }
+        next.insert(file.clone(), objects.put(src.as_bytes(), blob.executable)?);
+    }
+    Ok(next)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,5 +598,195 @@ mod tests {
         let src = "fn a(){}\nconst K:i32=1;\nfn b(){}";
         assert!(integrate("a.rs", &["a", "b"], src, &src.replace('1', "2"), src).is_err());
         assert!(bodies("a.rs", "fn a(){}fn a(){}").is_err());
+    }
+
+    /// 全区分と旧省略形を正規化し、無効な形状は受け付けない。
+    #[test]
+    fn scope_syntax() {
+        for raw in [
+            "doc:README.MD",
+            "comment:lib.rs",
+            "fn:cart.py#subtotal",
+            "test:test.py",
+            "test:test.py#test_cart",
+            "file:assets/logo.png",
+        ] {
+            let scope = Scope::parse(raw).unwrap();
+            assert_eq!(scope.to_string(), raw);
+            let json = serde_json::to_string(&scope).unwrap();
+            assert_eq!(serde_json::from_str::<Scope>(&json).unwrap(), scope);
+        }
+        assert_eq!(Scope::parse("app.py#a").unwrap().to_string(), "fn:app.py#a");
+        assert_eq!(Scope::parse("app.py").unwrap().to_string(), "file:app.py");
+        for (raw, msg) in [
+            ("json:x", "unknown scope kind: json"),
+            ("doc:cart.py", "doc scope requires a document path"),
+            ("fn:app.py", "fn scope requires #function"),
+        ] {
+            assert_eq!(Scope::parse(raw).unwrap_err().to_string(), msg);
+        }
+        for raw in [
+            "doc:a.md#x",
+            "file:x#y",
+            "comment:a.rs#f",
+            "comment:a.md",
+            "fn:a.txt#f",
+            "test:a.txt#f",
+            "test:a.py#",
+            "file:../x",
+        ] {
+            assert!(Scope::parse(raw).is_err(), "{raw}");
+        }
+        let scope = Scope::parse("test:app.py#a").unwrap();
+        assert!(!scope.conflicts(&Scope::parse("fn:APP.py#b").unwrap()));
+        for raw in [
+            "fn:APP.py#a",
+            "comment:app.py",
+            "test:app.py",
+            "file:app.py/sub",
+        ] {
+            assert!(scope.conflicts(&Scope::parse(raw).unwrap()));
+        }
+    }
+
+    /// Rust の文書コメントの親と内部ノードを実際の文法で確認する。
+    #[test]
+    fn rust_doc_nodes() {
+        for (comment, kind) in [
+            ("/// doc\n", "line_comment"),
+            ("//! doc\n", "line_comment"),
+            ("/** doc */", "block_comment"),
+        ] {
+            let (tree, _) = syntax("lib.rs", comment).unwrap();
+            let node = tree.root_node().named_child(0).unwrap();
+            assert_eq!(node.kind(), kind);
+            assert!(
+                node.named_children(&mut node.walk())
+                    .any(|n| n.kind() == "doc_comment")
+            );
+        }
+    }
+
+    /// コメントの増減と書き換えを許し、匿名トークンやブロック構造の差も検出する。
+    #[test]
+    fn comments_only() {
+        for (file, src, comments) in [
+            (
+                "lib.rs",
+                "fn run(x:i32)->i32{x+1}",
+                &[
+                    "// old\n",
+                    "/* old */",
+                    "/// old\n",
+                    "//! old\n",
+                    "/** old */",
+                ][..],
+            ),
+            ("app.py", "def run(x):\n    return x+1\n", &["# old\n"][..]),
+            (
+                "app.js",
+                "function run(x){return x+1;}",
+                &["// old\n", "/* old */", "/** old */"][..],
+            ),
+        ] {
+            for comment in comments {
+                let before = format!("{comment}{src}");
+                let after = before.replace("old", "new");
+                verify_comments_only(file, src, &before).unwrap();
+                verify_comments_only(file, &before, &after).unwrap();
+                verify_comments_only(file, &after, src).unwrap();
+            }
+            for changed in [
+                src.replace('1', "2"),
+                src.replace('+', "-"),
+                src.replacen('x', "arg", 1),
+                src.replace('x', "other"),
+            ] {
+                assert!(
+                    verify_comments_only(file, src, &changed)
+                        .unwrap_err()
+                        .to_string()
+                        .contains("non-comment changes")
+                );
+            }
+        }
+        for (file, before, after) in [
+            ("app.py", "if ok:\n    a()\n    b()", "if ok:\n    a()\nb()"),
+            ("app.py", "\"doc\"", "\"changed\""),
+            (
+                "lib.rs",
+                "#[doc=\"one\"] fn a(){}",
+                "#[doc=\"two\"] fn a(){}",
+            ),
+            ("app.mjs", "const value='x';", "const value='y';"),
+            ("app.cjs", "function run(){}", "function run({"),
+        ] {
+            assert!(verify_comments_only(file, before, after).is_err());
+        }
+    }
+
+    /// コメントが式の途中に入ってもフィールド対応を維持する。
+    #[test]
+    fn embedded_comments() {
+        for (path, old, new) in [
+            (
+                "app.js",
+                "const result = x + y;",
+                "const result = /* 説明 */ x + y;",
+            ),
+            (
+                "lib.rs",
+                "fn run(){let n = 42;}",
+                "fn run(){let n = /* 数 */ 42;}",
+            ),
+            ("app.py", "x = (1 + 2)", "x = (1 + # 説明\n 2)"),
+        ] {
+            verify_comments_only(path, old, new).unwrap();
+        }
+    }
+
+    /// 退避元の制約は復元先のファイル全体が編集可能でも有効とする。
+    #[test]
+    fn draft_permissions() {
+        let dir = tempfile::tempdir().unwrap();
+        let objects = Objects(dir.path().into());
+        let original = objects.put(b"x = 1", false).unwrap();
+        let base = Tree::from([("app.py".into(), original.clone())]);
+        let scopes = [Scope::parse("file:app.py").unwrap()];
+        for (kind, src, mode, msg) in [
+            (Comment, "x = 2", false, "non-comment changes"),
+            (Comment, "x = 1", true, "mode change"),
+            (Test, "x = 1", false, "outside scope"),
+        ] {
+            let change = Whole {
+                kind,
+                file: "app.py".into(),
+                old: Some(original.clone()),
+                new: Some(objects.put(src.as_bytes(), mode).unwrap()),
+            };
+            assert!(
+                apply_changes(&scopes, &base, &[change], &objects)
+                    .unwrap_err()
+                    .to_string()
+                    .contains(msg)
+            );
+        }
+        let doc = objects.put(b"text", true).unwrap();
+        assert!(
+            Doc.verify_whole("notes.md", None, Some(&doc), &objects)
+                .is_err()
+        );
+        assert!(
+            !Scope::parse("test:app.py#a")
+                .unwrap()
+                .covers(Test, "app.py", None)
+        );
+        assert!(
+            Scope::parse("test:app.py")
+                .unwrap()
+                .covers(Test, "app.py", Some("a"))
+        );
+        assert!(!scopes[0].covers(Test, "app.py", Some("a")));
+        assert!(scopes[0].covers(Fn, "app.py", Some("a")));
     }
 }

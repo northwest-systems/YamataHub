@@ -1,40 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 196" width="1040" height="196" role="img" aria-labelledby="flow-title flow-desc">
-  <title id="flow-title">元フォルダの取り込みからマージまで</title>
-  <desc id="flow-desc">init で取り込み、check で検査を登録する。open で予約して編集し、verify で全検査を実行する。合格後に差分を確認し、merge で承認した候補を取り込む。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 204" width="1120" height="204" role="img" aria-labelledby="flow-title flow-desc">
+  <title id="flow-title">Base フォルダ登録から Clause 積層・書き出しまで</title>
+  <desc id="flow-desc">プロジェクト直下で yhub init と check create を実行して初期設定する。clause create で作業単位を登録し、hub create で作業フォルダへ移動して編集し、hub verify で全検査と差分を確認し、hub merge で承認・積層する。</desc>
   <style>
-    text { font: 18px "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; text-anchor: middle; fill: #233949 }
-    .command { font: bold 24px "Cascadia Mono", Consolas, monospace }
-    .phase { font-size: 17px; font-weight: bold; fill: #36566d }
+    text { font: 16px "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; text-anchor: middle; fill: #233949 }
+    .command { font: bold 18px "Cascadia Mono", Consolas, monospace }
+    .sub { font-size: 13px; fill: #4d677a }
+    .phase { font-size: 16px; font-weight: bold; fill: #36566d }
     .light { fill: #fff }
+    .light-sub { font-size: 13px; fill: #d7f2eb }
   </style>
-  <rect width="1040" height="196" rx="16" fill="#eff4f7"/>
+  <rect width="1120" height="204" rx="16" fill="#eff4f7"/>
   <g fill="none" stroke="#aac0ce" stroke-width="1.5">
-    <path d="M22 48V36H145M250 36H378V48"/>
-    <path d="M434 48V36H640M810 36H1018V48"/>
+    <path d="M20 48V35H125M225 35H332V48"/>
+    <path d="M372 48V35H685M825 35H1100V48"/>
   </g>
-  <text x="200" y="42" class="phase">初期設定</text>
-  <text x="726" y="42" class="phase">Hub ごとの作業</text>
+  <text x="175" y="41" class="phase">初期設定（初回のみ）</text>
+  <text x="755" y="41" class="phase">10分レビュー単位（Clause / Hub）のサイクル</text>
   <g fill="#fff" stroke="#c5d5df">
-    <rect x="22" y="66" width="156" height="104" rx="9"/>
-    <rect x="220" y="66" width="158" height="104" rx="9"/>
-    <rect x="434" y="66" width="158" height="104" rx="9"/>
-    <rect x="634" y="66" width="184" height="104" rx="9" fill="#e2f4ed" stroke="#84c5b2"/>
-    <rect x="860" y="66" width="158" height="104" rx="9" fill="#076957" stroke="#076957"/>
+    <rect x="20" y="64" width="140" height="116" rx="9"/>
+    <rect x="186" y="64" width="146" height="116" rx="9"/>
+    <rect x="372" y="64" width="162" height="116" rx="9"/>
+    <rect x="560" y="64" width="162" height="116" rx="9"/>
+    <rect x="748" y="64" width="166" height="116" rx="9" fill="#e2f4ed" stroke="#84c5b2"/>
+    <rect x="940" y="64" width="160" height="116" rx="9" fill="#076957" stroke="#076957"/>
   </g>
-  <g stroke="#426781" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M188 118H210M203 111L210 118L203 125"/>
-    <path d="M389 118H423M416 111L423 118L416 125"/>
-    <path d="M602 118H624M617 111L624 118L617 125"/>
-    <path d="M828 118H850M843 111L850 118L843 125"/>
+  <g stroke="#426781" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M166 122H180M174 116L180 122L174 128"/>
+    <path d="M338 122H366M360 116L366 122L360 128"/>
+    <path d="M540 122H554M548 116L554 122L548 128"/>
+    <path d="M728 122H742M736 116L742 122L736 128"/>
+    <path d="M920 122H934M928 116L934 122L928 128"/>
   </g>
-  <text x="100" y="109" class="command">init</text>
-  <text x="100" y="144">元を取り込む</text>
-  <text x="299" y="109" class="command">check</text>
-  <text x="299" y="144">検査を登録</text>
-  <text x="513" y="109" class="command">open</text>
-  <text x="513" y="144">予約して編集</text>
-  <text x="726" y="109" class="command">verify</text>
-  <text x="726" y="144">全検査と差分確認</text>
-  <text x="939" y="109" class="command light">merge</text>
-  <text x="939" y="144" class="light">承認して反映</text>
+  <text x="90" y="102" class="command">init</text>
+  <text x="90" y="132">Base 登録</text>
+  <text x="90" y="158" class="sub">--home 自動解決</text>
+
+  <text x="259" y="102" class="command">check create</text>
+  <text x="259" y="132">検査を登録</text>
+  <text x="259" y="158" class="sub">回帰テスト保護</text>
+
+  <text x="453" y="102" class="command">clause create</text>
+  <text x="453" y="132">区分付き登録</text>
+  <text x="453" y="158" class="sub">doc/comment/fn/test/file</text>
+
+  <text x="641" y="102" class="command">hub create</text>
+  <text x="641" y="132">展開して移動</text>
+  <text x="641" y="158" class="sub">hub cd / hub stack</text>
+
+  <text x="831" y="102" class="command">hub verify</text>
+  <text x="831" y="132">全検査・差分確認</text>
+  <text x="831" y="158" class="sub">範囲外変更を拒否</text>
+
+  <text x="1020" y="102" class="command light">hub merge</text>
+  <text x="1020" y="132" class="light">承認して積層</text>
+  <text x="1020" y="158" class="light-sub">base export で出力</text>
 </svg>

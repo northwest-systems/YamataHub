@@ -16,6 +16,55 @@ pub struct Blob {
 /// プロジェクト内の相対パスと保存したファイルの対応表。
 pub type Tree = BTreeMap<String, Blob>;
 
+/// ハッシュをキーに不変のファイル一覧を管理する。
+pub struct Trees(
+    /// ファイル一覧の保存先ディレクトリ。
+    pub std::path::PathBuf,
+);
+impl Trees {
+    /// ファイル一覧を保存し、既存の場合も内容を検証する。
+    pub fn put(&self, tree: &Tree) -> Result<String> {
+        let data = serde_json::to_vec(tree)?;
+        let id = digest(&data);
+        let path = self.0.join(format!("{id}.json"));
+        if path.try_exists()? {
+            self.get(&id)?;
+        } else {
+            atomic(&path, &data)?;
+        }
+        Ok(id)
+    }
+    /// 保存したバイト列をハッシュで照合してから一覧を復元する。
+    pub fn get(&self, id: &str) -> Result<Tree> {
+        ensure!(
+            id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()),
+            "invalid tree id"
+        );
+        let data = fs::read(self.0.join(format!("{id}.json")))?;
+        ensure!(digest(&data) == id, "corrupt tree {id}");
+        Ok(serde_json::from_slice(&data)?)
+    }
+}
+/// 異なる表記の同一パスやファイルとディレクトリの重複を拒否する。
+pub fn validate_tree(tree: &Tree) -> Result<()> {
+    let mut seen = BTreeMap::new();
+    for file in tree.keys() {
+        valid_path(file)?;
+        for path in file
+            .match_indices('/')
+            .map(|(i, _)| &file[..i])
+            .chain([file.as_str()])
+        {
+            let entry = (path, path == file);
+            ensure!(
+                *seen.entry(path.to_lowercase()).or_insert(entry) == entry,
+                "path collision: {file}"
+            );
+        }
+    }
+    Ok(())
+}
+
 /// ファイル内容の SHA-256 ハッシュを十六進数で返す。
 pub fn digest(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -86,7 +135,7 @@ pub fn valid_path(path: &str) -> Result<()> {
         ensure!(
             !p.is_empty()
                 && !p.ends_with(['.', ' '])
-                && !p.contains([':', '\\', '#'])
+                && !p.contains([':', '\\', '#', '<', '>', '"', '|', '?', '*'])
                 && !p.chars().any(char::is_control),
             "invalid path: {path:?}"
         );
@@ -144,6 +193,11 @@ pub struct Objects(
     pub std::path::PathBuf,
 );
 impl Objects {
+    /// 保存内容を照合して UTF-8 テキストとして読み出す。
+    pub fn text(&self, blob: &Blob) -> Result<String> {
+        String::from_utf8(self.get(blob)?).context("invalid UTF-8")
+    }
+
     /// 保存した内容を読み出し、ハッシュが一致することを確認する。
     pub fn get(&self, b: &Blob) -> Result<Vec<u8>> {
         let data = fs::read(self.0.join(&b.hash))?;
