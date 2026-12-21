@@ -64,6 +64,12 @@ enum Action {
         /// 実行するBaseの操作。
         BaseCmd,
     ),
+    /// テストパスの保護と表示を管理する。
+    #[command(subcommand)]
+    Test(
+        /// 実行するテスト管理操作。
+        TestCmd,
+    ),
     /// 検査設定を管理する。
     #[command(subcommand)]
     Check(
@@ -109,43 +115,70 @@ enum BaseCmd {
         dest: PathBuf,
     },
 }
-/// 検査設定の編集を選択するサブコマンド。
+/// テストの保護と作業コピーへの展開を操作する。
+#[derive(Subcommand)]
+enum TestCmd {
+    /// テストを保護する。
+    #[command(visible_alias = "add")]
+    Create {
+        /// 保護するファイルまたはフォルダ。
+        #[arg(required = true)]
+        paths: Vec<String>,
+        /// 作業コピーから隠す。
+        #[arg(long)]
+        hidden: bool,
+    },
+    /// 保護中のパスを列挙する。
+    List,
+    /// 保護設定と該当するBaseファイルを表示する。
+    Show {
+        /// 登録済みのパス。
+        path: String,
+    },
+    /// 表示設定を変更する。
+    Update {
+        /// 登録済みのパス。
+        path: String,
+        /// 作業コピーから隠すかどうか。
+        #[arg(long,action=clap::ArgAction::Set,required=true)]
+        hidden: bool,
+    },
+    /// 指定したテストを隠す。
+    Hide {
+        /// 省略すると全件を隠す。
+        paths: Vec<String>,
+    },
+    /// 指定したテストを再表示する。
+    Unhide {
+        /// 省略すると全件を復元する。
+        paths: Vec<String>,
+    },
+    /// 保護を解除する。
+    Delete {
+        /// 解除する登録パス。
+        #[arg(required = true)]
+        paths: Vec<String>,
+    },
+}
+/// 検査コマンドを管理する。
 #[derive(Subcommand)]
 enum CheckCmd {
     /// 検査を登録する。
     Create {
-        /// 検査対象のファイルまたは関数。
-        target: String,
-        /// 検証用コピー内のテストパス。
-        test: String,
-        /// 作業コピーと検査一覧でテストを秘匿するか。
+        /// 適用範囲。省略時はすべての作業に適用する。
+        #[arg(long,num_args=1..)]
+        target: Vec<String>,
+        /// 標準出力に必要な文字列。
         #[arg(long)]
-        hidden: bool,
-        /// テストパスを引数に含む検査コマンド。
+        expect: Option<String>,
+        /// 実行コマンドと引数。
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
-    /// 登録済みの検査を列挙する。
-    List {
-        /// 秘匿中の検査も今回だけ表示する。
-        #[arg(long)]
-        reveal: bool,
-    },
-    /// 一件または全件のテストを隠す。
-    Hide {
-        /// 対象の検査識別子。省略時は全件。
-        check_id: Option<String>,
-    },
-    /// 一件または全件のテストを再表示する。
-    Unhide {
-        /// 対象の検査識別子。省略時は全件。
-        check_id: Option<String>,
-    },
+    /// 検査を列挙する。
+    List,
     /// 検査の詳細を表示する。
     Show {
-        /// 秘匿中の検査も今回だけ表示する。
-        #[arg(long)]
-        reveal: bool,
         /// 検査の識別子。
         check_id: String,
     },
@@ -153,16 +186,19 @@ enum CheckCmd {
     Update {
         /// 検査の識別子。
         check_id: String,
-        /// 検査対象のファイルまたは関数。
+        /// 新しい適用範囲。
+        #[arg(long,num_args=1..)]
+        target: Vec<String>,
+        /// 全作業に適用する。
+        #[arg(long, conflicts_with = "target")]
+        all_targets: bool,
+        /// 標準出力に必要な文字列。
         #[arg(long)]
-        target: Option<String>,
-        /// 検証用コピー内のテストパス。
-        #[arg(long)]
-        test: Option<String>,
-        /// 作業コピーと検査一覧でテストを秘匿するか。
-        #[arg(long)]
-        hidden: Option<bool>,
-        /// テストパスを引数に含む検査コマンド。
+        expect: Option<String>,
+        /// 標準出力の条件を解除する。
+        #[arg(long, conflicts_with = "expect")]
+        clear_expect: bool,
+        /// 新しい実行コマンドと引数。
         #[arg(last = true)]
         command: Vec<String>,
     },
@@ -434,9 +470,6 @@ enum HubCmd {
     },
     /// 取り込み候補を検証する。
     Verify {
-        /// 秘匿中の検査も今回だけ表示する。
-        #[arg(long)]
-        reveal: bool,
         /// 作業単位の識別子。
         clause_id: Option<String>,
     },
@@ -541,19 +574,37 @@ struct Draft {
     /// 予約範囲ごとの変更一覧。
     changes: Vec<DraftChange>,
 }
-/// 編集範囲に対して登録した検査の実行条件。
-#[derive(Serialize, Deserialize, Clone)]
-struct Check {
-    /// 作業コピーへの展開と検査一覧の表示を隠すかどうか。
+/// 保護するテストのパスと作業コピーでの表示設定。
+#[derive(Serialize, Deserialize, Clone, Debug)]
+struct TestRule {
+    /// 末尾の区切りを除いた相対パス。
+    path: String,
+    /// 編集権限のない作業コピーから隠すかどうか。
     #[serde(default)]
     hidden: bool,
-    /// 検査の識別子。
+}
+/// 登録と検索で同じ形式のテストパスを使う。
+fn norm_test_path(raw: &str) -> Result<String> {
+    let path = raw.strip_suffix('/').unwrap_or(raw);
+    files::valid_path(path)?;
+    Ok(path.to_owned())
+}
+/// 登録パス自身とその配下のファイルを対象にする。
+fn rule_matches(rule: &TestRule, path: &str) -> bool {
+    scope::path_matches_dir(&rule.path, path)
+}
+/// 検証時に実行するコマンドと適用条件。
+#[derive(Serialize, Deserialize, Clone, Debug)]
+struct Check {
+    /// 16進数6桁の検査識別子。
     id: String,
-    /// 検査の対象となる編集範囲。
-    scope: Scope,
-    /// 検証用コピー内のテストファイルの相対パス。
-    test_file: String,
-    /// 検査に使うコマンドと引数。
+    /// 適用範囲。空なら全作業に適用する。
+    #[serde(default)]
+    targets: Vec<Scope>,
+    /// 標準出力に必要な文字列。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expect: Option<String>,
+    /// 実行するコマンドと引数。
     command: Vec<String>,
 }
 
@@ -573,6 +624,9 @@ struct State {
     history: Vec<BaseEntry>,
     /// 作業単位の識別子と状態の対応表。
     clauses: BTreeMap<String, ClauseState>,
+    /// 小文字のパスをキーにした保護設定。
+    #[serde(default)]
+    tests: BTreeMap<String, TestRule>,
     /// 検査識別子と実行条件の対応表。
     checks: BTreeMap<String, Check>,
 }
@@ -833,7 +887,9 @@ impl Core {
     // 編集対象の指定を検査し、関数指定の場合は Base にその関数があることを確認する。
     fn validate(&self, s: &Scope) -> Result<()> {
         ensure!(
-            !self.ignore.excluded(&s.file, false, &self.base),
+            !self
+                .ignore
+                .excluded(s.file.trim_end_matches('/'), s.is_dir(), &self.base),
             "ignored path: {}",
             s.file
         );
@@ -846,9 +902,9 @@ impl Core {
             ensure!(
                 !self
                     .state
-                    .checks
+                    .tests
                     .values()
-                    .any(|c| whole(&c.test_file).conflicts(s) && !s.allows_protected_test()),
+                    .any(|rule| whole(&rule.path).conflicts(s) && !s.allows_protected_test()),
                 "protected test"
             );
             self.validate(s)?;
@@ -893,7 +949,9 @@ impl Core {
     ) -> Result<(Tree, Vec<DraftChange>)> {
         for scope in &h.scopes {
             ensure!(
-                !self.ignore.excluded(&scope.file, false, start),
+                !self
+                    .ignore
+                    .excluded(scope.file.trim_end_matches('/'), scope.is_dir(), start),
                 "reserved path now ignored: {}",
                 scope.file
             );
@@ -906,9 +964,9 @@ impl Core {
             if a == b {
                 continue;
             }
-            let scopes: Vec<_> = h.scopes.iter().filter(|s| &s.file == p).collect();
+            let scopes: Vec<_> = h.scopes.iter().filter(|s| s.matches_file(p)).collect();
             ensure!(!scopes.is_empty(), "outside scope: {p}");
-            scope::project_file(&scopes, a, b, &mut merged, &self.objects, &mut changes)?;
+            scope::project_file(p, &scopes, a, b, &mut merged, &self.objects, &mut changes)?;
         }
         files::validate_tree(&merged)?;
         Ok((merged, changes))
@@ -916,24 +974,24 @@ impl Core {
 
     /// 編集を許可されたテストを除き、開始時に存在する秘匿パスを集める。
     fn hidden_paths(&self, clause: &ClauseState, start: &Tree) -> BTreeSet<String> {
-        Self::hidden_for(&self.state.checks, clause, start)
+        Self::hidden_for(&self.state.tests, clause, start)
     }
-    /// 指定時点の検査設定から秘匿パスを判定する。
+    /// 指定時点の保護設定から秘匿パスを判定する。
     fn hidden_for(
-        checks: &BTreeMap<String, Check>,
+        tests: &BTreeMap<String, TestRule>,
         clause: &ClauseState,
         start: &Tree,
     ) -> BTreeSet<String> {
         start
             .keys()
             .filter(|p| {
-                checks
+                tests
                     .values()
-                    .any(|c| c.hidden && c.test_file.eq_ignore_ascii_case(p))
+                    .any(|rule| rule.hidden && rule_matches(rule, p))
                     && !clause
                         .scopes
                         .iter()
-                        .any(|s| s.kind == ScopeKind::Test && s.file.eq_ignore_ascii_case(p))
+                        .any(|s| s.kind == ScopeKind::Test && s.matches_file(p))
             })
             .cloned()
             .collect()
@@ -950,7 +1008,7 @@ impl Core {
         Ok(current)
     }
     /// 全作業の変更有無を先に検査し、表示状態が変わるファイルだけを同期する。
-    fn save_checks(&mut self, old: BTreeMap<String, Check>, invalidate: bool) -> Result<()> {
+    fn save_tests(&mut self, old: BTreeMap<String, TestRule>) -> Result<()> {
         let mut changes = Vec::new();
         for (id, c) in &self.state.clauses {
             if !matches!(c.status, Active { .. }) {
@@ -966,25 +1024,28 @@ impl Core {
             let disk = self.objects.scan(&work, false, &self.ignore, &start)?;
             for p in before.symmetric_difference(&after) {
                 let hide = after.contains(p);
-                if let Some(blob) = disk.get(p) {
-                    if !hide {
-                        continue;
-                    }
-                    ensure!(blob == &start[p], "modified test: {p}");
-                } else if hide {
-                    continue;
+                if hide {
+                    ensure!(disk.get(p) == Some(&start[p]), "modified test: {p}");
+                } else {
+                    ensure!(!disk.contains_key(p), "outside scope: {p}");
                 }
                 changes.push((work.clone(), p.clone(), start[p].clone(), hide));
             }
         }
-        if invalidate {
+        if !old.keys().eq(self.state.tests.keys()) {
             self.invalidate()
         }
         let mut done = 0;
         let result = (|| {
             for (work, p, blob, hide) in &changes {
                 if *hide {
-                    fs::remove_file(work.join(p))?
+                    let path = work.join(p);
+                    fs::remove_file(&path)?;
+                    for parent in path.ancestors().skip(1) {
+                        if parent == work || fs::remove_dir(parent).is_err() {
+                            break;
+                        }
+                    }
                 } else {
                     self.objects.restore(work, p, blob)?
                 }
@@ -1272,170 +1333,200 @@ impl Core {
         Ok(())
     }
 
-    /// 未取り込みの作業が新規テストファイルの作成を予約しているか調べる。
-    fn has_pending_test(&self, test: &str, skip: Option<&str>) -> bool {
-        self.state.clauses.iter().any(|(id, c)| {
-            skip != Some(id.as_str())
-                && !matches!(c.status, Merged { .. })
-                && c.scopes.iter().any(|s| {
-                    s.kind == ScopeKind::Test
-                        && s.symbol.is_none()
-                        && s.file.eq_ignore_ascii_case(test)
-                })
-        })
-    }
-
-    /// 予約とテストの整合性を確認して検査設定を登録する。
-    fn register(&mut self, c: Check) -> Result<()> {
-        self.validate(&c.scope)?;
-        let test = &c.test_file;
-        files::valid_path(test)?;
-        ensure!(
-            !self.ignore.excluded(test, false, &self.base),
-            "ignored path: {test}"
-        );
-        ensure!(
-            self.base.contains_key(test) || self.has_pending_test(test, None),
-            "test must exist in Base"
-        );
-        ensure!(
-            !self
-                .state
-                .clauses
-                .values()
-                .any(|v| !matches!(v.status, Merged { .. })
-                    && v.scopes
-                        .iter()
-                        .any(|s| whole(test).conflicts(s) && !s.allows_protected_test())),
-            "test already writable"
-        );
-        ensure!(
-            c.command.iter().skip(1).any(|v| v == test),
-            "pass the registered test path to the runner"
-        );
-        ensure!(
-            !self.state.checks.values().any(|o| o.id != c.id
-                && o.scope == c.scope
-                && o.test_file.to_lowercase() == test.to_lowercase()),
-            "test already registered"
-        );
-        let old = self.state.checks.clone();
-        self.state.checks.insert(c.id.clone(), c);
-        self.save_checks(old, true)
-    }
-    /// 検査の識別子と対象とコマンドを表示する。
-    fn print_check(c: &Check, reveal: bool) {
-        if c.hidden && !reveal {
-            println!("{} {} [hidden] [hidden]", c.id, c.scope);
-            return;
-        }
+    /// 登録パスと現在の表示状態を出力する。
+    fn print_test(rule: &TestRule) {
         println!(
-            "{} {} {} {}",
-            c.id,
-            c.scope,
-            c.test_file,
-            c.command.join(" ")
-        )
+            "{} {}",
+            rule.path,
+            if rule.hidden { "hidden" } else { "visible" }
+        );
     }
-    /// 検査情報を出力用に複製し、非公開の項目を取り除く。
-    fn check_json(c: &Check, reveal: bool) -> Value {
-        let mut v = json!(c);
-        if c.hidden && !reveal {
-            for key in ["test_file", "command"] {
-                v[key] = Value::Null
+    /// 指定したテストまたは登録済み全件の表示状態を切り替える。
+    fn visibility(&mut self, paths: Vec<String>, hidden: bool) -> Result<()> {
+        if paths.is_empty() {
+            for rule in self.state.tests.values_mut() {
+                rule.hidden = hidden;
             }
-        }
-        v
-    }
-    /// 指定した検査または全検査の公開状態を変更する。
-    fn visibility(&mut self, id: Option<String>, hidden: bool) -> Result<()> {
-        let old = self.state.checks.clone();
-        if let Some(id) = id {
-            self.state
-                .checks
-                .get_mut(&id)
-                .context("unknown check")?
-                .hidden = hidden;
         } else {
-            for c in self.state.checks.values_mut() {
-                c.hidden = hidden
+            for path in paths {
+                self.state
+                    .tests
+                    .get_mut(&norm_test_path(&path)?.to_lowercase())
+                    .context("unknown test")?
+                    .hidden = hidden;
             }
         }
-        self.save_checks(old, false)
+        Ok(())
     }
-    /// 検査の登録、一覧表示、更新、削除を実行する。
+    /// テスト保護の変更を稼働中の全作業に反映する。
+    fn tests_cmd(&mut self, cmd: TestCmd) -> Result<()> {
+        use TestCmd::*;
+        let old = self.state.tests.clone();
+        match cmd {
+            List => {
+                if self.json {
+                    return output(old.values().collect::<Vec<_>>());
+                }
+                for rule in old.values() {
+                    Self::print_test(rule)
+                }
+                return Ok(());
+            }
+            Show { path } => {
+                let rule = old
+                    .get(&norm_test_path(&path)?.to_lowercase())
+                    .context("unknown test")?;
+                let files: Vec<_> = self.base.keys().filter(|p| rule_matches(rule, p)).collect();
+                if self.json {
+                    return output(json!({"path":rule.path,"hidden":rule.hidden,"files":files}));
+                }
+                Self::print_test(rule);
+                for file in files {
+                    println!("{file}")
+                }
+                return Ok(());
+            }
+            Create { paths, hidden } => {
+                for raw in paths {
+                    let path = norm_test_path(&raw)?;
+                    let key = path.to_lowercase();
+                    ensure!(
+                        !self.state.tests.contains_key(&key),
+                        "test already registered"
+                    );
+                    ensure!(
+                        !self.ignore.excluded(&path, true, &self.base),
+                        "ignored path: {path}"
+                    );
+                    ensure!(
+                        !self
+                            .base
+                            .keys()
+                            .any(|file| key.starts_with(&format!("{}/", file.to_lowercase()))),
+                        "file exists at directory path"
+                    );
+                    let protected = whole(&path);
+                    ensure!(
+                        !self
+                            .state
+                            .clauses
+                            .values()
+                            .any(|c| !matches!(c.status, Merged { .. })
+                                && c.scopes
+                                    .iter()
+                                    .any(|s| !s.allows_protected_test() && protected.conflicts(s))),
+                        "test already writable"
+                    );
+                    self.state.tests.insert(key, TestRule { path, hidden });
+                }
+            }
+            Update { path, hidden } => self.visibility(vec![path], hidden)?,
+            Hide { paths } => self.visibility(paths, true)?,
+            Unhide { paths } => self.visibility(paths, false)?,
+            Delete { paths } => {
+                for path in paths {
+                    self.state
+                        .tests
+                        .remove(&norm_test_path(&path)?.to_lowercase())
+                        .context("unknown test")?;
+                }
+            }
+        }
+        self.save_tests(old)
+    }
+    /// 検査の適用条件と実行内容を一行で表示する。
+    fn print_check(c: &Check) {
+        let targets = if c.targets.is_empty() {
+            "*".to_owned()
+        } else {
+            c.targets
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        println!(
+            "{} targets={} expect={} -- {}",
+            c.id,
+            targets,
+            c.expect.as_deref().unwrap_or("none"),
+            c.command.join(" ")
+        );
+    }
+    /// 実行条件を検査し、変更前の承認を無効にする。
+    fn register(&mut self, c: Check) -> Result<()> {
+        ensure!(
+            c.command.first().is_some_and(|v| !v.is_empty()),
+            "empty command"
+        );
+        ensure!(
+            c.expect.as_ref().is_none_or(|v| !v.is_empty()),
+            "empty expect"
+        );
+        self.state.checks.insert(c.id.clone(), c);
+        self.invalidate();
+        self.save()
+    }
+    /// 検査コマンドの登録、参照、更新、削除を行う。
     fn checks_cmd(&mut self, cmd: CheckCmd) -> Result<()> {
         use CheckCmd::*;
+        let parse_targets = |target: Vec<String>| {
+            target
+                .iter()
+                .map(|raw| Scope::parse(raw))
+                .collect::<Result<Vec<_>>>()
+        };
         match cmd {
             Create {
                 target,
-                test,
-                hidden,
+                expect,
                 command,
             } => {
                 let id = fresh(self.state.checks.keys());
                 self.register(Check {
-                    hidden,
                     id: id.clone(),
-                    scope: Scope::parse(&target)?,
-                    test_file: test,
+                    targets: parse_targets(target)?,
+                    expect,
                     command,
                 })?;
                 self.print_id(&id);
             }
-            Hide { check_id } => self.visibility(check_id, true)?,
-            Unhide { check_id } => self.visibility(check_id, false)?,
-            List { reveal } => {
+            List => {
                 if self.json {
-                    return output(
-                        self.state
-                            .checks
-                            .values()
-                            .map(|c| Self::check_json(c, reveal))
-                            .collect::<Vec<_>>(),
-                    );
+                    return output(self.state.checks.values().collect::<Vec<_>>());
                 }
                 for c in self.state.checks.values() {
-                    Self::print_check(c, reveal)
+                    Self::print_check(c)
                 }
             }
-            Show { check_id, reveal } => {
+            Show { check_id } => {
                 valid_id(&check_id)?;
                 let c = self.state.checks.get(&check_id).context("unknown check")?;
                 if self.json {
-                    return output(Self::check_json(c, reveal));
+                    return output(c);
                 }
-                Self::print_check(c, reveal);
+                Self::print_check(c);
             }
             Update {
                 check_id,
                 target,
-                test,
-                hidden,
+                all_targets,
+                expect,
+                clear_expect,
                 command,
             } => {
                 valid_id(&check_id)?;
-                if target.is_none()
-                    && test.is_none()
-                    && command.is_empty()
-                    && let Some(hidden) = hidden
-                {
-                    return self.visibility(Some(check_id), hidden);
-                }
                 let mut c = self
                     .state
                     .checks
                     .get(&check_id)
                     .context("unknown check")?
                     .clone();
-                if let Some(hidden) = hidden {
-                    c.hidden = hidden
+                if all_targets || !target.is_empty() {
+                    c.targets = parse_targets(target)?;
                 }
-                if let Some(t) = target {
-                    c.scope = Scope::parse(&t)?;
-                }
-                if let Some(t) = test {
-                    c.test_file = t;
+                if clear_expect || expect.is_some() {
+                    c.expect = expect;
                 }
                 if !command.is_empty() {
                     c.command = command;
@@ -1452,13 +1543,13 @@ impl Core {
                             && c.criteria_checks.contains(&check_id)),
                     "referenced by clause criteria"
                 );
-                let old = self.state.checks.clone();
                 valid_id(&check_id)?;
                 self.state
                     .checks
                     .remove(&check_id)
                     .context("unknown check")?;
-                self.save_checks(old, true)?;
+                self.invalidate();
+                self.save()?;
             }
         }
         Ok(())
@@ -1653,18 +1744,6 @@ impl Core {
         if !args.is_empty() {
             ensure!(!matches!(status, Merged { .. }), "already merged");
             let scopes = self.parse_scopes(args)?;
-            for c in self.state.checks.values() {
-                if !self.base.contains_key(&c.test_file)
-                    && !self.has_pending_test(&c.test_file, Some(id))
-                {
-                    ensure!(
-                        scopes.iter().any(|s| s.kind == ScopeKind::Test
-                            && s.symbol.is_none()
-                            && s.file.eq_ignore_ascii_case(&c.test_file)),
-                        "referenced by check"
-                    );
-                }
-            }
             if matches!(status, Active { .. }) {
                 let blocked = self.conflict(id, &scopes).is_some();
                 self.stack(id, false, Some(scopes))?;
@@ -1995,13 +2074,6 @@ impl Core {
                     !self.state.clauses.values().any(|c| c.depends.contains(&id)),
                     "referenced by depends"
                 );
-                ensure!(
-                    !self.state.checks.values().any(|c| {
-                        !self.base.contains_key(&c.test_file)
-                            && !self.has_pending_test(&c.test_file, Some(&id))
-                    }),
-                    "referenced by check"
-                );
                 match self.clause(&id)?.status {
                     Stack => (),
                     Active { .. } => anyhow::bail!("use hub delete or hub stack first"),
@@ -2032,11 +2104,8 @@ impl Core {
             &c.scopes,
             &c.depends,
             &c.criteria_checks,
-            self.state
-                .checks
-                .values()
-                .map(|check| (&check.id, &check.scope, &check.test_file, &check.command))
-                .collect::<Vec<_>>(),
+            self.state.tests.keys().collect::<Vec<_>>(),
+            &self.state.checks,
             &self.ignore.patterns,
             tree,
         ))?))
@@ -2211,9 +2280,9 @@ impl Core {
                     .text(self.base.get(&file).context("unknown file")?)?;
                 let kind = if self
                     .state
-                    .checks
+                    .tests
                     .values()
-                    .any(|c| c.test_file.to_lowercase() == file.to_lowercase())
+                    .any(|rule| rule_matches(rule, &file))
                 {
                     ScopeKind::Test
                 } else {
@@ -2325,7 +2394,7 @@ impl Core {
                 }
             }
             Diff { clause_id } => self.diff(&self.candidate(&resolve(clause_id)?)?)?,
-            Verify { clause_id, reveal } => verify(self, &resolve(clause_id)?, reveal)?,
+            Verify { clause_id } => verify(self, &resolve(clause_id)?)?,
             Merge { clause_id, accept } => {
                 let id = resolve(clause_id)?;
                 self.merge(&id, &accept)?;
@@ -2348,19 +2417,17 @@ fn labels(c: &ClauseState) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
-/// 個別の一時コピーで全検査の終了状態、合格行、管理ファイルを確認する。
+/// 個別の一時コピーで終了状態、期待する出力、管理ファイルを確認する。
 fn run_checks(
     home: &Path,
     tree: &Tree,
     checks: &BTreeMap<String, Check>,
     ignore: &Ignore,
-    reveal: bool,
     json: bool,
     results: &mut Vec<Value>,
 ) -> Result<()> {
     let mut failed = false;
     for check in checks.values() {
-        let masked = check.hidden && !reveal;
         let dir = tempfile::tempdir()?;
         Objects(home.join("objects")).checkout(tree, dir.path())?;
         let mut cmd = Command::new(&check.command[0]);
@@ -2375,35 +2442,27 @@ fn run_checks(
                 cmd.env_remove(key);
             }
         }
-        let result = cmd.output().with_context(|| {
-            if masked {
-                format!("cannot run hidden ({})", check.id)
-            } else {
-                format!("cannot run {:?}", check.command)
-            }
-        })?;
+        let result = cmd
+            .output()
+            .with_context(|| format!("cannot run {:?}", check.command))?;
         let stdout = String::from_utf8_lossy(&result.stdout);
         let passed = result.status.success()
-            && stdout.lines().any(|line| line == "YAMATA_PASS")
+            && check
+                .expect
+                .as_ref()
+                .is_none_or(|exp| !exp.is_empty() && stdout.contains(exp))
             && Objects(home.join("objects")).scan(dir.path(), false, ignore, tree)? == *tree;
         let label = if passed { "PASS" } else { "FAIL" };
         if json {
-            let mut row = Core::check_json(check, reveal);
+            let mut row = json!(check);
             row["passed"] = json!(passed);
             if !passed {
                 row["stdout"] = json!(stdout);
                 row["stderr"] = json!(String::from_utf8_lossy(&result.stderr));
             }
             results.push(row);
-        } else if masked {
-            println!("{label} hidden ({})", check.id)
         } else {
-            println!(
-                "{label} {}#{} ({})",
-                check.scope.file,
-                check.scope.symbol.as_deref().unwrap_or("*"),
-                check.test_file
-            );
+            println!("{label} {} ({})", check.id, check.command[0]);
         }
         if !passed {
             if !json {
@@ -2414,34 +2473,29 @@ fn run_checks(
     }
     ensure!(
         !failed,
-        "check failed, no positive test result, or files changed during verification"
+        "check failed, expected output missing, or files changed during verification"
     );
 
     Ok(())
 }
-// 登録済みの全検査を個別のコピーで実行し、合格した候補の承認用識別子を記録する。
-fn verify(mut core: Core, n: &str, reveal: bool) -> Result<()> {
+/// 適用される検査に合格した候補の承認チケットを保存する。
+fn verify(mut core: Core, n: &str) -> Result<()> {
     let tree = core.candidate(n)?;
     ensure!(tree != core.base, "no changes");
     let hub = core.clause(n)?;
-    let checks = core.state.checks.clone();
+    let mut checks = core.state.checks.clone();
     core.ready(&hub.depends)?;
     for id in &hub.criteria_checks {
         ensure!(checks.contains_key(id), "unknown check: {id}")
     }
-    for s in &hub.scopes {
-        if !hub.criteria_checks.is_empty() && s.kind != ScopeKind::Fn {
-            continue;
-        }
-        ensure!(
-            s.checked(
-                checks.values().map(|c| (&c.scope, c.test_file.as_str())),
-                &core.base,
-                &core.objects
-            )?,
-            "no check for {s}"
-        );
-    }
+    checks.retain(|id, check| {
+        check.targets.is_empty()
+            || hub.criteria_checks.contains(id)
+            || check
+                .targets
+                .iter()
+                .any(|t| hub.scopes.iter().any(|s| t.same_or_overlapping_file(s)))
+    });
     let key = core.trees.put(&tree)?;
     let ticket = core.ticket(n, &key)?;
     let Active {
@@ -2463,7 +2517,7 @@ fn verify(mut core: Core, n: &str, reveal: bool) -> Result<()> {
     let json = core.json;
     drop(core);
     let mut results = vec![];
-    let result = run_checks(&home, &tree, &checks, &ignore, reveal, json, &mut results);
+    let result = run_checks(&home, &tree, &checks, &ignore, json, &mut results);
     let (lock, mut state) = Core::locked_state(&home)?;
     let Some(ClauseState {
         status: Active {
@@ -2826,12 +2880,14 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
         && matches!(
             &action,
             Action::Gc
-                | Action::Check(
-                    CheckCmd::Hide { .. }
-                        | CheckCmd::Unhide { .. }
-                        | CheckCmd::Update { .. }
-                        | CheckCmd::Delete { .. }
+                | Action::Test(
+                    TestCmd::Create { .. }
+                        | TestCmd::Update { .. }
+                        | TestCmd::Hide { .. }
+                        | TestCmd::Unhide { .. }
+                        | TestCmd::Delete { .. }
                 )
+                | Action::Check(CheckCmd::Update { .. } | CheckCmd::Delete { .. })
                 | Action::Finding(FindingCmd::Update { .. } | FindingCmd::Delete { .. })
                 | Action::Clause(
                     ClauseCmd::Update { .. }
@@ -2888,6 +2944,7 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
         }
         Action::Gc => core.gc(),
         Action::Base(cmd) => core.base_cmd(cmd),
+        Action::Test(cmd) => core.tests_cmd(cmd),
         Action::Check(cmd) => core.checks_cmd(cmd),
         Action::Clause(cmd) => core.clauses_cmd(cmd),
         Action::Hub(cmd) => core.hubs_cmd(cmd, inferred),

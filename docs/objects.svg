@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 584" width="1060" height="584" role="img" aria-labelledby="diagram-title diagram-desc">
   <title id="diagram-title">yhub のグローバル登録と Core 保存領域の構造</title>
-  <desc id="diagram-desc">グローバルの projects.json が元の Base フォルダと Core 保存先を対応付ける。Core は軽量な state.json で Base 履歴・元フォルダ source・5区分スコープ付き Clause（depends / criteria_checks 含む）・Check（hidden 切替含む）を一括確定し、clauses/*.toml、drafts/*.json、findings/*.toml、hubs/&lt;ID&gt;/、および不変の trees/&lt;SHA-256&gt;.json と objects/&lt;SHA-256&gt; に分離する。</desc>
+  <desc id="diagram-desc">グローバルの projects.json が元の Base フォルダと Core 保存先を対応付ける。Core は軽量な state.json で Base 履歴・元フォルダ source・5区分スコープ付き Clause（フォルダ一括・depends・criteria_checks 含む）・Tests（path / hidden）・Checks（targets / expect / command）を一括確定し、clauses/*.toml、drafts/*.json、findings/*.toml、hubs/&lt;ID&gt;/、および不変の trees/&lt;SHA-256&gt;.json と objects/&lt;SHA-256&gt; に分離する。</desc>
   <style>
     text { font-family: "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; font-size: 16px; fill: #233949 }
     .label { font-weight: bold; font-size: 20px }
@@ -23,21 +23,27 @@
   <text x="632" y="132" class="code" text-anchor="end">state.json / lock</text>
   <path class="line" d="M20 148H656"/>
 
-  <rect x="38" y="162" width="600" height="66" rx="8" fill="#e2f4ed"/>
-  <text x="54" y="190" class="label green">Base &amp; History</text>
-  <text x="252" y="190">承認済み構成・積層履歴・元フォルダ</text>
-  <text x="54" y="216" class="code green">source (base cd)</text>
-  <text x="620" y="216" class="code" text-anchor="end">revision / base: TreeID</text>
+  <rect x="38" y="160" width="600" height="64" rx="8" fill="#e2f4ed"/>
+  <text x="54" y="187" class="label green">Base &amp; History</text>
+  <text x="252" y="187">承認済み構成・積層履歴・元フォルダ</text>
+  <text x="54" y="213" class="code green">source (base cd)</text>
+  <text x="620" y="213" class="code" text-anchor="end">revision / base: TreeID</text>
 
-  <rect x="38" y="238" width="600" height="78" rx="8" fill="#eaf1fb"/>
-  <text x="54" y="266" class="label">Clauses</text>
-  <text x="215" y="266">stack / active / merged ＋ depends / criteria_checks</text>
-  <text x="54" y="298" class="code">doc: comment: fn: test: file:</text>
-  <text x="620" y="298" text-anchor="end" class="code">start / verifying: TreeID</text>
+  <rect x="38" y="232" width="600" height="74" rx="8" fill="#eaf1fb"/>
+  <text x="54" y="259" class="label">Clauses</text>
+  <text x="205" y="259">stack / active / merged ＋ depends / criteria_checks</text>
+  <text x="54" y="290" class="code">doc: comment: fn: test: file:（フォルダ / 対応）</text>
+  <text x="620" y="290" text-anchor="end" class="code">start / verifying</text>
 
-  <rect x="38" y="326" width="600" height="52" rx="8" fill="#f2f1fa"/>
-  <text x="54" y="358" class="label">Checks</text>
-  <text x="215" y="358" class="code">scope / test_file / hidden / command</text>
+  <rect x="38" y="314" width="294" height="66" rx="8" fill="#fdf2e9"/>
+  <text x="54" y="341" class="label">Tests</text>
+  <text x="135" y="341" class="sub">テスト保護・秘匿</text>
+  <text x="54" y="367" class="code">path / hidden</text>
+
+  <rect x="344" y="314" width="294" height="66" rx="8" fill="#f2f1fa"/>
+  <text x="360" y="341" class="label">Checks</text>
+  <text x="455" y="341" class="sub">任意の検証実行</text>
+  <text x="360" y="367" class="code">targets / expect / cmd</text>
 
   <rect x="20" y="412" width="150" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
   <text x="32" y="444" class="label">Clauses</text>
@@ -73,9 +79,9 @@
   <text x="758" y="286" class="code">hash: SHA-256</text>
   <text x="758" y="313" class="code">executable: bool</text>
 
-  <path d="M638 195H706M638 278H684V195" fill="none" stroke="#316887" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M704 188L717 195L704 202Z" fill="#316887"/>
-  <circle cx="684" cy="195" r="4" fill="#316887"/>
+  <path d="M638 192H706M638 269H684V192" fill="none" stroke="#316887" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M704 185L717 192L704 199Z" fill="#316887"/>
+  <circle cx="684" cy="192" r="4" fill="#316887"/>
 
   <path d="M800 332V428" stroke="#087965" stroke-width="3"/>
   <path d="M793 426L800 439L807 426Z" fill="#087965"/>

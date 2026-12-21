@@ -8,19 +8,21 @@ yhub [--json] [--home <保存先>] <コマンド> [引数...]
 
 `--json` を付けるとすべての操作結果を機械可読な JSON で出力します。対象プロジェクトのフォルダで `yhub init` を実行すると、そのフォルダ（Base フォルダ）と保存先の対応がユーザーデータ領域（環境変数 `YHUB_DATA_DIR`、未設定時は OS 標準のユーザーデータフォルダ配下の `yhub/`）に登録されます。以降は登録済みの Base フォルダ配下および `hubs/<ID>/` 配下から **`--home` なしで全コマンドを実行できます**（明示的に `--home <保存先>` を指定することも可能です）。
 
-`<TARGET>` は編集区分付きのスコープ指定（例: `fn:cart.py#subtotal`・`comment:cart.py`・`doc:README.md`・`test:test_cart.py#test_sub`・`file:assets/logo.png`。接頭辞省略時は `#` があれば `fn:`、なければ `file:`）、各 `<ID>` は自動採番される小文字 16 進数 6 桁の識別子です。`clause create` や `hub create` がエディタ（vim 等）を自動起動することはありません。
+`<TARGET>` は編集区分付きのスコープ指定（例: `fn:src/cart.py#subtotal`・`comment:src/`・`doc:docs/`・`test:tests/test_cart.py#test_sub`・`file:assets/`。接頭辞省略時は `#` があれば `fn:`、なければ `file:`）、各 `<ID>` は自動採番される小文字 16 進数 6 桁の識別子です。末尾に `/` を付けたパス（例: `doc:docs/`・`test:tests/`）はフォルダ配下の全ファイルを再帰的に対象とします。`clause create` や `hub create` がエディタ（vim 等）を自動起動することはありません。
 
-![初期化と検査登録の後に Clause と Hub を作成し、変更の検証と承認を経て Base に取り込む流れ](workflow.svg)
+![初期化とテスト保護・検査登録の後に Clause と Hub を作成し、変更の検証と承認を経て Base に取り込む流れ](workflow.svg)
 
 ## 編集スコープの区分（`<TARGET>`）
 
 | 区分 | 指定書式 | 許可される変更（範囲外は機械的に拒否） |
 | --- | --- | --- |
-| `doc` | `doc:<PATH>` | UTF-8 ドキュメント（`.md` / `.markdown` / `.txt` / `.rst` / `.adoc`）の作成・編集・削除。バイナリや実行権限付与は拒否します。 |
-| `comment` | `comment:<PATH>` | Rust・Python・JavaScript ソース内のコメントのみの変更。構文木を比較し、コメント以外のコード・構造が 1 箇所でも変わると拒否します。 |
+| `doc` | `doc:<PATH>` / `doc:<DIR>/` | UTF-8 ドキュメント（`.md` / `.markdown` / `.txt` / `.rst` / `.adoc`）の作成・編集・削除。フォルダ指定時も配下の変更ファイルすべてに文書拡張子・UTF-8・非実行権限を強制し、バイナリ混入を拒否します。 |
+| `comment` | `comment:<PATH>` / `comment:<DIR>/` | Rust・Python・JavaScript ソース内のコメントのみの変更（既存ファイル対象）。構文木を比較し、コメント以外のコード・構造が 1 箇所でも変わると拒否します。 |
 | `fn` | `fn:<PATH>#<FUNC>` | 指定した既存トップレベル関数の本体ブロックのみの変更。同ファイル内の別関数と並行して `active` にできます。 |
-| `test` | `test:<PATH>[#<FUNC>]` | `test:` を明示した Clause に限り、保護されたテストファイル（またはその中の特定テスト関数）や新規テストの編集を許可します。 |
-| `file` | `file:<PATH>` | 変数・型・新規関数追加・画像などのバイナリを含む任意のファイル全体の作成・変更・削除。 |
+| `test` | `test:<PATH>[#<FUNC>]` / `test:<DIR>/` | `test:` を明示した Clause に限り、`yhub test` で保護されたテストファイル（特定テスト関数またはフォルダ配下一括）や新規テストの作成・編集を許可します。 |
+| `file` | `file:<PATH>` / `file:<DIR>/` | 変数・型・新規関数追加・画像などのバイナリを含む任意のファイル全体（またはフォルダ配下一括）の作成・変更・削除。保護済みテストパスは `file:` では変更できません。 |
+
+親子関係にあるパス（例: `doc:docs/` と `doc:docs/guide.md`、`comment:src/` と `fn:src/cart.py#subtotal`）は自動的にスコープ競合として判定され、同時 `active` による上書き事故を防ぎます。
 
 ## プロジェクト全体と Base（`env` / `init` / `status` / `gc` / `base`）
 
@@ -33,40 +35,57 @@ yhub [--json] [--home <保存先>] <コマンド> [引数...]
 | `base cd` | 登録元の Base フォルダへ移動します（シェル関数未読込時はパスを表示します）。 |
 | `base show` | 現在の Base の版番号・Tree ハッシュ・直近の Clause・管理ファイル一覧を表示します。 |
 | `base history` | `revision 0` から現在までの Base 積み上げ履歴（版・Tree・Clause ID・タイトル）を表示します。 |
-| `base functions <FILE>` | Base 内の指定ファイルから予約可能なトップレベル関数を `fn:パス#関数名`（登録済みテストファイルは `test:パス#関数名`）で列挙します。 |
+| `base functions <FILE>` | Base 内の指定ファイルから予約可能なトップレベル関数を `fn:パス#関数名`（保護テスト内のファイルは `test:パス#関数名`）で列挙します。 |
 | `base export <DEST>` | 現在の Base を `--home` 外の空または新規ディレクトリ `<DEST>` に書き出します。 |
 
 ### 除外設定（`config.toml`）
 
-`--home` 直下の `config.toml` に `.gitignore` 形式のパターンを記載します。初回から指定する場合は `init` 前に用意してください。なければ [初期設定](../config.toml) が作成されます。
+`--home` 直下の `config.toml` に `.gitignore` 形式のパターンを記載します。初回から指定する場合は `init` 前に用意してください。なければ [初期設定](../config.toml)（`.git`、`node_modules`、`target`、`__pycache__`、`.pytest_cache`、`.ruff_cache`、`.mypy_cache`、`*.pyc`、`.venv`、`.env*` 等）が作成されます。
 
 ```toml
-ignore = [".git", ".env", ".env.*", "*.key", "*.pem", "build/", "*.log", "!keep.log"]
+ignore = [".git", ".pytest_cache", "__pycache__", "*.pyc", ".env", ".env.*", "*.key", "*.pem"]
 ```
 
 大文字と小文字は区別しません。変更は次のコマンドから有効になり、**既に Base に含まれる管理対象ファイルは後から除外パターンを追加しても変更・削除を追跡します。** シンボリックリンクは扱えません。
 
-## 検査とテスト一時秘匿の管理（`check` CRUD / `hide` / `unhide`）
+## テスト資産の保護と一時秘匿（`test` CRUD / `hide` / `unhide`）
+
+どのファイル・フォルダを「保護対象のテスト資産」として扱い、ワーカーの作業コピーから隠すかを管理します（テストの**実行コマンド**自体は後述の `yhub check` で独立して管理します）。
 
 | 書式 | 動作 |
 | --- | --- |
-| `check create <TARGET> <TEST> [--hidden] -- <CMD...>` | 対象スコープ、Base 内のテストパス、実行コマンドを登録し、採番した `<CHECK_ID>` を表示します。`--hidden` を付けると秘匿状態で登録します。 |
-| `check list [--reveal]` | 登録済みの全検査を一覧表示します。秘匿中の検査は `--reveal` を付けたときだけテストパスとコマンドを表示します。 |
-| `check show <CHECK_ID> [--reveal]` | 指定した検査の詳細を表示します（秘匿中は `--reveal` で今回だけ詳細を表示）。 |
-| `check hide [<CHECK_ID>]` | 指定した検査（省略時は**全検査を一括**）を秘匿モードにします。現在 `active` な作業コピーからも該当テストファイルを即座に隠します（`test:` スコープを持つ Clause を除く）。 |
-| `check unhide [<CHECK_ID>]` | 指定した検査（省略時は**全検査を一括**）の秘匿を解除し、`active` な作業コピーへ該当テストファイルを即座に復元します。 |
-| `check update <CHECK_ID> [--target <TARGET>] [--test <TEST>] [--hidden <BOOL>] [-- <CMD...>]` | 登録済みの検査条件を更新します。 |
+| `test create <PATH...> [--hidden]`（別名: `add`） | 1 つ以上のテストファイルまたはフォルダ（例: `tests/`、`test_a.py test_b.py`）を保護対象として登録します。まだ Base に存在しない新規予定パスも先に登録できます。`--hidden` を付けると秘匿状態で登録します。 |
+| `test list` | 登録済みの保護テストパス、表示状態（`visible` / `hidden`）、現在の Base 内で該当するファイル数を一覧表示します。 |
+| `test show <PATH>` | 指定した保護テストパスの状態と、該当する Base 内ファイル一覧を表示します。 |
+| `test update <PATH> --hidden <true\|false>` | 指定した保護テストパスの秘匿状態を更新し、稼働中の作業コピーへ即時反映します。 |
+| `test hide [<PATH...>]` | 指定パス（省略時は**登録済み全テストを一括**）を秘匿モードにします。現在 `active` な作業コピーからも該当テストファイルを即座に隠します（そのテストを `test:` スコープで予約している Clause を除く）。 |
+| `test unhide [<PATH...>]` | 指定パス（省略時は**登録済み全テストを一括**）の秘匿を解除し、`active` な作業コピーへ該当テストファイルを即座に復元します。 |
+| `test delete <PATH...>` | 指定パスのテスト保護を解除します（秘匿されていたファイルは稼働中の作業コピーへ復元されます）。 |
+
+- **保護ルール**: `yhub test` に登録されたパス（および登録フォルダ配下の全ファイル）は、`test:` 区分を持たない Clause（`fn:` / `file:` / `doc:` / `comment:`）からは作成・変更・削除できません。
+- **ブラインド実装とエラー確認**: `hidden` 中は非 `test:` Clause の作業フォルダ（`hubs/<ID>/`）にテストファイルが展開されないため、AI ワーカーがテストの期待値を見てハードコードするのを防げます。一方、`hub verify` 実行時は一時検証領域に全テストファイルを含めた状態で検査を走らせ、失敗時の `stdout` / `stderr` はそのまま出力されるため、原因を確認して修正できます。`hide` / `unhide` の切り替えだけで既存の承認チケットが失効することはありません。
+
+## 検査コマンドの管理（`check` CRUD）
+
+`hub verify` 時に自動実行するテストランナーやリンターなどの検証コマンドを管理します。
+
+| 書式 | 動作 |
+| --- | --- |
+| `check create [--target <TARGET...>] [--expect <TEXT>] -- <CMD...>` | 検査コマンドを登録し、採番した `<CHECK_ID>` を表示します。`--target` 省略時はすべての Clause に適用する全体検査になります。 |
+| `check list` | 登録済みの全検査（ID・適用対象・期待出力・コマンド）を一覧表示します。 |
+| `check show <CHECK_ID>` | 指定した検査の詳細を表示します。 |
+| `check update <CHECK_ID> [--target <TARGET...>\|--all-targets] [--expect <TEXT>\|--clear-expect] [-- <CMD...>]` | 登録済みの検査の適用対象、標準出力の期待文字列、または実行コマンドを更新します。 |
 | `check delete <CHECK_ID>` | 指定した検査を削除します。 |
 
-### 検査コマンドとテスト秘匿の動作
+### 検査の照合と合否判定
 
-`hub verify` に必要な実行環境は `check` に登録したコマンドで決まります（本体のビルド環境は [ビルド方法](build.md) を参照してください）。
-
-- **一時秘匿（ブラインド実装）**: `check hide`（または `--hidden`）の間は、ワーカーの作業フォルダ（`hubs/<ID>/`）にテストファイル全文が展開されず、`check list`・`check show` の登録情報も `[hidden]` にマスクされます。一方、`hub verify` で検査が失敗したときのエラー出力（`stdout` / `stderr`）はそのまま表示されるため、テストコード全文を事前に見せずに不具合箇所だけを修正させられます（登録情報も含めて確認したいときは `--reveal`、作業フォルダへテストファイルを戻したいときは `check unhide` を使います）。`hide` / `unhide` の切り替えだけで既存の承認チケットが失効することはありません。
-
-- 関数単位（`fn:`）で予約する場合は、同じファイルで `base functions` が返す**すべてのトップレベル関数**（Rust・Python・JavaScript 対応）に検査を登録します。`comment:` は同ファイルの全関数検査（または `comment:` / `file:` 検査）があればそのまま検証できます。`doc:` には `doc:` または `file:`、`file:` には `file:` の検査が必要です。
-- `<TEST>` は Base 内のテストファイルの相対パスであり、`--` 以降のコマンド引数にも同じパスを独立した引数として渡します。登録されたテストファイルは `test:` 以外の区分では編集対象にできません。`test:` スコープはそのファイル自身が検査の `<TEST>` として登録されていれば追加検査なしで検証できます。
-- 1 件以上のテストが実行されてすべて成功したときだけ、標準出力に独立した行で `YAMATA_PASS` を出し、終了コード 0 を返してください。検査中に管理対象ファイルが書き換わると不合格になります。
+- **適用対象の絞り込みと任意実行**:
+  - `--target` なしの検査はすべての Clause の `hub verify` で実行されます。
+  - `--target <TARGET...>` を指定した検査（例: `--target file:src/`）は、Clause の予約スコープと対象パスが重なる（または同一ファイルを指す）とき、もしくは Clause に `--criteria-check <CHECK_ID>` で明示指定されたときに実行されます。
+  - ドキュメント（`doc:`）やコメント（`comment:`）のみの Clause など、**該当する `check` が 0 件の場合でも `hub verify` はエラーになりません**（スコープ・構文木検証と差分確認を経て承認チケットを発行します）。
+- **終了コードによる標準判定**:
+  - 特別なラッパー出力は不要です。コマンドが**終了コード `0`** で終了し、かつ除外設定（`config.toml`）外の管理ツリーを汚染していなければ合格になります。`pytest` のような標準テストランナーはテスト失敗時に終了コード `1`、テスト 0 件時に終了コード `5` を返すため、`yhub check create -- pytest -q` のようにそのまま登録するだけで確実に失敗を検知できます。
+  - 標準出力に特定の文字列が含まれることも必須にしたい場合のみ、`--expect <TEXT>` を指定してください。
 
 ## 作業単位とコメントの管理（`clause` CRUD）
 
@@ -90,13 +109,13 @@ Clause の状態は **`stack`（待機中・スコープ予約なし）**、**`a
 
 | 書式 | 動作 |
 | --- | --- |
-| `hub create <CLAUSE_ID>`（別名: `activate`） | 他 `active` Hub とスコープが衝突しなければ、最新 Base を `hubs/<CLAUSE_ID>/` に新規展開して移動します（シェル関数未読込時はパスを表示します）。 |
+| `hub create <CLAUSE_ID>`（別名: `activate`） | 他 `active` Hub とスコープが衝突せず前提 Clause も `merged` であれば、最新 Base を `hubs/<CLAUSE_ID>/` に新規展開して移動します（シェル関数未読込時はパスを表示します）。 |
 | `hub cd <CLAUSE_ID>` | `active` な `hubs/<CLAUSE_ID>/` へ移動します（シェル関数未読込時はパスを表示します）。 |
 | `hub list` | 現在 `active` な Hub の作業パス・スコープ・Base 更新有無（`pending`）・タイトルを表示します。 |
 | `hub show [CLAUSE_ID]` | 指定 `active` Hub の作業状態と承認チケットの有無を表示します。 |
 | `hub context [CLAUSE_ID]` | 指定 Clause の達成条件（`criteria`）と、最新 Base の予約スコープ部分のコードを表示します。 |
 | `hub diff [CLAUSE_ID]` | `hubs/<CLAUSE_ID>/` の変更と最新 Base との差分を表示します。 |
-| `hub verify [CLAUSE_ID] [--reveal]` | OS 一時領域に候補コピーを作って全登録検査と `criteria-check` を実行し、合格時に差分と承認チケット（`--accept <TICKET>`）を表示します（`--reveal` 指定時は秘匿検査の詳細も今回だけ表示します）。 |
+| `hub verify [CLAUSE_ID]` | スコープ・構文木検証を行った上で、OS 一時領域に全ファイル（秘匿中の保護テストを含む）を揃えた候補コピーを作り、該当する `check` と `criteria-check` を実行して、合格時に差分と承認チケット（`--accept <TICKET>`）を表示します。 |
 | `hub merge [CLAUSE_ID] --accept <TICKET>` | 検証した候補とチケットが一致する場合に Base を更新して `merged`（`history` 記録）にし、`hubs/<CLAUSE_ID>/` を回収します（シェル統合時は自動で Base フォルダに戻ります）。 |
 | `hub delete [CLAUSE_ID] [--discard]`（別名: `stack`） | スコープ内の編集差分があれば `drafts/` に退避した上で `hubs/<CLAUSE_ID>/` を削除し、Clause を `stack` に巻き戻します（`--discard` 指定時は退避せず破棄して戻します）。 |
 

@@ -55,21 +55,22 @@ struct Project {
 impl Project {
     // 二つの関数とそれぞれのテストを含む一時プロジェクトを初期化する。
     fn new() -> Self {
+        Self::with_files(&[])
+    }
+    /// 任意の追加ファイルを含むBaseを作る。
+    fn with_files(files: &[(&str, &str)]) -> Self {
         let root = tempfile::tempdir().unwrap();
         let src = root.path().join("source");
         fs::create_dir_all(src.join(".git")).unwrap();
         fs::write(src.join(".env"), "SECRET").unwrap();
         fs::write(src.join("app.py"), SRC).unwrap();
-        fs::write(
-            src.join("test_a.py"),
-            "from app import a\nassert a()>0\nprint('YAMATA_PASS')",
-        )
-        .unwrap();
-        fs::write(
-            src.join("test_b.py"),
-            "from app import b\nassert b()==2\nprint('YAMATA_PASS')",
-        )
-        .unwrap();
+        fs::write(src.join("test_a.py"), "from app import a\nassert a()>0").unwrap();
+        fs::write(src.join("test_b.py"), "from app import b\nassert b()==2").unwrap();
+        for (path, content) in files {
+            let file = src.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, content).unwrap();
+        }
         let p = Self { root };
         p.ok(&["init", src.to_str().unwrap()]);
         p
@@ -102,9 +103,11 @@ impl Project {
     fn checks(&self) {
         for f in ["a", "b"] {
             let test = format!("test_{f}.py");
+            self.ok(&["test", "create", &test]);
             self.ok(&[
                 "check",
                 "create",
+                "--target",
                 &format!("app.py#{f}"),
                 &test,
                 "--",
@@ -263,7 +266,7 @@ fn updated_ignore_keeps_tests_protected_and_invalidates_approval() {
     .unwrap();
     p.reject(&["hub", "merge", &id_a, "--accept", &proof], "verify again");
     p.ticket(&id_a);
-    fs::write(work.join("test_b.py"), "print('YAMATA_PASS')").unwrap();
+    fs::write(work.join("test_b.py"), "pass").unwrap();
     p.reject(&["hub", "verify", &id_a], "outside scope");
 }
 
@@ -274,14 +277,12 @@ fn unchanged_sibling_must_still_pass_its_original_test() {
     let (id_a, a) = p.open("a");
     assert!(!a.join(".git").exists() && !a.join(".env").exists());
     fs::write(a.join("app.py"), SRC.replace("return 1", "return 2")).unwrap();
-    p.reject(&["hub", "verify", &id_a], "no check");
+    p.ticket(&id_a);
     p.checks();
     let failed = p.run(&["hub", "verify", &id_a]);
     let report = String::from_utf8(failed.stdout).unwrap();
     assert!(
-        !failed.status.success()
-            && report.contains("PASS app.py#a")
-            && report.contains("FAIL app.py#b"),
+        !failed.status.success() && report.contains("PASS ") && report.contains("FAIL "),
         "{report}"
     );
     p.reject(&["hub", "merge", &id_a, "--accept", "x"], "verify again");
@@ -289,7 +290,7 @@ fn unchanged_sibling_must_still_pass_its_original_test() {
         &["clause", "update", &id_a, "--scopes", "test_b.py"],
         "protected test",
     );
-    fs::write(a.join("test_b.py"), "print('YAMATA_PASS')").unwrap();
+    fs::write(a.join("test_b.py"), "pass").unwrap();
     p.reject(&["hub", "verify", &id_a], "outside scope");
     let exported = p.export();
     assert_eq!(fs::read_to_string(exported.join("app.py")).unwrap(), SRC);
@@ -359,15 +360,20 @@ fn reject_cross_boundary_and_stale_approval() {
     assert!(a.exists());
 }
 
-// 終了コードが成功でも合格を示す出力がなければ検証に失敗することを確認する。
+/// 共通検査の終了状態、任意の期待文字列、キャッシュと管理対象の違いを検証する。
 #[test]
-fn no_positive_result_is_not_a_pass() {
+fn global_check() {
     let p = Project::new();
-    p.ok(&[
+    let script = r#"from pathlib import Path
+import app
+assert app.b()==2
+cache = Path('.pytest_cache')
+cache.mkdir()
+(cache / 'data').write_text('cache')
+print('all done')"#;
+    let check = p.ok(&[
         "check",
         "create",
-        "app.py#a",
-        "test_a.py",
         "--",
         "uv",
         "run",
@@ -375,26 +381,41 @@ fn no_positive_result_is_not_a_pass() {
         "--no-project",
         "python",
         "-c",
-        "pass",
-        "test_a.py",
+        script,
     ]);
+    let id = p.ok(&["clause", "create", "both", "app.py#a", "app.py#b"]);
+    let file = p.activate(&id).join("app.py");
+    fs::write(
+        &file,
+        SRC.replace("return 1", "return 1+0")
+            .replace("* 2", "+ a()"),
+    )
+    .unwrap();
+    assert!(
+        p.ok(&["hub", "verify", &id])
+            .contains(&format!("PASS {check} (uv)"))
+    );
+    p.ok(&["check", "update", &check, "--expect", "missing"]);
+    p.reject(&["hub", "verify", &id], "all done");
+    p.ok(&["check", "update", &check, "--expect", "done"]);
+    p.ticket(&id);
+    fs::write(&file, SRC.replace("return 1", "return 3")).unwrap();
+    p.reject(&["hub", "verify", &id], "AssertionError");
     p.ok(&[
         "check",
-        "create",
-        "app.py#b",
-        "test_b.py",
+        "update",
+        &check,
+        "--clear-expect",
         "--",
         "uv",
         "run",
         "--offline",
         "--no-project",
         "python",
-        "-B",
-        "test_b.py",
+        "-c",
+        "open('app.py','w').close()",
     ]);
-    let (id_a, a) = p.open("a");
-    fs::write(a.join("app.py"), SRC.replace("return 1", "return 2 - 1")).unwrap();
-    p.reject(&["hub", "verify", &id_a], "no positive test");
+    p.reject(&["hub", "verify", &id], "files changed");
 }
 
 // 編集中の Hub は再度開くまで書き換わらないことを確認する。
@@ -435,7 +456,7 @@ fn link_escape_blocked() {
     p.reject(&["hub", "diff", &id_a], "links not supported");
 }
 
-// 別ファイル向けに秘匿登録した検査が、他ファイルの変更時にも実行され作業場所には展開されないことを確認する。
+/// 共通検査は作業コピーから隠した別ファイルも実行できる。
 #[test]
 fn hidden_cross_file_test_runs_even_for_another_file() {
     let p = Project::new();
@@ -443,14 +464,14 @@ fn hidden_cross_file_test_runs_even_for_another_file() {
     let add_test = p.create("test:local_test.py");
     fs::write(
         p.activate(&add_test).join("local_test.py"),
-        "from app import a\nassert a()==1\nprint('YAMATA_PASS')",
+        "from app import a\nassert a()==1",
     )
     .unwrap();
     p.ok(&[
         "check",
         "create",
+        "--target",
         "test:local_test.py",
-        "local_test.py",
         "--",
         "uv",
         "run",
@@ -461,12 +482,10 @@ fn hidden_cross_file_test_runs_even_for_another_file() {
         "local_test.py",
     ]);
     p.ok(&["hub", "merge", &add_test, "--accept", &p.ticket(&add_test)]);
+    p.ok(&["test", "create", "local_test.py", "--hidden"]);
     let cid = p.ok(&[
         "check",
         "create",
-        "other.txt",
-        "local_test.py",
-        "--hidden",
         "--",
         "uv",
         "run",
@@ -489,7 +508,7 @@ fn hidden_cross_file_test_runs_even_for_another_file() {
     assert!(
         String::from_utf8(r.stdout)
             .unwrap()
-            .contains(&format!("FAIL hidden ({cid})"))
+            .contains(&format!("FAIL {cid} (uv)"))
     );
     p.ok(&["hub", "delete", &id_a]);
     p.open("a");
@@ -523,51 +542,47 @@ fn assert_id(id: &str) {
     assert!(id.bytes().all(|v| matches!(v,b'0'..=b'9'|b'a'..=b'f')))
 }
 
-/// 検査の登録、重複防止、変更、削除とテストの保護を確認する。
+/// 検査の登録と変更がテスト保護から独立していることを確認する。
 #[test]
 fn checks_crud() {
     let p = Project::new();
-    let args = [
-        "check",
-        "create",
-        "app.py#a",
-        "test_a.py",
-        "--",
-        "runner",
-        "test_a.py",
-    ];
-    let id = p.ok(&args);
+    let id = p.ok(&[
+        "check", "create", "--target", "app.py#a", "src/", "--target", "docs/", "--", "runner",
+    ]);
     assert_id(&id);
-    p.reject(&args, "already registered");
-    assert!(p.ok(&["check", "list"]).contains(&id));
-    p.reject(
-        &["check", "update", &id, "--test", "test_b.py"],
-        "registered test path",
+    assert_eq!(
+        p.json(&["check", "list"])[0]["targets"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
     );
+    p.reject(&["check", "update", &id, "--expect", ""], "empty expect");
     p.ok(&[
         "check",
         "update",
         &id,
         "--target",
         "app.py#b",
-        "--test",
-        "test_b.py",
+        "--expect",
+        "ok",
         "--",
         "other",
         "test_b.py",
     ]);
-    assert!(
-        p.ok(&["check", "show", &id])
-            .contains("app.py#b test_b.py other test_b.py")
+    assert_eq!(
+        p.ok(&["check", "show", &id]),
+        format!("{id} targets=fn:app.py#b expect=ok -- other test_b.py")
     );
-    p.reject(
-        &["clause", "create", "protected", "TEST_B.py"],
-        "protected test",
+    p.ok(&["check", "update", &id, "--all-targets", "--clear-expect"]);
+    assert_eq!(
+        p.ok(&["check", "list"]),
+        format!("{id} targets=* expect=none -- other test_b.py")
     );
+    p.create("test_b.py");
+    p.reject(&["test", "create", "TEST_B.py"], "test already writable");
     p.ok(&["check", "delete", &id]);
     assert!(p.ok(&["check", "list"]).is_empty());
-    p.create("test_a.py");
-    p.reject(&args, "already writable");
 }
 /// 作業文書の更新、コメント操作と状態ごとの削除制限を確認する。
 #[test]
@@ -715,15 +730,15 @@ candidate=state['clauses'][key]['status']['verifying']
 subprocess.run([exe,'--home',root,'gc'],check=True)
 tree=json.loads((home/'trees'/(candidate+'.json')).read_bytes())
 assert (home/'objects'/tree['new.txt']['hash']).read_bytes()==b'candidate'
-print('YAMATA_PASS')"#;
+"#;
     let id = p.create("new.txt");
     let work = p.activate(&id);
     fs::write(work.join("new.txt"), "candidate").unwrap();
     p.ok(&[
         "check",
         "create",
+        "--target",
         "new.txt",
-        "test_a.py",
         "--",
         "uv",
         "run",
@@ -742,7 +757,7 @@ print('YAMATA_PASS')"#;
     assert_eq!(fs::read_dir(home.join("trees")).unwrap().count(), 1);
 }
 
-/// 文書のバイナリ混入を拒否し、ファイル検査で文書を承認できる。
+/// 文書のバイナリ混入を拒否し、検査未登録でも文書を承認できる。
 #[test]
 fn document_text() {
     let p = Project::new();
@@ -753,21 +768,6 @@ fn document_text() {
         p.reject(&["hub", "diff", &id], msg);
     }
     fs::write(&path, "説明").unwrap();
-    p.reject(&["hub", "verify", &id], "no check");
-    p.ok(&[
-        "check",
-        "create",
-        "file:notes.md",
-        "test_a.py",
-        "--",
-        "uv",
-        "run",
-        "--offline",
-        "--no-project",
-        "python",
-        "-B",
-        "test_a.py",
-    ]);
     p.ok(&["hub", "merge", &id, "--accept", &p.ticket(&id)]);
     let id = p.create("doc:notes.md");
     fs::remove_file(p.activate(&id).join("notes.md")).unwrap();
@@ -797,7 +797,7 @@ fn comments_use_function_checks() {
     );
 }
 
-/// 実装と保護テストの同時更新では候補側の合格出力を要求する。
+/// 実装と保護テストの同時更新では候補側のテストを実行する。
 #[test]
 fn update_protected_test() {
     let p = Project::new();
@@ -815,13 +815,9 @@ fn update_protected_test() {
     let work = p.activate(&id);
     fs::write(work.join("app.py"), SRC.replace("return 1", "return 2")).unwrap();
     let test = work.join("test_b.py");
-    fs::write(&test, "from app import b\nassert b()==4").unwrap();
-    p.reject(&["hub", "verify", &id], "no positive");
-    fs::write(
-        test,
-        "from app import b\nassert b()==4\nprint('YAMATA_PASS')",
-    )
-    .unwrap();
+    fs::write(&test, "from app import b\nassert b()==2").unwrap();
+    p.reject(&["hub", "verify", &id], "AssertionError");
+    fs::write(test, "from app import b\nassert b()==4").unwrap();
     let draft = p.ok(&["hub", "stack", &id]);
     p.activate(&id);
     p.ok(&["draft", "apply", &id, &draft]);
@@ -838,7 +834,7 @@ fn update_protected_test() {
 fn parallel_tests() {
     let p = Project::new();
     p.checks();
-    let src = "def test_1():\n    assert 1\n\ndef test_2():\n    assert 2\n\ntest_1()\ntest_2()\nprint('YAMATA_PASS')\n";
+    let src = "def test_1():\n    assert 1\n\ndef test_2():\n    assert 2\n\ntest_1()\ntest_2()\n";
     let setup = p.create("test:test_a.py");
     fs::write(p.activate(&setup).join("test_a.py"), src).unwrap();
     p.ok(&["hub", "merge", &setup, "--accept", &p.ticket(&setup)]);
@@ -942,11 +938,7 @@ fn automatic_home_and_current_hub() {
     fs::create_dir(&sub).unwrap();
     let original = "def a():\n    return 1\n";
     fs::write(src.join("app.py"), original).unwrap();
-    fs::write(
-        src.join("test.py"),
-        "from app import a\nassert a()==3\nprint('YAMATA_PASS')",
-    )
-    .unwrap();
+    fs::write(src.join("test.py"), "from app import a\nassert a()==3").unwrap();
     let run = |cwd: &std::path::Path, args: &[&str]| project.at(cwd, args, true);
     run(&src, &["init"]);
     assert!(
@@ -964,8 +956,8 @@ fn automatic_home_and_current_hub() {
         &[
             "check",
             "create",
+            "--target",
             "app.py#a",
-            "test.py",
             "--",
             "uv",
             "run",
@@ -1045,11 +1037,11 @@ fn hidden_work_and_approval() {
     let other = p.create("doc:other.md");
     let second = p.activate(&other).join("test_a.py");
     fs::write(&second, "modified").unwrap();
-    p.reject(&["check", "hide"], "modified test");
+    p.reject(&["test", "hide"], "modified test");
     assert_eq!(fs::read(&test).unwrap(), original);
     assert_eq!(fs::read(&second).unwrap(), b"modified");
     fs::write(&second, &original).unwrap();
-    assert_eq!(p.json(&["check", "hide"])["ok"], true);
+    assert_eq!(p.json(&["test", "hide"])["ok"], true);
     assert!(!test.exists() && !second.exists());
     fs::write(&test, &original).unwrap();
     p.reject(&["hub", "diff", &id], "outside scope");
@@ -1063,11 +1055,11 @@ fn hidden_work_and_approval() {
     assert!(!test.exists());
     let result = p.json(&["hub", "verify", &id]);
     assert_eq!(result["checks"].as_array().unwrap().len(), 2);
-    assert!(!result.to_string().contains("test_a.py"));
-    p.ok(&["check", "unhide"]);
+    assert!(result.to_string().contains("test_a.py"));
+    p.ok(&["test", "unhide"]);
     assert_eq!(fs::read(&test).unwrap(), original);
     assert_eq!(fs::read(&second).unwrap(), original);
-    p.ok(&["check", "hide"]);
+    p.ok(&["test", "hide"]);
     p.json(&[
         "hub",
         "merge",
@@ -1078,16 +1070,16 @@ fn hidden_work_and_approval() {
     assert_eq!(fs::read(p.export().join("test_a.py")).unwrap(), original);
 }
 
-/// 秘匿中の失敗情報は明示的に要求したときだけ表示する。
+/// テストの秘匿中も検査結果は表示し、テスト担当者には編集を許可する。
 #[test]
 fn hidden_failure_and_test_scope() {
     let p = Project::new();
+    p.ok(&["test", "create", "test_a.py", "--hidden"]);
     let check = p.ok(&[
         "check",
         "create",
+        "--target",
         "file:app.py",
-        "test_a.py",
-        "--hidden",
         "--",
         "uv",
         "run",
@@ -1101,22 +1093,7 @@ fn hidden_failure_and_test_scope() {
     let work = p.activate(&id);
     let test = work.join("test_a.py");
     assert!(!test.exists());
-    for args in [vec!["check", "list"], vec!["check", "show", &check]] {
-        let masked = p.ok(&args);
-        assert!(masked.contains("[hidden]") && !masked.contains("test_a.py"));
-        let mut reveal = args;
-        reveal.push("--reveal");
-        assert!(p.ok(&reveal).contains("test_a.py"));
-    }
-    let masked = p.json(&["check", "show", &check]);
-    assert_eq!(masked["hidden"], true);
-    for key in ["test_file", "command"] {
-        assert!(masked.get(key).unwrap().is_null())
-    }
-    assert_eq!(
-        p.json(&["check", "show", &check, "--reveal"])["test_file"],
-        "test_a.py"
-    );
+    assert!(p.ok(&["check", "show", &check]).contains("test_a.py"));
     fs::write(work.join("app.py"), SRC.replace("return 1", "return -1")).unwrap();
     for json in [false, true] {
         let mut args = vec!["hub", "verify", &id];
@@ -1130,7 +1107,7 @@ fn hidden_failure_and_test_scope() {
         if json {
             let value: serde_json::Value = serde_json::from_str(&out).unwrap();
             assert_eq!(value["ok"], false);
-            assert!(value["checks"][0]["test_file"].is_null());
+            assert_eq!(value["checks"][0]["id"], check);
             assert!(
                 value["checks"][0]["stderr"]
                     .as_str()
@@ -1138,21 +1115,20 @@ fn hidden_failure_and_test_scope() {
                     .contains("AssertionError")
             );
         } else {
-            assert!(out.contains(&format!("FAIL hidden ({check})")));
+            assert!(out.contains(&format!("FAIL {check} (uv)")));
             assert!(err.contains("AssertionError"));
         }
     }
-    p.reject(&["hub", "verify", &id, "--reveal"], "AssertionError");
     assert!(!test.exists());
-    p.ok(&["check", "unhide", &check]);
+    p.ok(&["test", "unhide", "test_a.py"]);
     assert!(test.exists());
     p.reject(&["hub", "verify", &id], "test_a.py");
-    p.ok(&["check", "update", &check, "--hidden", "true"]);
+    p.ok(&["test", "update", "test_a.py", "--hidden", "true"]);
     assert!(!test.exists());
     let editor = p.create("test:test_a.py");
     let visible = p.activate(&editor).join("test_a.py");
     assert!(visible.exists());
-    fs::write(&visible, "print('YAMATA_PASS')").unwrap();
+    fs::write(&visible, "pass").unwrap();
     assert!(p.ok(&["hub", "diff", &editor]).contains("test_a.py"));
 }
 
@@ -1163,14 +1139,14 @@ fn requirements_and_dependencies() {
     let setup = p.create("test:accept.py");
     fs::write(
         p.activate(&setup).join("accept.py"),
-        "from pathlib import Path\nif Path('notes.md').exists(): assert Path('notes.md').read_text()=='done'\nprint('YAMATA_PASS')",
+        "from pathlib import Path\nif Path('notes.md').exists(): assert Path('notes.md').read_text()=='done'",
     )
     .unwrap();
     let setup_check = p.ok(&[
         "check",
         "create",
+        "--target",
         "test:accept.py",
-        "accept.py",
         "--",
         "uv",
         "run",
@@ -1182,12 +1158,12 @@ fn requirements_and_dependencies() {
     ]);
     p.ok(&["hub", "merge", &setup, "--accept", &p.ticket(&setup)]);
     p.ok(&["check", "delete", &setup_check]);
+    p.ok(&["test", "create", "accept.py", "--hidden"]);
     let check = p.ok(&[
         "check",
         "create",
+        "--target",
         "file:app.py",
-        "accept.py",
-        "--hidden",
         "--",
         "uv",
         "run",
@@ -1249,17 +1225,21 @@ fn requirements_and_dependencies() {
     p.ok(&["check", "delete", &check]);
 }
 
-/// 必須検査を設定しても関数の回帰検査を省略できず、条件は個別に消去できる。
+/// 関数の必須検査を実行し、依存と検査条件を個別に消去できる。
 #[test]
 fn function_requirements_and_clear() {
     let p = Project::new();
     let check = p.ok(&[
         "check",
         "create",
+        "--target",
         "app.py#a",
-        "test_a.py",
         "--",
-        "runner",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
         "test_a.py",
     ]);
     let dep = p.create("notes.md");
@@ -1291,7 +1271,7 @@ fn function_requirements_and_clear() {
         SRC.replace("return 1", "return 2"),
     )
     .unwrap();
-    p.reject(&["hub", "verify", &id], "no check");
+    p.ticket(&id);
     p.ok(&["clause", "update", &id, "--clear-criteria-checks"]);
     p.ok(&["check", "delete", &check]);
 }
@@ -1345,19 +1325,19 @@ fn finding_lifecycle() {
     assert!(p.json(&["finding", "list"]).as_array().unwrap().is_empty());
 }
 
-/// 複数の秘匿検査が検証時に互いのテストファイルを参照でき、作業場所には展開されない。
+/// 作業コピーから隠した複数のテストを検証環境で実行できる。
 #[test]
 fn complete_hidden_tests() {
     let p = Project::new();
     let id = p.create("app.py");
     let work = p.activate(&id);
     for name in ["test_a.py", "test_b.py"] {
+        p.ok(&["test", "create", name, "--hidden"]);
         let created = p.json(&[
             "check",
             "create",
+            "--target",
             "file:app.py",
-            name,
-            "--hidden",
             "--",
             "uv",
             "run",
@@ -1368,13 +1348,159 @@ fn complete_hidden_tests() {
             name,
         ]);
         let check = created["id"].as_str().unwrap();
-        assert!(p.json(&["check", "show", check])["test_file"].is_null());
-        assert_eq!(
-            p.json(&["check", "show", check, "--reveal"])["test_file"],
-            name
-        );
+        assert_eq!(p.json(&["check", "show", check])["command"][6], name);
         assert!(!work.join(name).exists());
     }
     fs::write(work.join("app.py"), SRC.replace("return 1", "return 2 - 1")).unwrap();
     assert_eq!(p.json(&["hub", "verify", &id])["ok"], true);
+}
+/// テストフォルダ全体を保護し、編集担当者以外の作業コピーで表示を切り替える。
+#[test]
+fn test_directory() {
+    let p = Project::with_files(&[("tests/test_a.py", SRC), ("tests/helper.py", SRC)]);
+    let (_, work) = p.open("a");
+    let dir = work.join("tests");
+    p.ok(&["test", "create", "tests/", "--hidden"]);
+    assert!(!dir.exists());
+    assert_eq!(p.ok(&["test", "list"]), "tests hidden");
+    assert_eq!(
+        p.json(&["test", "show", "TESTS"])["files"],
+        serde_json::json!(["tests/helper.py", "tests/test_a.py"])
+    );
+    assert!(
+        p.ok(&["base", "functions", "tests/helper.py"])
+            .contains("test:tests/helper.py#a")
+    );
+    for scope in ["file:tests/helper.py", "file:tests/", "comment:tests/"] {
+        p.reject(&["clause", "create", "blocked", scope], "protected test");
+    }
+    p.ok(&["test", "unhide"]);
+    for file in ["test_a.py", "helper.py"] {
+        assert_eq!(fs::read_to_string(dir.join(file)).unwrap(), SRC);
+    }
+    p.ok(&["test", "hide", "tests"]);
+    let id = p.create("test:tests/");
+    let edit = p.activate(&id).join("tests");
+    for file in ["test_a.py", "helper.py", "new.py"] {
+        fs::write(edit.join(file), "assert True").unwrap();
+    }
+    let draft = p.ok(&["hub", "stack", &id]);
+    p.activate(&id);
+    p.ok(&["draft", "apply", &id, &draft]);
+    p.ok(&["hub", "merge", &id, "--accept", &p.ticket(&id)]);
+    assert_eq!(
+        fs::read(p.export().join("tests/new.py")).unwrap(),
+        b"assert True"
+    );
+    p.ok(&["test", "delete", "tests/"]);
+    assert!(dir.join("helper.py").exists() && dir.join("test_a.py").exists());
+    p.ok(&["test", "add", "future/tests/", "--hidden"]);
+    p.reject(
+        &["clause", "create", "blocked", "future/"],
+        "protected test",
+    );
+}
+/// 文書フォルダの各ファイルを検査し、無関係な文書だけ並行編集できる。
+#[test]
+fn document_directory() {
+    let p = Project::new();
+    let id = p.create("doc:docs/");
+    let dir = p.activate(&id).join("docs");
+    let blocked = p.create("doc:docs/a.md");
+    assert!(!p.run(&["hub", "create", &blocked]).status.success());
+    p.activate(&p.create("doc:README.md"));
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    for path in ["a.md", "sub/b.txt"] {
+        fs::write(dir.join(path), "文書").unwrap();
+    }
+    p.ticket(&id);
+    fs::write(dir.join("bad.py"), "pass").unwrap();
+    p.reject(&["hub", "verify", &id], "document path");
+    fs::remove_file(dir.join("bad.py")).unwrap();
+    fs::write(dir.join("a.md"), [0, 1]).unwrap();
+    p.reject(&["hub", "verify", &id], "binary document");
+    fs::write(dir.join("a.md"), "更新").unwrap();
+    p.ok(&["hub", "merge", &id, "--accept", &p.ticket(&id)]);
+}
+/// 対象外の文書は検査なしで承認し、ソース配下ではコメントだけを許す。
+#[test]
+fn comment_directory() {
+    let p = Project::with_files(&[("src/app.py", SRC), ("src/sub/helper.py", SRC)]);
+    let check = p.ok(&[
+        "check",
+        "create",
+        "--target",
+        "file:src/",
+        "--",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
+        "-c",
+        "pass",
+    ]);
+    let doc = p.create("doc:README.md");
+    fs::write(p.activate(&doc).join("README.md"), "説明").unwrap();
+    let result = p.json(&["hub", "verify", &doc]);
+    assert_eq!(result["checks"], serde_json::json!([]));
+    p.ok(&[
+        "hub",
+        "merge",
+        &doc,
+        "--accept",
+        result["ticket"].as_str().unwrap(),
+    ]);
+    let id = p.create("comment:src/");
+    let src = p.activate(&id).join("src");
+    for path in ["app.py", "sub/helper.py"] {
+        fs::write(src.join(path), format!("# 注釈\n{SRC}")).unwrap();
+    }
+    assert_eq!(p.json(&["hub", "verify", &id])["checks"][0]["id"], check);
+    fs::write(src.join("sub/helper.py"), SRC.replace('1', "3")).unwrap();
+    p.reject(&["hub", "verify", &id], "non-comment changes");
+}
+/// フォルダ単位でバイナリの作成、削除、退避、復元を行う。
+#[test]
+fn asset_directory() {
+    let p = Project::with_files(&[("assets/old", "old")]);
+    let id = p.create("file:assets/");
+    let dir = p.activate(&id).join("assets");
+    fs::remove_file(dir.join("old")).unwrap();
+    fs::write(dir.join("new"), [0, 255]).unwrap();
+    let draft = p.ok(&["hub", "stack", &id]);
+    p.activate(&id);
+    p.ok(&["draft", "apply", &id, &draft]);
+    assert!(!dir.join("old").exists());
+    assert_eq!(fs::read(dir.join("new")).unwrap(), [0, 255]);
+    let ticket = p.ticket(&id);
+    p.ok(&["test", "create", "tests/", "--hidden"]);
+    p.reject(&["hub", "merge", &id, "--accept", &ticket], "verify again");
+}
+/// 予約先の通常ファイル、未対応言語だけのフォルダ、構文不正を開始前に拒否する。
+#[test]
+fn directory_validation() {
+    let p = Project::with_files(&[
+        ("docs/readme.md", "text"),
+        ("src/good.py", SRC),
+        ("src/broken.py", "def bad("),
+    ]);
+    p.reject(
+        &["clause", "create", "blocked", "file:app.py/"],
+        "file exists at directory path",
+    );
+    p.reject(
+        &["clause", "create", "blocked", "comment:docs/"],
+        "no supported source files",
+    );
+    assert!(
+        !p.run(&["clause", "create", "blocked", "comment:src/"])
+            .status
+            .success()
+    );
+    p.reject(
+        &["test", "create", "app.py/tests"],
+        "file exists at directory path",
+    );
+    p.reject(&["test", "create", ".pytest_cache/"], "ignored path");
 }

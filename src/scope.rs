@@ -55,6 +55,7 @@ impl ScopeKind {
     ) -> Result<()> {
         match self {
             Doc => {
+                validate_document(path)?;
                 if let Some(blob) = new {
                     ensure!(!blob.executable, "executable document: {path}");
                     ensure!(
@@ -107,6 +108,10 @@ impl Scope {
             Some((prefix, rest)) => (ScopeKind::from_prefix(prefix)?, rest),
             None => (if raw.contains('#') { Fn } else { File }, raw),
         };
+        ensure!(
+            !rest.ends_with('/') || !rest.contains('#'),
+            "directory scope forbids #symbol"
+        );
         let (file, symbol) = rest
             .split_once('#')
             .map_or((rest, None), |(file, name)| (file, Some(name.into())));
@@ -120,6 +125,11 @@ impl Scope {
     }
     /// 区分ごとにパス、拡張子、要素名の組み合わせを制限する。
     pub fn validate_shape(&self) -> Result<()> {
+        if let Some(dir) = self.file.strip_suffix('/') {
+            ensure!(self.symbol.is_none(), "directory scope forbids #symbol");
+            ensure!(self.kind != Fn, "fn scope requires #function");
+            return files::valid_path(dir);
+        }
         files::valid_path(&self.file)?;
         if let Some(name) = &self.symbol {
             ensure!(!name.is_empty() && !name.contains('#'), "invalid symbol");
@@ -134,13 +144,7 @@ impl Scope {
             Test => {}
         }
         match self.kind {
-            Doc => ensure!(
-                matches!(
-                    extension(&self.file).as_str(),
-                    "md" | "markdown" | "txt" | "rst" | "adoc"
-                ),
-                "doc scope requires a document path"
-            ),
+            Doc => validate_document(&self.file)?,
             Comment | Fn => {
                 language(&self.file)?;
             }
@@ -155,12 +159,35 @@ impl Scope {
     pub fn allows_protected_test(&self) -> bool {
         self.kind == Test
     }
-    /// 異なる関数本体だけは同一ファイルでも並行編集を許す。
+    /// 末尾の区切りでフォルダ指定を識別する。
+    pub fn is_dir(&self) -> bool {
+        self.file.ends_with('/')
+    }
+    /// 編集対象に実際のファイルが含まれるか調べる。
+    pub fn matches_file(&self, path: &str) -> bool {
+        if self.is_dir() {
+            path.to_lowercase().starts_with(&self.file.to_lowercase())
+        } else {
+            self.file.eq_ignore_ascii_case(path)
+        }
+    }
+    /// 別関数への回帰検査も同じファイルなら実行する。
+    pub fn same_or_overlapping_file(&self, other: &Self) -> bool {
+        self.conflicts(other)
+            || self
+                .file
+                .trim_end_matches('/')
+                .eq_ignore_ascii_case(other.file.trim_end_matches('/'))
+    }
+    /// 同一ファイル内の異なる関数だけは並行編集を許す。
     pub fn conflicts(&self, other: &Self) -> bool {
-        let a = self.file.to_lowercase();
-        let b = other.file.to_lowercase();
+        let a = self.file.trim_end_matches('/').to_lowercase();
+        let b = other.file.trim_end_matches('/').to_lowercase();
         if a != b {
             return a.starts_with(&format!("{b}/")) || b.starts_with(&format!("{a}/"));
+        }
+        if self.is_dir() || other.is_dir() {
+            return true;
         }
         let isolated = |s: &Scope| matches!(s.kind, Fn | Test) && s.symbol.is_some();
         !isolated(self) || !isolated(other) || self.symbol == other.symbol
@@ -168,6 +195,23 @@ impl Scope {
     /// 既存の構文や要素を必要とする予約を開始前に検査する。
     pub fn validate_base(&self, base: &Tree, objects: &Objects) -> Result<()> {
         self.validate_shape()?;
+        if let Some(dir) = self.file.strip_suffix('/') {
+            ensure!(
+                !base.keys().any(|p| p.to_lowercase() == dir.to_lowercase()),
+                "file exists at directory path"
+            );
+            if self.kind == Comment {
+                let mut found = false;
+                for (path, blob) in base {
+                    if self.matches_file(path) && language(path).is_ok() {
+                        syntax(path, &objects.text(blob)?)?;
+                        found = true;
+                    }
+                }
+                ensure!(found, "no supported source files");
+            }
+            return Ok(());
+        }
         if self.kind == Comment || self.symbol.is_some() {
             let src = objects.text(base.get(&self.file).context("unknown file")?)?;
             if let Some(name) = &self.symbol {
@@ -190,45 +234,29 @@ impl Scope {
     }
     /// 復元対象と現在の編集許可が一致するか確認する。
     pub fn covers(&self, kind: ScopeKind, file: &str, symbol: Option<&str>) -> bool {
-        self.file == file
+        self.matches_file(file)
             && ((self.kind == kind
                 && (self.symbol.as_deref() == symbol
                     || self.kind == Test && self.symbol.is_none()))
                 || self.kind == File && matches!(kind, Doc | Comment | Fn))
     }
-    /// 編集範囲に必要な検査がすべて登録されているか確認する。
-    pub fn checked<'a>(
-        &self,
-        checks: impl Iterator<Item = (&'a Scope, &'a str)> + Clone,
-        base: &Tree,
-        objects: &Objects,
-    ) -> Result<bool> {
-        let has = |kind, name: Option<&str>| {
-            checks
-                .clone()
-                .any(|(s, _)| s.kind == kind && s.file == self.file && s.symbol.as_deref() == name)
-        };
-        Ok(match self.kind {
-            File => has(File, None),
-            Doc => has(Doc, None) || has(File, None),
-            Test => {
-                has(Test, None)
-                    || has(Test, self.symbol.as_deref())
-                    || checks
-                        .clone()
-                        .any(|(_, test)| test.to_lowercase() == self.file.to_lowercase())
-            }
-            Comment if has(Comment, None) || has(File, None) => true,
-            Comment | Fn => {
-                let src = objects.text(base.get(&self.file).context("unknown file")?)?;
-                let names = bodies(&self.file, &src)?;
-                !names.is_empty()
-                    && names
-                        .keys()
-                        .all(|name| has(Fn, Some(name)) || self.kind == Fn && has(Test, Some(name)))
-            }
-        })
-    }
+}
+/// 指定パス自身またはその配下かを大文字小文字を区別せず調べる。
+pub fn path_matches_dir(dir_without_slash: &str, candidate: &str) -> bool {
+    let dir = dir_without_slash.to_lowercase();
+    let path = candidate.to_lowercase();
+    path == dir || path.starts_with(&format!("{dir}/"))
+}
+/// 文書として編集できる拡張子に限定する。
+fn validate_document(path: &str) -> Result<()> {
+    ensure!(
+        matches!(
+            extension(path).as_str(),
+            "md" | "markdown" | "txt" | "rst" | "adoc"
+        ),
+        "doc scope requires a document path"
+    );
+    Ok(())
 }
 
 /// 末尾のファイル名から小文字の拡張子を取り出す。
@@ -431,6 +459,7 @@ pub enum DraftChange {
 
 /// 同じパスの変更を最新のツリーに統合し、編集区分付きの退避差分を作る。
 pub fn project_file(
+    p: &str,
     scopes: &[&Scope],
     a: Option<&Blob>,
     b: Option<&Blob>,
@@ -438,18 +467,17 @@ pub fn project_file(
     objects: &Objects,
     changes: &mut Vec<DraftChange>,
 ) -> Result<()> {
-    let p = &scopes[0].file;
-    if scopes[0].symbol.is_none() {
+    if let Some(scope) = scopes.iter().find(|s| s.symbol.is_none()) {
         ensure!(a == merged.get(p), "both edited {p}");
-        scopes[0].kind.verify_whole(p, a, b, objects)?;
+        scope.kind.verify_whole(p, a, b, objects)?;
         changes.push(Whole {
-            kind: scopes[0].kind,
-            file: p.clone(),
+            kind: scope.kind,
+            file: p.to_owned(),
             old: a.cloned(),
             new: b.cloned(),
         });
         if let Some(blob) = b {
-            merged.insert(p.clone(), blob.clone());
+            merged.insert(p.to_owned(), blob.clone());
         } else {
             merged.remove(p);
         }
@@ -474,14 +502,17 @@ pub fn project_file(
             if old_body != new_body {
                 changes.push(Symbol {
                     kind: scope.kind,
-                    file: p.clone(),
+                    file: p.to_owned(),
                     symbol: name.into(),
                     old_body: old_body.into(),
                     new_body: new_body.into(),
                 });
             }
         }
-        merged.insert(p.clone(), objects.put(result.as_bytes(), live.executable)?);
+        merged.insert(
+            p.to_owned(),
+            objects.put(result.as_bytes(), live.executable)?,
+        );
     }
     Ok(())
 }
@@ -610,6 +641,10 @@ mod tests {
             "test:test.py",
             "test:test.py#test_cart",
             "file:assets/logo.png",
+            "doc:docs/",
+            "comment:src/",
+            "file:assets/",
+            "test:tests/",
         ] {
             let scope = Scope::parse(raw).unwrap();
             assert_eq!(scope.to_string(), raw);
@@ -622,6 +657,8 @@ mod tests {
             ("json:x", "unknown scope kind: json"),
             ("doc:cart.py", "doc scope requires a document path"),
             ("fn:app.py", "fn scope requires #function"),
+            ("fn:src/", "fn scope requires #function"),
+            ("test:tests/#x", "directory scope forbids #symbol"),
         ] {
             assert_eq!(Scope::parse(raw).unwrap_err().to_string(), msg);
         }
@@ -634,6 +671,8 @@ mod tests {
             "test:a.txt#f",
             "test:a.py#",
             "file:../x",
+            "/",
+            "src//",
         ] {
             assert!(Scope::parse(raw).is_err(), "{raw}");
         }

@@ -2,7 +2,7 @@
 
 ## 概要
 
-YamataHub（CLI コマンド名: `yhub`）は、PR より小さい、人が 10 分以内でレビューできる単位（Clause）で実装を管理するローカル CLI です。ドキュメント（`doc:`）・コメントのみ（`comment:`）・関数本体（`fn:`）・テスト項目（`test:`）・ファイル全体（`file:`）の区分で編集スコープを予約でき、予約範囲外の変更は機械的に拒否されます。テストを作業コピーから一時的に隠してブラインド実装させる切り替え（`check hide` / `check unhide`）、達成条件（`--criteria` / `--criteria-check`）や前提依存（`--depends`）、スコープ外の気づきを逃がす別件メモ（`finding`）、自動化向けの `--json` 出力にも対応しています。元のフォルダは書き換えず、内部で Git を起動しません。
+YamataHub（CLI コマンド名: `yhub`）は、PR より小さい、人が 10 分以内でレビューできる単位（Clause）で実装を管理するローカル CLI です。ドキュメント（`doc:`）・コメントのみ（`comment:`）・関数本体（`fn:`）・テスト項目（`test:`）・ファイル全体（`file:`）の区分で、単一ファイル・関数からフォルダ配下一括（`docs/`・`src/`・`tests/` 等）まで編集スコープを予約でき、予約範囲外の変更は機械的に拒否されます。保護テスト資産の登録とブラインド実装用の表示切り替え（`yhub test`）、対象スコープを絞れる任意の検査コマンド実行（`yhub check`）、達成条件（`--criteria` / `--criteria-check`）や前提依存（`--depends`）、スコープ外の気づきを逃がす別件メモ（`finding`）、自動化向けの `--json` 出力に対応しています。元のフォルダは書き換えず、内部で Git を起動しません。
 
 [コマンドと設定](docs/commands.md) · [想定ワークフローと利用例](docs/git-example.md) · [オブジェクト構造](docs/objects.md) · [ビルド方法](docs/build.md)
 
@@ -23,19 +23,19 @@ eval "$(yhub env)"
 
 ### 2. 既存プロジェクトへの導入
 
-対象プロジェクトのフォルダで `yhub init` を実行すると、そのフォルダが Base フォルダとして登録され、Git 管理外のユーザーデータ領域に保存先が自動作成されます（毎回 `--home` を指定する必要はありません）。続けて検査コマンドを登録します。
+対象プロジェクトのフォルダで `yhub init` を実行すると、そのフォルダが Base フォルダとして登録され、Git 管理外のユーザーデータ領域に保存先が自動作成されます（毎回 `--home` を指定する必要はありません）。保護したいテストファイルやフォルダは `yhub test create`、検証時に走らせたいテストランナー等は `yhub check create` で登録します（ドキュメント更新のみ等で検査コマンドが不要な場合は省略できます）。
 
 ```sh
 cd /path/to/my-app
 yhub init
-yhub check create file:cart.py test_cart.py -- \
-  sh -c 'python3 -m unittest "$1" && echo YAMATA_PASS' sh test_cart.py
+yhub test create tests/ --hidden
+yhub check create -- pytest -q
 ```
 
 関数単位でスコープを管理する場合は、`base functions` で予約可能な関数を確認できます。
 
 ```sh
-yhub base functions cart.py
+yhub base functions src/cart.py
 ```
 
 ### 3. 小さな単位（Clause / Hub）での編集とレビュー
@@ -43,9 +43,9 @@ yhub base functions cart.py
 `clause create` で作業単位を登録すると 16 進数 6 桁の ID が採番されます（エディタは勝手に開きません）。`hub create <ID>` で作業フォルダを作成して移動し、`hub verify` と `hub merge` で取り込みます（作業フォルダ内では `<ID>` を省略できます）。
 
 ```sh
-yhub clause create "負の数量を0として扱う" file:cart.py
+yhub clause create "負の数量を0として扱う" fn:src/cart.py#subtotal
 yhub hub create <表示されたID>
-# 移動先の作業フォルダ内で cart.py を編集（予約範囲外の変更は拒否されます）
+# 移動先の作業フォルダ内で subtotal 関数本体を編集（予約範囲外や保護テストの変更は拒否されます）
 yhub hub verify
 yhub hub merge --accept <表示された識別子>
 yhub base export /path/to/output
@@ -73,7 +73,7 @@ YamataHub/
 <保存先>/
 ├── config.toml          除外設定
 ├── lock                 同時更新を防ぐ排他ロック
-├── state.json           Base 履歴、元の Base フォルダパス、各 Clause の状態・依存・必須検査、検査設定
+├── state.json           Base 履歴、元の Base フォルダパス、各 Clause の状態、テスト保護設定（tests）、検査設定（checks）
 ├── clauses/             Clause ごとのタイトル・達成条件・コメント（<ID>.toml）
 ├── drafts/              巻き戻し時に退避した編集差分（<ID>.json）
 ├── findings/            スコープ外で見つけた別件メモ（<ID>.toml）
