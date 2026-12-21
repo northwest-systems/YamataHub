@@ -22,6 +22,7 @@ timeout_secs = 60
 const CLAUSE_PATH: &str = ".yamata/clauses/C-001.toml";
 const CHECK_PATH: &str = ".yamata/checks/test.toml";
 
+// 読み込み試験用のプロジェクトに意図、条項、検査の仕様を書き込む。
 fn write_spec(root: &Path) -> IntentDoc {
     SpecStore::init(root, "Example").unwrap();
     let intent = IntentDoc {
@@ -41,6 +42,7 @@ fn write_spec(root: &Path) -> IntentDoc {
     intent
 }
 
+// 初期化したプロジェクトで正常な仕様を保存して読み戻せることを確認する。
 #[test]
 fn init_and_roundtrip_valid_spec() {
     let repo = tempdir().unwrap();
@@ -61,6 +63,7 @@ fn init_and_roundtrip_valid_spec() {
     assert_eq!(snapshot.file_digests.len(), 4);
 }
 
+// エディタで直接変更した仕様のハッシュが変わることを確認する。
 #[test]
 fn detects_direct_human_editor_modification() {
     let repo = tempdir().unwrap();
@@ -68,7 +71,7 @@ fn detects_direct_human_editor_modification() {
     let before = SpecStore::load(repo.path()).unwrap();
     fs::write(
         repo.path().join(CLAUSE_PATH),
-        format!("{CLAUSE}\n# editor change\n"),
+        format!("{CLAUSE}\n# エディタでの変更\n"),
     )
     .unwrap();
     let after = SpecStore::load(repo.path()).unwrap();
@@ -82,6 +85,7 @@ fn detects_direct_human_editor_modification() {
     assert_eq!(after.spec_digest, again.spec_digest);
 }
 
+// 壊れた TOML、参照切れ、Windows の予約名を含む仕様の読み込みが失敗することを確認する。
 #[test]
 fn fail_close_on_corrupt_toml_or_dangling_refs_or_windows_reserved_id() {
     let repo = tempdir().unwrap();

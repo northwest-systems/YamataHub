@@ -3,26 +3,29 @@ name = "yamatahub"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-description = "Contract-driven headless local development OS with blackout-survivable plaintext specs and universal executor adapters"
+description = "Local CLI for managing implementation in small, 10-minute reviewable units with file and function edit-scope control"
 
 [[bin]]
-name = "yamata"
+name = "yhub"
 path = "src/main.rs"
 
 [dependencies]
-chrono = { version = "0.4", features = ["serde"] }
+tempfile = "3"
+anyhow = "1.0.105"
 clap = { version = "4", features = ["derive"] }
-dirs = "5"
 hex = "0.4"
+ignore = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+similar = "2"
 thiserror = "2"
 toml = "0.8"
+tree-sitter = "0.25"
+tree-sitter-javascript = "0.25.0"
+tree-sitter-python = "0.25.0"
+tree-sitter-rust = "0.24.2"
 uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-
-[dev-dependencies]
-tempfile = "3"
