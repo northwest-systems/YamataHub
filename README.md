@@ -2,9 +2,9 @@
 
 ## 概要
 
-YamataHub（CLI コマンド名: `yhub`）は、PR より小さい、人が 10 分以内でレビューできる単位（Clause）で実装を管理するローカル CLI です。ドキュメント（`doc:`）・コメントのみ（`comment:`）・関数本体（`fn:`）・テスト項目（`test:`）・ファイル全体（`file:`）の区分で編集スコープを予約でき、予約範囲外の変更は機械的に拒否されます。必要な Clause だけ作業コピー（Hub）を展開し、作業を畳むときは `git stash` のように差分だけを `drafts/` に退避して巻き戻せます。元のフォルダは書き換えず、内部で Git を起動しません。
+YamataHub（CLI コマンド名: `yhub`）は、PR より小さい、人が 10 分以内でレビューできる単位（Clause）で実装を管理するローカル CLI です。ドキュメント（`doc:`）・コメントのみ（`comment:`）・関数本体（`fn:`）・テスト項目（`test:`）・ファイル全体（`file:`）の区分で編集スコープを予約でき、予約範囲外の変更は機械的に拒否されます。テストを作業コピーから一時的に隠してブラインド実装させる切り替え（`check hide` / `check unhide`）、達成条件（`--criteria` / `--criteria-check`）や前提依存（`--depends`）、スコープ外の気づきを逃がす別件メモ（`finding`）、自動化向けの `--json` 出力にも対応しています。元のフォルダは書き換えず、内部で Git を起動しません。
 
-[コマンドと設定](docs/commands.md) · [Git での利用サンプル](docs/git-example.md) · [オブジェクト構造](docs/objects.md) · [ビルド方法](docs/build.md)
+[コマンドと設定](docs/commands.md) · [想定ワークフローと利用例](docs/git-example.md) · [オブジェクト構造](docs/objects.md) · [ビルド方法](docs/build.md)
 
 ## クイックスタート
 
@@ -51,7 +51,7 @@ yhub hub merge --accept <表示された識別子>
 yhub base export /path/to/output
 ```
 
-複数 Clause の並行作業や Git ブランチへの反映手順は [Git での利用サンプル（4 Clause 構成）](docs/git-example.md) を参照してください。
+ゼロからの新規実装、テスト先行・ブラインド実装、既存プロジェクトへの追加実装（4 Clause 構成）、途中退避や別件メモの具体的な手順は [想定ワークフローと利用例](docs/git-example.md) を参照してください。
 
 ## フォルダ構造
 
@@ -73,9 +73,10 @@ YamataHub/
 <保存先>/
 ├── config.toml          除外設定
 ├── lock                 同時更新を防ぐ排他ロック
-├── state.json           Base 履歴、元の Base フォルダパス、各 Clause の状態、検査設定
-├── clauses/             Clause ごとのタイトルとコメント（<ID>.toml）
+├── state.json           Base 履歴、元の Base フォルダパス、各 Clause の状態・依存・必須検査、検査設定
+├── clauses/             Clause ごとのタイトル・達成条件・コメント（<ID>.toml）
 ├── drafts/              巻き戻し時に退避した編集差分（<ID>.json）
+├── findings/            スコープ外で見つけた別件メモ（<ID>.toml）
 ├── hubs/                active な Clause の作業コピー（<ID>/）
 ├── trees/               Base のファイル構成表（<Tree-SHA-256>.json）
 └── objects/             ファイル本文（<Blob-SHA-256>）

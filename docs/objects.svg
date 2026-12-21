@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 584" width="1060" height="584" role="img" aria-labelledby="diagram-title diagram-desc">
   <title id="diagram-title">yhub のグローバル登録と Core 保存領域の構造</title>
-  <desc id="diagram-desc">グローバルの projects.json が元の Base フォルダと Core 保存先を対応付ける。Core は軽量な state.json で Base 履歴・元フォルダ source・5区分スコープ付き Clause 状態・Check を一括確定し、タイトルとコメントは clauses/*.toml、退避差分は drafts/*.json、active 作業コピーは hubs/&lt;ID&gt;/、目次と本文は不変の trees/&lt;SHA-256&gt;.json と objects/&lt;SHA-256&gt; に分離する。</desc>
+  <desc id="diagram-desc">グローバルの projects.json が元の Base フォルダと Core 保存先を対応付ける。Core は軽量な state.json で Base 履歴・元フォルダ source・5区分スコープ付き Clause（depends / criteria_checks 含む）・Check（hidden 切替含む）を一括確定し、clauses/*.toml、drafts/*.json、findings/*.toml、hubs/&lt;ID&gt;/、および不変の trees/&lt;SHA-256&gt;.json と objects/&lt;SHA-256&gt; に分離する。</desc>
   <style>
-    text { font-family: "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; font-size: 17px; fill: #233949 }
-    .label { font-weight: bold; font-size: 21px }
-    .code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 16px; fill: #265270 }
-    .sub { font-size: 15px; fill: #485f73 }
+    text { font-family: "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; font-size: 16px; fill: #233949 }
+    .label { font-weight: bold; font-size: 20px }
+    .code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px; fill: #265270 }
+    .sub { font-size: 14px; fill: #485f73 }
     .white { fill: #fff }
-    .pale { fill: #bfd6e6; font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px }
+    .pale { fill: #bfd6e6; font-family: "Cascadia Mono", Consolas, monospace; font-size: 14px }
     .green { fill: #066654 }
     .line { stroke: #cfdae1; stroke-width: 1.5 }
   </style>
   <rect width="1060" height="584" rx="16" fill="#eff4f7"/>
   <rect x="20" y="18" width="1020" height="64" rx="10" fill="#152f44"/>
-  <text x="42" y="57" class="label white">Core (yhub)</text>
-  <text x="198" y="56" class="white">プロジェクト別保存領域（Base フォルダ・Hub から自動解決）</text>
+  <text x="42" y="56" class="label white">Core (yhub [--json])</text>
+  <text x="275" y="56" class="white">プロジェクト別保存領域（Base フォルダ・Hub から自動解決）</text>
   <text x="1016" y="45" text-anchor="end" class="pale">projects.json → homes/&lt;name&gt;-&lt;ID&gt;/</text>
   <text x="1016" y="68" text-anchor="end" class="pale">または --home &lt;保存先&gt;</text>
 
@@ -31,31 +31,37 @@
 
   <rect x="38" y="238" width="600" height="78" rx="8" fill="#eaf1fb"/>
   <text x="54" y="266" class="label">Clauses</text>
-  <text x="252" y="266">stack / active / merged（3状態）</text>
+  <text x="215" y="266">stack / active / merged ＋ depends / criteria_checks</text>
   <text x="54" y="298" class="code">doc: comment: fn: test: file:</text>
   <text x="620" y="298" text-anchor="end" class="code">start / verifying: TreeID</text>
 
   <rect x="38" y="326" width="600" height="52" rx="8" fill="#f2f1fa"/>
   <text x="54" y="358" class="label">Checks</text>
-  <text x="252" y="358" class="code">id / scope / test_file / extra / command</text>
+  <text x="215" y="358" class="code">scope / test_file / hidden / command</text>
 
-  <rect x="20" y="412" width="202" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
-  <text x="36" y="444" class="label">Clauses 文書</text>
-  <text x="36" y="472" class="code">clauses/&lt;ID&gt;.toml</text>
-  <text x="36" y="504" class="sub">16進6桁 ID・TOML</text>
-  <text x="36" y="532" class="code">title / comments</text>
+  <rect x="20" y="412" width="150" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="32" y="444" class="label">Clauses</text>
+  <text x="32" y="472" class="code">clauses/*.toml</text>
+  <text x="32" y="504" class="sub">タイトル・達成条件</text>
+  <text x="32" y="532" class="code">criteria/comments</text>
 
-  <rect x="237" y="412" width="202" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
-  <text x="253" y="444" class="label">Drafts 退避差分</text>
-  <text x="253" y="472" class="code">drafts/&lt;ID&gt;.json</text>
-  <text x="253" y="504" class="sub">stash 相当の差分のみ</text>
-  <text x="253" y="532" class="code">Symbol / Whole</text>
+  <rect x="182" y="412" width="150" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="194" y="444" class="label">Drafts</text>
+  <text x="194" y="472" class="code">drafts/*.json</text>
+  <text x="194" y="504" class="sub">stash 退避差分</text>
+  <text x="194" y="532" class="code">Symbol / Whole</text>
 
-  <rect x="454" y="412" width="202" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
-  <text x="470" y="444" class="label">Hubs 作業コピー</text>
-  <text x="470" y="472" class="code">hubs/&lt;ID&gt;/</text>
-  <text x="470" y="504" class="sub">active のみ実体展開</text>
-  <text x="470" y="532" class="code">hub cd / ID 自動補完</text>
+  <rect x="344" y="412" width="150" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="356" y="444" class="label">Findings</text>
+  <text x="356" y="472" class="code">findings/*.toml</text>
+  <text x="356" y="504" class="sub">別件メモ・昇格</text>
+  <text x="356" y="532" class="code">issue / proposal</text>
+
+  <rect x="506" y="412" width="150" height="152" rx="10" fill="#fff" stroke="#cedce4"/>
+  <text x="518" y="444" class="label">Hubs</text>
+  <text x="518" y="472" class="code">hubs/&lt;ID&gt;/</text>
+  <text x="518" y="504" class="sub">active 作業コピー</text>
+  <text x="518" y="532" class="code">秘匿テスト除外</text>
 
   <rect x="720" y="98" width="320" height="254" rx="10" fill="#fff" stroke="#cedce4"/>
   <text x="742" y="133" class="label">Trees（不変の目次）</text>

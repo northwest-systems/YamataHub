@@ -1,6 +1,6 @@
 # ビルド方法
 
-[クイックスタート](../README.md) · [コマンドと設定](commands.md) · [Git での利用サンプル](git-example.md) · [オブジェクト構造](objects.md)
+[クイックスタート](../README.md) · [コマンドと設定](commands.md) · [想定ワークフローと利用例](git-example.md) · [オブジェクト構造](objects.md)
 
 ## 必要な環境
 

@@ -274,16 +274,22 @@ impl Objects {
             "destination must be empty"
         );
         for (key, b) in tree {
-            valid_path(key)?;
-            let path = root.join(key);
-            fs::create_dir_all(path.parent().unwrap())?;
-            let mut f = fs::File::create_new(path)?;
-            f.write_all(&self.get(b)?)?;
-            #[cfg(unix)]
-            if b.executable {
-                use std::os::unix::fs::PermissionsExt;
-                f.set_permissions(fs::Permissions::from_mode(0o755))?;
-            }
+            self.restore(root, key, b)?;
+        }
+        Ok(())
+    }
+    /// 保存した内容と実行権限を既存ファイルに上書きせず復元する。
+    pub fn restore(&self, root: &Path, key: &str, b: &Blob) -> Result<()> {
+        valid_path(key)?;
+        let data = self.get(b)?;
+        let path = root.join(key);
+        fs::create_dir_all(path.parent().unwrap())?;
+        let mut f = fs::File::create_new(path)?;
+        f.write_all(&data)?;
+        #[cfg(unix)]
+        if b.executable {
+            use std::os::unix::fs::PermissionsExt;
+            f.set_permissions(fs::Permissions::from_mode(0o755))?;
         }
         Ok(())
     }

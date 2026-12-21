@@ -435,24 +435,38 @@ fn link_escape_blocked() {
     p.reject(&["hub", "diff", &id_a], "links not supported");
 }
 
-// 外部テストが登録時の内容で保存され、別ファイルの変更時にも実行されることを確認する。
+// 別ファイル向けに秘匿登録した検査が、他ファイルの変更時にも実行され作業場所には展開されないことを確認する。
 #[test]
-fn local_only_test_is_pinned_and_runs_even_for_another_file() {
+fn hidden_cross_file_test_runs_even_for_another_file() {
     let p = Project::new();
     p.checks();
-    let temp = p.root.path().join("extra.py");
+    let add_test = p.create("test:local_test.py");
     fs::write(
-        &temp,
+        p.activate(&add_test).join("local_test.py"),
         "from app import a\nassert a()==1\nprint('YAMATA_PASS')",
     )
     .unwrap();
     p.ok(&[
         "check",
         "create",
+        "test:local_test.py",
+        "local_test.py",
+        "--",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
+        "-B",
+        "local_test.py",
+    ]);
+    p.ok(&["hub", "merge", &add_test, "--accept", &p.ticket(&add_test)]);
+    let cid = p.ok(&[
+        "check",
+        "create",
         "other.txt",
         "local_test.py",
-        "--from",
-        temp.to_str().unwrap(),
+        "--hidden",
         "--",
         "uv",
         "run",
@@ -463,10 +477,9 @@ fn local_only_test_is_pinned_and_runs_even_for_another_file() {
         "local_test.py",
     ]);
     p.reject(
-        &["clause", "create", "pinned", "test:local_test.py"],
+        &["clause", "create", "blocked", "file:local_test.py"],
         "protected test",
     );
-    fs::write(&temp, "print('YAMATA_PASS')").unwrap();
     p.ok(&["gc"]);
     let (id_a, a) = p.open("a");
     assert!(!a.join("local_test.py").exists());
@@ -476,7 +489,7 @@ fn local_only_test_is_pinned_and_runs_even_for_another_file() {
     assert!(
         String::from_utf8(r.stdout)
             .unwrap()
-            .contains("FAIL other.txt#*")
+            .contains(&format!("FAIL hidden ({cid})"))
     );
     p.ok(&["hub", "delete", &id_a]);
     p.open("a");
@@ -880,6 +893,7 @@ fn file_draft_with_image() {
 }
 
 impl Project {
+    /// 指定した作業場所から実行し、成否に応じて出力を返す。
     fn at(&self, cwd: &std::path::Path, args: &[&str], success: bool) -> String {
         let result = Command::new(env!("CARGO_BIN_EXE_yhub"))
             .env("YHUB_DATA_DIR", self.root.path().join("global"))
@@ -899,6 +913,7 @@ impl Project {
     }
 }
 
+/// プロジェクト外でもシェル用の関数を取得できることを確認する。
 #[test]
 fn shell_functions_outside_project() {
     let project = Project {
@@ -914,6 +929,7 @@ fn shell_functions_outside_project() {
     assert!(!root.join("global").exists());
 }
 
+/// 現在地から管理領域と作業単位を特定できることを確認する。
 #[test]
 fn automatic_home_and_current_hub() {
     let project = Project {
@@ -1007,4 +1023,358 @@ fn automatic_home_and_current_hub() {
             .at(&src, &["hub", "cd", &id], false)
             .contains("not active")
     );
+}
+
+impl Project {
+    /// 正常終了したコマンドの標準出力全体を単一の JSON 値として読む。
+    fn json(&self, args: &[&str]) -> serde_json::Value {
+        let mut command = vec!["--json"];
+        command.extend_from_slice(args);
+        serde_json::from_str(&self.ok(&command)).unwrap()
+    }
+}
+
+/// 稼働中と再展開時の秘匿、退避と復元、承認後の表示変更を確認する。
+#[test]
+fn hidden_work_and_approval() {
+    let p = Project::new();
+    p.checks();
+    let (id, work) = p.open("a");
+    let test = work.join("test_a.py");
+    let original = fs::read(&test).unwrap();
+    let other = p.create("doc:other.md");
+    let second = p.activate(&other).join("test_a.py");
+    fs::write(&second, "modified").unwrap();
+    p.reject(&["check", "hide"], "modified test");
+    assert_eq!(fs::read(&test).unwrap(), original);
+    assert_eq!(fs::read(&second).unwrap(), b"modified");
+    fs::write(&second, &original).unwrap();
+    assert_eq!(p.json(&["check", "hide"])["ok"], true);
+    assert!(!test.exists() && !second.exists());
+    fs::write(&test, &original).unwrap();
+    p.reject(&["hub", "diff", &id], "outside scope");
+    fs::remove_file(&test).unwrap();
+    fs::write(work.join("app.py"), SRC.replace("return 1", "return 1 + 0")).unwrap();
+    assert!(p.ok(&["hub", "diff", &id]).contains("return 1 + 0"));
+    let draft = p.ok(&["hub", "stack", &id]);
+    p.activate(&id);
+    assert!(!test.exists());
+    p.json(&["draft", "apply", &id, &draft]);
+    assert!(!test.exists());
+    let result = p.json(&["hub", "verify", &id]);
+    assert_eq!(result["checks"].as_array().unwrap().len(), 2);
+    assert!(!result.to_string().contains("test_a.py"));
+    p.ok(&["check", "unhide"]);
+    assert_eq!(fs::read(&test).unwrap(), original);
+    assert_eq!(fs::read(&second).unwrap(), original);
+    p.ok(&["check", "hide"]);
+    p.json(&[
+        "hub",
+        "merge",
+        &id,
+        "--accept",
+        result["ticket"].as_str().unwrap(),
+    ]);
+    assert_eq!(fs::read(p.export().join("test_a.py")).unwrap(), original);
+}
+
+/// 秘匿中の失敗情報は明示的に要求したときだけ表示する。
+#[test]
+fn hidden_failure_and_test_scope() {
+    let p = Project::new();
+    let check = p.ok(&[
+        "check",
+        "create",
+        "file:app.py",
+        "test_a.py",
+        "--hidden",
+        "--",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
+        "-B",
+        "test_a.py",
+    ]);
+    let id = p.create("app.py");
+    let work = p.activate(&id);
+    let test = work.join("test_a.py");
+    assert!(!test.exists());
+    for args in [vec!["check", "list"], vec!["check", "show", &check]] {
+        let masked = p.ok(&args);
+        assert!(masked.contains("[hidden]") && !masked.contains("test_a.py"));
+        let mut reveal = args;
+        reveal.push("--reveal");
+        assert!(p.ok(&reveal).contains("test_a.py"));
+    }
+    let masked = p.json(&["check", "show", &check]);
+    assert_eq!(masked["hidden"], true);
+    for key in ["test_file", "command"] {
+        assert!(masked.get(key).unwrap().is_null())
+    }
+    assert_eq!(
+        p.json(&["check", "show", &check, "--reveal"])["test_file"],
+        "test_a.py"
+    );
+    fs::write(work.join("app.py"), SRC.replace("return 1", "return -1")).unwrap();
+    for json in [false, true] {
+        let mut args = vec!["hub", "verify", &id];
+        if json {
+            args.push("--json")
+        }
+        let r = p.run(&args);
+        assert!(!r.status.success());
+        let out = String::from_utf8(r.stdout).unwrap();
+        let err = String::from_utf8(r.stderr).unwrap();
+        if json {
+            let value: serde_json::Value = serde_json::from_str(&out).unwrap();
+            assert_eq!(value["ok"], false);
+            assert!(value["checks"][0]["test_file"].is_null());
+            assert!(
+                value["checks"][0]["stderr"]
+                    .as_str()
+                    .unwrap()
+                    .contains("AssertionError")
+            );
+        } else {
+            assert!(out.contains(&format!("FAIL hidden ({check})")));
+            assert!(err.contains("AssertionError"));
+        }
+    }
+    p.reject(&["hub", "verify", &id, "--reveal"], "AssertionError");
+    assert!(!test.exists());
+    p.ok(&["check", "unhide", &check]);
+    assert!(test.exists());
+    p.reject(&["hub", "verify", &id], "test_a.py");
+    p.ok(&["check", "update", &check, "--hidden", "true"]);
+    assert!(!test.exists());
+    let editor = p.create("test:test_a.py");
+    let visible = p.activate(&editor).join("test_a.py");
+    assert!(visible.exists());
+    fs::write(&visible, "print('YAMATA_PASS')").unwrap();
+    assert!(p.ok(&["hub", "diff", &editor]).contains("test_a.py"));
+}
+
+/// 前提の取り込みと秘匿必須検査で文書作業を承認できることを確認する。
+#[test]
+fn requirements_and_dependencies() {
+    let p = Project::new();
+    let setup = p.create("test:accept.py");
+    fs::write(
+        p.activate(&setup).join("accept.py"),
+        "from pathlib import Path\nif Path('notes.md').exists(): assert Path('notes.md').read_text()=='done'\nprint('YAMATA_PASS')",
+    )
+    .unwrap();
+    let setup_check = p.ok(&[
+        "check",
+        "create",
+        "test:accept.py",
+        "accept.py",
+        "--",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
+        "-B",
+        "accept.py",
+    ]);
+    p.ok(&["hub", "merge", &setup, "--accept", &p.ticket(&setup)]);
+    p.ok(&["check", "delete", &setup_check]);
+    let check = p.ok(&[
+        "check",
+        "create",
+        "file:app.py",
+        "accept.py",
+        "--hidden",
+        "--",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
+        "-B",
+        "accept.py",
+    ]);
+    let first = p.create("app.py");
+    let created = p.json(&[
+        "clause",
+        "create",
+        "docs",
+        "doc:notes.md",
+        "--depends",
+        &first,
+        "--criteria",
+        "write notes",
+        "--criteria-check",
+        &check,
+    ]);
+    let id = created["id"].as_str().unwrap();
+    assert_eq!(p.json(&["status"])["clauses"].as_array().unwrap().len(), 3);
+    p.reject(
+        &["hub", "create", id],
+        &format!("blocked by dependency {first}"),
+    );
+    let blocked = p.run(&["hub", "create", id, "--json"]);
+    assert!(!blocked.status.success());
+    let failure: serde_json::Value = serde_json::from_slice(&blocked.stdout).unwrap();
+    assert_eq!(failure["ok"], false);
+    assert!(failure["error"].as_str().unwrap().contains(&first));
+    p.reject(&["clause", "delete", &first], "referenced by depends");
+    p.reject(
+        &["check", "delete", &check],
+        "referenced by clause criteria",
+    );
+    p.reject(&["clause", "update", &first, "--depends", id], "cycle");
+    p.reject(&["clause", "update", id, "--depends", id], "cycle");
+    p.reject(
+        &["clause", "update", id, "--criteria-check", "0000000"],
+        "unknown check",
+    );
+    fs::write(p.activate(&first).join("app.py"), format!("{SRC}\n")).unwrap();
+    p.ok(&["hub", "merge", &first, "--accept", &p.ticket(&first)]);
+    let path = p.activate(id).join("notes.md");
+    for cmd in [["hub", "context", id], ["clause", "show", id]] {
+        let text = p.ok(&cmd);
+        for value in ["write notes", &first, "merged", &check] {
+            assert!(text.contains(value))
+        }
+        assert_eq!(p.json(&cmd)["depends"][0]["status"], "merged");
+    }
+    fs::write(&path, "wrong").unwrap();
+    p.reject(&["hub", "verify", id], "check failed");
+    fs::write(&path, "done").unwrap();
+    p.ok(&["hub", "merge", id, "--accept", &p.ticket(id)]);
+    p.ok(&["check", "delete", &check]);
+}
+
+/// 必須検査を設定しても関数の回帰検査を省略できず、条件は個別に消去できる。
+#[test]
+fn function_requirements_and_clear() {
+    let p = Project::new();
+    let check = p.ok(&[
+        "check",
+        "create",
+        "app.py#a",
+        "test_a.py",
+        "--",
+        "runner",
+        "test_a.py",
+    ]);
+    let dep = p.create("notes.md");
+    let id = p.create("app.py#a");
+    p.ok(&[
+        "clause",
+        "update",
+        &id,
+        "--depends",
+        &dep,
+        "--criteria",
+        "first",
+        "second",
+        "--criteria-check",
+        &check,
+    ]);
+    p.ok(&[
+        "clause",
+        "update",
+        &id,
+        "--clear-depends",
+        "--clear-criteria",
+    ]);
+    let row = p.json(&["clause", "show", &id]);
+    assert_eq!(row["criteria"], serde_json::json!([]));
+    assert_eq!(row["criteria_checks"][0], check);
+    fs::write(
+        p.activate(&id).join("app.py"),
+        SRC.replace("return 1", "return 2"),
+    )
+    .unwrap();
+    p.reject(&["hub", "verify", &id], "no check");
+    p.ok(&["clause", "update", &id, "--clear-criteria-checks"]);
+    p.ok(&["check", "delete", &check]);
+}
+
+/// 作業場所から記録した別件を絞り込み、本文と範囲を引き継いで昇格する。
+#[test]
+fn finding_lifecycle() {
+    let p = Project::new();
+    let (source, work) = p.open("a");
+    fs::remove_dir(p.root.path().join("home/findings")).unwrap();
+    let id = p.at(
+        &work,
+        &[
+            "finding", "create", "note", "--body", "reason", "--scopes", "notes.md",
+        ],
+        true,
+    );
+    assert_id(&id);
+    let row = p.json(&["finding", "show", &id]);
+    assert_eq!(row["from_clause"], source);
+    assert_eq!(row["kind"], "issue");
+    assert_eq!(row["status"], "open");
+    assert_eq!(row["scopes"][0], "file:notes.md");
+    p.json(&[
+        "finding",
+        "update",
+        &id,
+        "--title",
+        "follow up",
+        "--kind",
+        "proposal",
+        "--status",
+        "deferred",
+    ]);
+    assert!(
+        p.ok(&[
+            "finding", "list", "--status", "deferred", "--kind", "proposal"
+        ])
+        .contains(&id)
+    );
+    assert!(p.ok(&["finding", "list", "--status", "open"]).is_empty());
+    let promoted = p.ok(&["finding", "promote", &id]);
+    let clause = p.json(&["clause", "show", &promoted]);
+    assert_eq!(clause["status"], "stack");
+    assert_eq!(clause["title"], "follow up");
+    assert_eq!(clause["comments"][0]["body"], "reason");
+    let row = p.json(&["finding", "show", &id]);
+    assert_eq!(row["promoted_clause"], promoted);
+    assert_eq!(row["status"], "accepted");
+    p.ok(&["finding", "delete", &id]);
+    assert!(p.json(&["finding", "list"]).as_array().unwrap().is_empty());
+}
+
+/// 複数の秘匿検査が検証時に互いのテストファイルを参照でき、作業場所には展開されない。
+#[test]
+fn complete_hidden_tests() {
+    let p = Project::new();
+    let id = p.create("app.py");
+    let work = p.activate(&id);
+    for name in ["test_a.py", "test_b.py"] {
+        let created = p.json(&[
+            "check",
+            "create",
+            "file:app.py",
+            name,
+            "--hidden",
+            "--",
+            "uv",
+            "run",
+            "--offline",
+            "--no-project",
+            "python",
+            "-B",
+            name,
+        ]);
+        let check = created["id"].as_str().unwrap();
+        assert!(p.json(&["check", "show", check])["test_file"].is_null());
+        assert_eq!(
+            p.json(&["check", "show", check, "--reveal"])["test_file"],
+            name
+        );
+        assert!(!work.join(name).exists());
+    }
+    fs::write(work.join("app.py"), SRC.replace("return 1", "return 2 - 1")).unwrap();
+    assert_eq!(p.json(&["hub", "verify", &id])["ok"], true);
 }

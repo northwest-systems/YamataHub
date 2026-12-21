@@ -1,8 +1,8 @@
 # オブジェクト構造
 
-[フォルダ構造](../README.md#フォルダ構造) · [コマンドと設定](commands.md) · [Git での利用サンプル](git-example.md) · [ビルド方法](build.md)
+[フォルダ構造](../README.md#フォルダ構造) · [コマンドと設定](commands.md) · [想定ワークフローと利用例](git-example.md) · [ビルド方法](build.md)
 
-**Core** はプロジェクトごとに軽量な論理状態（`state.json`）、作業単位の文書（`clauses/`）、退避差分（`drafts/`）、稼働中の作業コピー（`hubs/`）、ファイル構成表（`trees/`）、ファイル本文（`objects/`）を管理します。
+**Core** はプロジェクトごとに軽量な論理状態（`state.json`）、作業単位の文書（`clauses/`）、退避差分（`drafts/`）、別件メモ（`findings/`）、稼働中の作業コピー（`hubs/`）、ファイル構成表（`trees/`）、ファイル本文（`objects/`）を管理します。
 
 ![Core は state.json を確定点とし、clauses・drafts・hubs と不変の trees・objects を分離して管理する](objects.svg)
 
@@ -13,8 +13,9 @@
 | `config.toml` | `.gitignore` 形式の除外パターン設定です。 |
 | `lock` | `state.json` 更新中の同時書き換えを防ぐ OS ファイルロックです。検査コマンド実行中は解放します。 |
 | `state.json` | 現在の Base 版・Tree ID・積み上げ履歴・各 Clause の状態とスコープ・検査設定を保持する一括確定ファイルです。 |
-| `clauses/<ID>.toml` | Clause ごとのタイトルと作業・レビューコメント一覧です。`state.json` から文章を分離し、マージ後も記録として残します。 |
+| `clauses/<ID>.toml` | Clause ごとのタイトル、文章の達成条件（`criteria`）、作業・レビューコメント一覧です。`state.json` から文章を分離し、マージ後も記録として残します。 |
 | `drafts/<ID>.json` | `hub delete`（`stack`）やスコープ変更、または `draft create` で退避したスコープ内の差分データです。 |
+| `findings/<ID>.toml` | 作業中に見つかったスコープ外の不具合（`issue`）や改善提案（`proposal`）の記録です。`finding promote` で `stack` の Clause に昇格できます。 |
 | `hubs/<ID>/` | `active` 状態の Clause だけが持つ実ファイルの作業コピーです。`stack` や `merged` では存在しません。 |
 | `trees/<SHA-256>.json` | 相対パスを `Blob`（内容ハッシュと実行権限）に対応付ける不変のファイル構成表（`Tree`）です。 |
 | `objects/<SHA-256>` | ファイル本文の不変バイト列です。同じ内容は一度だけ保存します。 |
@@ -30,8 +31,8 @@
 | `source` | `Option<PathBuf>` | `init` 時に登録した元の Base フォルダのパス（`base cd` で参照）。 |
 | `next_seq` | `u64` | Draft の新旧順を決める単調増加の通し番号。 |
 | `history` | `Vec<BaseEntry>` | 各 `revision` の `tree` ID と取り込まれた `clause` ID の積み上げ履歴。 |
-| `clauses` | `BTreeMap<String, ClauseState>` | Clause ID ごとの予約スコープ（`scopes`）と状態（`status`）。 |
-| `checks` | `BTreeMap<String, Check>` | Check ID ごとの検査設定。 |
+| `clauses` | `BTreeMap<String, ClauseState>` | Clause ID ごとの予約スコープ（`scopes`）、前提依存（`depends`）、必須検査（`criteria_checks`）、状態（`status`）。 |
+| `checks` | `BTreeMap<String, Check>` | Check ID ごとの検査設定（一時秘匿フラグ `hidden` を含む）。 |
 
 全ファイルのパス一覧（`Tree`）を `trees/<SHA-256>.json` に切り出しているため、ファイル数が多いプロジェクトでも `state.json` は常に数 KB に保たれ、単一ファイルの一時書き出し＋置換（`atomic`）だけで全 Clause の状態遷移を一括確定できます。
 
@@ -63,4 +64,4 @@
 - 登録済みの全 `checks` と除外パターン `ignore`
 - 最新 Base に予約範囲の変更を投影した候補 `Tree` の ID
 
-検査コマンドの実行中は `lock` を解放しますが、事前に候補 `Tree` を `trees/` に保存して `verifying` に記録するため、並行して `gc` や別 Hub の `hub merge` が走っても検証中のオブジェクトは回収されません。`hub merge` は `state.json` の保存完了時点で成功確定とし、作業コピー削除や GC の後処理失敗は警告として分離します。
+検査コマンドの実行中は `lock` を解放しますが、事前に候補 `Tree` を `trees/` に保存して `verifying` に記録するため、並行して `gc` や別 Hub の `hub merge` が走っても検証中のオブジェクトは回収されません。また `Check.hidden` は表示・展開の制御のみに使い、承認チケットのハッシュ計算からは除外しているため、`check hide` / `check unhide` で一時的に表示を切り替えても検証済みの承認チケットはそのまま有効です。`hub merge` は `state.json` の保存完了時点で成功確定とし、作業コピー削除や GC の後処理失敗は警告として分離します。
