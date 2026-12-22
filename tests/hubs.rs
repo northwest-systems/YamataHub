@@ -5,6 +5,179 @@ use std::{
 };
 const SRC: &str = "def a():\n    return 1\n\ndef b():\n    return a() * 2\n";
 
+/// 親の予約を維持したまま秘匿先への新規書き込みを拒否する。
+#[test]
+fn hidden_subdirectory() {
+    let p = Project::with_files(&[
+        ("docs/public.md", "public"),
+        ("docs/secret/private.md", "secret"),
+    ]);
+    p.ok(&[
+        "hide",
+        "set",
+        "Secret",
+        "docs/secret/",
+        "DOCS/secret",
+        "future",
+        "--hidden",
+    ]);
+    assert_eq!(
+        p.json(&["hide", "show", "SECRET"])["paths"],
+        serde_json::json!(["docs/secret", "future"])
+    );
+    let id = p.create("doc:docs/");
+    let work = p.activate(&id);
+    assert!(!work.join("docs/secret").exists());
+    fs::write(work.join("docs/public.md"), "changed").unwrap();
+    let leak = work.join("docs/secret/leak.md");
+    fs::create_dir(leak.parent().unwrap()).unwrap();
+    fs::write(&leak, "leak").unwrap();
+    p.reject(
+        &["hub", "verify", &id],
+        "hidden path (secret): docs/secret/leak.md",
+    );
+    fs::remove_file(leak).unwrap();
+    let ignored = work.join("docs/secret/.env");
+    fs::write(&ignored, "ignored").unwrap();
+    p.reject(
+        &["hub", "verify", &id],
+        "hidden path (secret): docs/secret/.env",
+    );
+    fs::remove_file(ignored).unwrap();
+    p.ok(&["hub", "merge", &id, "--accept", &p.ticket(&id)]);
+    let out = p.export();
+    assert_eq!(fs::read(out.join("docs/public.md")).unwrap(), b"changed");
+    assert_eq!(
+        fs::read(out.join("docs/secret/private.md")).unwrap(),
+        b"secret"
+    );
+}
+/// テスト用の予約も明示的に解除するまで開始できない。
+#[test]
+fn unhide_before_activation() {
+    let p = Project::with_files(&[("tests/test_a.py", SRC)]);
+    p.ok(&["hide", "set", "test1", "tests/", "--hidden"]);
+    let id = p.create("test:tests/test_a.py");
+    p.reject(&["hub", "create", &id], "yhub unhide test1");
+    p.ok(&["unhide", "test1"]);
+    fs::write(p.activate(&id).join("tests/test_a.py"), "pass").unwrap();
+    p.ok(&["hub", "merge", &id, "--accept", &p.ticket(&id)]);
+    assert_eq!(
+        fs::read(p.export().join("tests/test_a.py")).unwrap(),
+        b"pass"
+    );
+}
+/// 予約語、キーの一括指定と失敗時の状態保持を検査する。
+#[test]
+fn hide_keys() {
+    let p = Project::new();
+    p.reject(
+        &["hide", "set", "HeLP", "future"],
+        "reserved hide key: help",
+    );
+    p.reject(&["hide", "set", " invalid", "future"], "invalid hide key");
+    p.ok(&["hide", "add", "first", "test_a.py"]);
+    p.ok(&["hide", "create", "second", "test_b.py"]);
+    p.reject(&["hide", "first", "--oops"], "unknown option: --oops");
+    p.ok(&["hide", "FIRST", "second"]);
+    p.ok(&["hide", "set", "First", "test_a.py", "future"]);
+    p.reject(&["hide", "delete", "first", "missing"], "unknown hide key");
+    assert_eq!(p.json(&["hide", "list"])[0]["hidden"], true);
+    p.ok(&["unhide", "--all"]);
+    p.ok(&["hide", "--all"]);
+    p.ok(&["hide", "remove", "first", "second"]);
+    assert_eq!(p.ok(&["hide", "list"]), "");
+}
+/// ブラウザと同じヘッダーで単発の要求を送り、応答を読む。
+fn http(
+    addr: std::net::SocketAddr,
+    path: &str,
+    body: Option<serde_json::Value>,
+    client: bool,
+    status: u16,
+) -> String {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect(addr).unwrap();
+    let method = if body.is_some() { "POST" } else { "GET" };
+    let body = body.map(|v| v.to_string()).unwrap_or_default();
+    let header = if client { "X-Yhub-Client: 1\r\n" } else { "" };
+    write!(
+        stream,
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\n{header}Content-Length: {}\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    assert!(
+        response.starts_with(&format!("HTTP/1.1 {status} ")),
+        "{response}"
+    );
+    response.split_once("\r\n\r\n").unwrap().1.to_string()
+}
+/// 実際のHTTP接続で秘匿、検査、取り込みと閲覧制限を確認する。
+#[test]
+fn web_actions() {
+    use serde_json::{Value, json};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    let p = Project::new();
+    let home = p.root.path().join("home");
+    for ro in [false, true] {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = stop.clone();
+        let initial = home.clone();
+        let server = std::thread::spawn(move || {
+            yamatahub::web::serve_on(listener, Some(initial), ro, flag).unwrap()
+        });
+        let get =
+            || serde_json::from_str::<Value>(&http(addr, "/api/state", None, false, 200)).unwrap();
+        let post = |body| {
+            serde_json::from_str::<Value>(&http(addr, "/api/action", Some(body), true, 200))
+                .unwrap()
+        };
+        assert!(http(addr, "/", None, false, 200).contains("YamataHub"));
+        assert_eq!(get()["read_only"], ro);
+        let hide = json!({"action":"hide_set","key":"test1","paths":["test_a.py"],"hidden":true});
+        assert!(
+            http(addr, "/api/action", Some(hide.clone()), ro, 403).contains(if ro {
+                "read-only mode"
+            } else {
+                "forbidden"
+            })
+        );
+        if !ro {
+            assert_eq!(post(hide)["state"]["project"]["hides"][0]["hidden"], true);
+            post(json!({"action":"hide_toggle","keys":[],"hidden":false}));
+            let created =
+                post(json!({"action":"clause_create","title":"編集","scopes":["fn:app.py#a"]}));
+            let id = created["result"]["id"].as_str().unwrap();
+            post(json!({"action":"hub_activate","id":id}));
+            fs::write(
+                home.join("hubs").join(id).join("app.py"),
+                SRC.replace("return 1", "return 3"),
+            )
+            .unwrap();
+            assert_eq!(get()["project"]["clauses"][0]["diffs"][0]["added"], 1);
+            post(json!({"action":"check_create","command":["uv","--version"]}));
+            let proof = post(json!({"action":"hub_verify","id":id}));
+            assert_eq!(proof["result"]["checks"][0]["code"], 0);
+            let merged =
+                post(json!({"action":"hub_merge","id":id,"accept":proof["result"]["ticket"]}));
+            assert_eq!(merged["state"]["project"]["revision"], 1);
+            assert_eq!(
+                get()["project"]["clauses"][0]["diffs"][0]["lines"][1]["tag"],
+                "del"
+            );
+        }
+        stop.store(true, Ordering::Release);
+        server.join().unwrap();
+    }
+}
 /// 初回スキャンの途中で失敗しても同じ保存先で再実行できることを確認する。
 #[test]
 fn init_retry_after_scan_error() {
@@ -103,7 +276,7 @@ impl Project {
     fn checks(&self) {
         for f in ["a", "b"] {
             let test = format!("test_{f}.py");
-            self.ok(&["test", "create", &test]);
+            self.ok(&["hide", "set", &format!("test_{f}"), &test]);
             self.ok(&[
                 "check",
                 "create",
@@ -286,10 +459,12 @@ fn unchanged_sibling_must_still_pass_its_original_test() {
         "{report}"
     );
     p.reject(&["hub", "merge", &id_a, "--accept", "x"], "verify again");
+    p.ok(&["hide", "test_b"]);
     p.reject(
         &["clause", "update", &id_a, "--scopes", "test_b.py"],
-        "protected test",
+        "is hidden by key",
     );
+    p.ok(&["unhide", "test_b"]);
     fs::write(a.join("test_b.py"), "pass").unwrap();
     p.reject(&["hub", "verify", &id_a], "outside scope");
     let exported = p.export();
@@ -332,7 +507,8 @@ fn parallel_bodies_sync_without_overwriting_draft() {
         fs::read_dir(p.root.path().join("home/objects"))
             .unwrap()
             .count(),
-        3
+        // テスト二件と、初期版を含む三版の実装を保持する。
+        5
     );
 }
 
@@ -482,7 +658,7 @@ fn hidden_cross_file_test_runs_even_for_another_file() {
         "local_test.py",
     ]);
     p.ok(&["hub", "merge", &add_test, "--accept", &p.ticket(&add_test)]);
-    p.ok(&["test", "create", "local_test.py", "--hidden"]);
+    p.ok(&["hide", "set", "local_test", "local_test.py", "--hidden"]);
     let cid = p.ok(&[
         "check",
         "create",
@@ -496,8 +672,8 @@ fn hidden_cross_file_test_runs_even_for_another_file() {
         "local_test.py",
     ]);
     p.reject(
-        &["clause", "create", "blocked", "file:local_test.py"],
-        "protected test",
+        &["hub", "create", &p.create("file:local_test.py")],
+        "is hidden by key",
     );
     p.ok(&["gc"]);
     let (id_a, a) = p.open("a");
@@ -580,7 +756,7 @@ fn checks_crud() {
         format!("{id} targets=* expect=none -- other test_b.py")
     );
     p.create("test_b.py");
-    p.reject(&["test", "create", "TEST_B.py"], "test already writable");
+    p.ok(&["hide", "set", "test_b", "TEST_B.py"]);
     p.ok(&["check", "delete", &id]);
     assert!(p.ok(&["check", "list"]).is_empty());
 }
@@ -809,9 +985,9 @@ fn update_protected_test() {
         "test:test_b.py",
     ]);
     p.checks();
-    for raw in ["file:test_b.py", "fn:test_b.py#test_b", "comment:test_b.py"] {
-        p.reject(&["clause", "create", "blocked", raw], "protected test");
-    }
+    p.ok(&["hide", "test_b"]);
+    p.reject(&["hub", "create", &id], "is hidden by key");
+    p.ok(&["unhide", "test_b"]);
     let work = p.activate(&id);
     fs::write(work.join("app.py"), SRC.replace("return 1", "return 2")).unwrap();
     let test = work.join("test_b.py");
@@ -1037,14 +1213,14 @@ fn hidden_work_and_approval() {
     let other = p.create("doc:other.md");
     let second = p.activate(&other).join("test_a.py");
     fs::write(&second, "modified").unwrap();
-    p.reject(&["test", "hide"], "modified test");
+    p.reject(&["hide"], "modified file in hub");
     assert_eq!(fs::read(&test).unwrap(), original);
     assert_eq!(fs::read(&second).unwrap(), b"modified");
     fs::write(&second, &original).unwrap();
-    assert_eq!(p.json(&["test", "hide"])["ok"], true);
+    assert_eq!(p.json(&["hide"])["ok"], true);
     assert!(!test.exists() && !second.exists());
     fs::write(&test, &original).unwrap();
-    p.reject(&["hub", "diff", &id], "outside scope");
+    p.reject(&["hub", "diff", &id], "hidden path");
     fs::remove_file(&test).unwrap();
     fs::write(work.join("app.py"), SRC.replace("return 1", "return 1 + 0")).unwrap();
     assert!(p.ok(&["hub", "diff", &id]).contains("return 1 + 0"));
@@ -1056,10 +1232,10 @@ fn hidden_work_and_approval() {
     let result = p.json(&["hub", "verify", &id]);
     assert_eq!(result["checks"].as_array().unwrap().len(), 2);
     assert!(result.to_string().contains("test_a.py"));
-    p.ok(&["test", "unhide"]);
+    p.ok(&["unhide"]);
     assert_eq!(fs::read(&test).unwrap(), original);
     assert_eq!(fs::read(&second).unwrap(), original);
-    p.ok(&["test", "hide"]);
+    p.ok(&["hide"]);
     p.json(&[
         "hub",
         "merge",
@@ -1070,11 +1246,11 @@ fn hidden_work_and_approval() {
     assert_eq!(fs::read(p.export().join("test_a.py")).unwrap(), original);
 }
 
-/// テストの秘匿中も検査結果は表示し、テスト担当者には編集を許可する。
+/// 秘匿中も検査結果を表示し、解除後にテストを編集できることを確認する。
 #[test]
 fn hidden_failure_and_test_scope() {
     let p = Project::new();
-    p.ok(&["test", "create", "test_a.py", "--hidden"]);
+    p.ok(&["hide", "set", "test_a", "test_a.py", "--hidden"]);
     let check = p.ok(&[
         "check",
         "create",
@@ -1120,12 +1296,14 @@ fn hidden_failure_and_test_scope() {
         }
     }
     assert!(!test.exists());
-    p.ok(&["test", "unhide", "test_a.py"]);
+    p.ok(&["unhide", "test_a"]);
     assert!(test.exists());
     p.reject(&["hub", "verify", &id], "test_a.py");
-    p.ok(&["test", "update", "test_a.py", "--hidden", "true"]);
+    p.ok(&["hide", "test_a"]);
     assert!(!test.exists());
     let editor = p.create("test:test_a.py");
+    p.reject(&["hub", "create", &editor], "is hidden by key");
+    p.ok(&["unhide", "test_a"]);
     let visible = p.activate(&editor).join("test_a.py");
     assert!(visible.exists());
     fs::write(&visible, "pass").unwrap();
@@ -1158,7 +1336,7 @@ fn requirements_and_dependencies() {
     ]);
     p.ok(&["hub", "merge", &setup, "--accept", &p.ticket(&setup)]);
     p.ok(&["check", "delete", &setup_check]);
-    p.ok(&["test", "create", "accept.py", "--hidden"]);
+    p.ok(&["hide", "set", "accept", "accept.py", "--hidden"]);
     let check = p.ok(&[
         "check",
         "create",
@@ -1332,7 +1510,13 @@ fn complete_hidden_tests() {
     let id = p.create("app.py");
     let work = p.activate(&id);
     for name in ["test_a.py", "test_b.py"] {
-        p.ok(&["test", "create", name, "--hidden"]);
+        p.ok(&[
+            "hide",
+            "set",
+            name.trim_end_matches(".py"),
+            name,
+            "--hidden",
+        ]);
         let created = p.json(&[
             "check",
             "create",
@@ -1354,17 +1538,17 @@ fn complete_hidden_tests() {
     fs::write(work.join("app.py"), SRC.replace("return 1", "return 2 - 1")).unwrap();
     assert_eq!(p.json(&["hub", "verify", &id])["ok"], true);
 }
-/// テストフォルダ全体を保護し、編集担当者以外の作業コピーで表示を切り替える。
+/// テストフォルダ全体の表示を全作業コピーで切り替える。
 #[test]
 fn test_directory() {
     let p = Project::with_files(&[("tests/test_a.py", SRC), ("tests/helper.py", SRC)]);
     let (_, work) = p.open("a");
     let dir = work.join("tests");
-    p.ok(&["test", "create", "tests/", "--hidden"]);
+    p.ok(&["hide", "set", "tests", "tests/", "--hidden"]);
     assert!(!dir.exists());
-    assert_eq!(p.ok(&["test", "list"]), "tests hidden");
+    assert_eq!(p.ok(&["hide", "list"]), "tests hidden tests");
     assert_eq!(
-        p.json(&["test", "show", "TESTS"])["files"],
+        p.json(&["hide", "show", "TESTS"])["files"],
         serde_json::json!(["tests/helper.py", "tests/test_a.py"])
     );
     assert!(
@@ -1372,14 +1556,16 @@ fn test_directory() {
             .contains("test:tests/helper.py#a")
     );
     for scope in ["file:tests/helper.py", "file:tests/", "comment:tests/"] {
-        p.reject(&["clause", "create", "blocked", scope], "protected test");
+        p.reject(&["hub", "create", &p.create(scope)], "is hidden by key");
     }
-    p.ok(&["test", "unhide"]);
+    p.ok(&["unhide"]);
     for file in ["test_a.py", "helper.py"] {
         assert_eq!(fs::read_to_string(dir.join(file)).unwrap(), SRC);
     }
-    p.ok(&["test", "hide", "tests"]);
+    p.ok(&["hide", "tests"]);
     let id = p.create("test:tests/");
+    p.reject(&["hub", "create", &id], "is hidden by key");
+    p.ok(&["unhide", "tests"]);
     let edit = p.activate(&id).join("tests");
     for file in ["test_a.py", "helper.py", "new.py"] {
         fs::write(edit.join(file), "assert True").unwrap();
@@ -1392,13 +1578,10 @@ fn test_directory() {
         fs::read(p.export().join("tests/new.py")).unwrap(),
         b"assert True"
     );
-    p.ok(&["test", "delete", "tests/"]);
+    p.ok(&["hide", "delete", "tests"]);
     assert!(dir.join("helper.py").exists() && dir.join("test_a.py").exists());
-    p.ok(&["test", "add", "future/tests/", "--hidden"]);
-    p.reject(
-        &["clause", "create", "blocked", "future/"],
-        "protected test",
-    );
+    p.ok(&["hide", "add", "future", "future/tests/", "--hidden"]);
+    p.activate(&p.create("future/"));
 }
 /// 文書フォルダの各ファイルを検査し、無関係な文書だけ並行編集できる。
 #[test]
@@ -1474,8 +1657,8 @@ fn asset_directory() {
     assert!(!dir.join("old").exists());
     assert_eq!(fs::read(dir.join("new")).unwrap(), [0, 255]);
     let ticket = p.ticket(&id);
-    p.ok(&["test", "create", "tests/", "--hidden"]);
-    p.reject(&["hub", "merge", &id, "--accept", &ticket], "verify again");
+    p.ok(&["hide", "set", "tests", "tests/", "--hidden"]);
+    p.ok(&["hub", "merge", &id, "--accept", &ticket]);
 }
 /// 予約先の通常ファイル、未対応言語だけのフォルダ、構文不正を開始前に拒否する。
 #[test]
@@ -1499,8 +1682,8 @@ fn directory_validation() {
             .success()
     );
     p.reject(
-        &["test", "create", "app.py/tests"],
+        &["hide", "set", "app", "app.py/tests"],
         "file exists at directory path",
     );
-    p.reject(&["test", "create", ".pytest_cache/"], "ignored path");
+    p.reject(&["hide", "set", "cache", ".pytest_cache/"], "ignored path");
 }

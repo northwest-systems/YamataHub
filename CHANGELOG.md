@@ -1,0 +1,21 @@
+# Changelog
+
+このプロジェクトの主な変更履歴を記載します。バージョン番号は Semantic Versioning に準拠します。
+
+## [0.2.0] - 2026-12-22
+
+### Added
+- **`yhub web`**: Tokyo Night（Dark / Light・アクセント切替対応）で統一した単一画面ブラウザワークベンチを追加（`--port`・`--host`・`--no-open`・`--read-only` 対応、外部ランタイム不要の単一バイナリ内蔵）。Clause / Hub / Hide / Check / Draft / Finding / Base の全操作をブラウザからも実行可能。
+- **`yhub hide` / `yhub unhide` のキー管理化**: テストに限らず任意のファイル・フォルダ群をユーザー定義キー（例: `test1`、`internal-docs`）で登録し、`yhub hide <KEY>` / `yhub unhide <KEY>` で作業コピー（`hubs/<ID>/`）への展開・秘匿を切り替えられるように拡張。
+- **リリース管理**: タグ（`v*`）連動の 3 OS リリースビルドワークフロー（`.github/workflows/release.yml`）と `CHANGELOG.md` を追加。
+
+### Changed
+- 従来のテスト専用サブコマンド `yhub test` を廃止し、より汎用的なキー指定の `yhub hide`（`set` / `list` / `show` / `delete` および `yhub hide <KEY>` / `yhub unhide <KEY>`）へ統合。`hide` 有効中は親フォルダ一括スコープ予約時にも対象パスが作業コピーへ漏れない完全秘匿ルールに統一。
+
+## [0.1.0] - 2026-12-21
+
+### Added
+- PR より小さい 10 分レビュー単位（Clause / Hub）で実装を管理する Git 非依存のローカル CLI `yhub`。
+- 5 区分の編集スコープ（`doc:` / `comment:` / `fn:` / `test:` / `file:`）および末尾 `/` によるフォルダ配下一括スコープ予約・構文木検証。
+- `state.json`・`clauses/*.toml`・`drafts/*.json`・`findings/*.toml`・`hubs/<ID>/`・`trees/`・`objects/` の分離保存構造と `--home` 自動解決、`yhub env` シェル移動統合、`--json` 出力。
+- 任意スコープ対象・終了コード判定対応の検査コマンド管理（`yhub check`）、前提依存（`--depends`）、達成条件（`--criteria` / `--criteria-check`）、別件メモ管理と昇格（`yhub finding`）。

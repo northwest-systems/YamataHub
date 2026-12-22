@@ -8,3 +8,5 @@ pub fn version() -> &'static str {
 mod files;
 pub mod hub;
 mod scope;
+
+pub use hub::web;

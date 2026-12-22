@@ -1,0 +1,2506 @@
+<!doctype html>
+<html lang="ja" data-mode="dark" data-accent="default">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>YamataHub · Workbench</title>
+    <style>
+      :root {
+        --yh-font: 'Cascadia Mono', 'BIZ UDゴシック', 'BIZ UDGothic', Consolas, monospace;
+        --yh-w-badge: 80px;
+        --yh-h-badge: 22px;
+        --yh-w-btn: 100px;
+        --yh-h-btn: 26px;
+        --yh-w-bico: 15px;
+        --yh-w-icon: 26px;
+        --yh-w-tab: 96px;
+        --yh-h-tab: 30px;
+        --yh-w-seg: 58px;
+        --yh-h-seg: 24px;
+        --yh-w-ctrl: 148px;
+        --yh-h-ctrl: 26px;
+      }
+      html[data-mode='dark'] {
+        color-scheme: dark;
+        --yh-bg-rail: #16161e;
+        --yh-bg-app: #1a1b26;
+        --yh-bg-surface: #1f2335;
+        --yh-bg-raised: #24283b;
+        --yh-bg-hover: #292e42;
+        --yh-bg-code: #13141c;
+        --yh-fg: #c0caf5;
+        --yh-fg-strong: #e6ecff;
+        --yh-fg-muted: #7e86b0;
+        --yh-fg-dim: #565f89;
+        --yh-border: #292e42;
+        --yh-border-strong: #414868;
+        --yh-ok: #9ece6a;
+        --yh-ok-bg: rgba(158, 206, 106, 0.15);
+        --yh-ok-mark: rgba(158, 206, 106, 0.35);
+        --yh-warn: #e0af68;
+        --yh-warn-bg: rgba(224, 175, 104, 0.16);
+        --yh-ng: #f7768e;
+        --yh-ng-bg: rgba(247, 118, 142, 0.16);
+        --yh-ng-mark: rgba(247, 118, 142, 0.35);
+        --yh-info: #7dcfff;
+        --yh-info-bg: rgba(125, 207, 255, 0.14);
+        --yh-purple: #bb9af7;
+        --yh-purple-bg: rgba(187, 154, 247, 0.15);
+        --yh-accent: #7aa2f7;
+        --yh-accent-2: #bb9af7;
+        --yh-accent-fg: #13141c;
+        --yh-accent-soft: rgba(122, 162, 247, 0.16);
+      }
+      html[data-mode='light'] {
+        color-scheme: light;
+        --yh-bg-rail: #d5d6db;
+        --yh-bg-app: #e1e2e7;
+        --yh-bg-surface: #ebecf0;
+        --yh-bg-raised: #f4f5f8;
+        --yh-bg-hover: #cfd2dc;
+        --yh-bg-code: #f7f8fb;
+        --yh-fg: #343b58;
+        --yh-fg-strong: #161926;
+        --yh-fg-muted: #565c7e;
+        --yh-fg-dim: #747b99;
+        --yh-border: #b8bcc9;
+        --yh-border-strong: #8e94ab;
+        --yh-ok: #385f0d;
+        --yh-ok-bg: rgba(56, 95, 13, 0.12);
+        --yh-ok-mark: rgba(56, 95, 13, 0.26);
+        --yh-warn: #8f5e15;
+        --yh-warn-bg: rgba(143, 94, 21, 0.13);
+        --yh-ng: #c62a47;
+        --yh-ng-bg: rgba(198, 42, 71, 0.12);
+        --yh-ng-mark: rgba(198, 42, 71, 0.26);
+        --yh-info: #006c86;
+        --yh-info-bg: rgba(0, 108, 134, 0.12);
+        --yh-purple: #65359c;
+        --yh-purple-bg: rgba(101, 53, 156, 0.12);
+        --yh-accent: #2e59a8;
+        --yh-accent-2: #65359c;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(46, 89, 168, 0.14);
+      }
+      html[data-accent='monochrome'][data-mode='dark'] {
+        --yh-accent: #d4d6e4;
+        --yh-accent-2: #8a90ad;
+        --yh-accent-fg: #13141c;
+        --yh-accent-soft: rgba(212, 214, 228, 0.14);
+      }
+      html[data-accent='monochrome'][data-mode='light'] {
+        --yh-accent: #1f2335;
+        --yh-accent-2: #565f89;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(31, 35, 53, 0.12);
+      }
+      html[data-accent='red'][data-mode='dark'] {
+        --yh-accent: #f7768e;
+        --yh-accent-2: #ff9e64;
+        --yh-accent-fg: #16161e;
+        --yh-accent-soft: rgba(247, 118, 142, 0.17);
+      }
+      html[data-accent='red'][data-mode='light'] {
+        --yh-accent: #b4233c;
+        --yh-accent-2: #8c4351;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(180, 35, 60, 0.13);
+      }
+      html[data-accent='purple'][data-mode='dark'] {
+        --yh-accent: #bb9af7;
+        --yh-accent-2: #9d7cd8;
+        --yh-accent-fg: #16161e;
+        --yh-accent-soft: rgba(187, 154, 247, 0.17);
+      }
+      html[data-accent='purple'][data-mode='light'] {
+        --yh-accent: #65359c;
+        --yh-accent-2: #5a4a78;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(101, 53, 156, 0.13);
+      }
+      html[data-accent='green'][data-mode='dark'] {
+        --yh-accent: #9ece6a;
+        --yh-accent-2: #73daca;
+        --yh-accent-fg: #141a12;
+        --yh-accent-soft: rgba(158, 206, 106, 0.16);
+      }
+      html[data-accent='green'][data-mode='light'] {
+        --yh-accent: #385f0d;
+        --yh-accent-2: #116b5c;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(56, 95, 13, 0.13);
+      }
+      html[data-accent='blue'][data-mode='dark'] {
+        --yh-accent: #2ac3de;
+        --yh-accent-2: #7dcfff;
+        --yh-accent-fg: #13141c;
+        --yh-accent-soft: rgba(42, 195, 222, 0.17);
+      }
+      html[data-accent='blue'][data-mode='light'] {
+        --yh-accent: #006c86;
+        --yh-accent-2: #1d4ed8;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(0, 108, 134, 0.13);
+      }
+      html[data-accent='yellow'][data-mode='dark'] {
+        --yh-accent: #e0af68;
+        --yh-accent-2: #f1cf65;
+        --yh-accent-fg: #1a160c;
+        --yh-accent-soft: rgba(224, 175, 104, 0.17);
+      }
+      html[data-accent='yellow'][data-mode='light'] {
+        --yh-accent: #8f5e15;
+        --yh-accent-2: #6e480e;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(143, 94, 21, 0.14);
+      }
+      html[data-accent='orange'][data-mode='dark'] {
+        --yh-accent: #ff9e64;
+        --yh-accent-2: #f7768e;
+        --yh-accent-fg: #1c120a;
+        --yh-accent-soft: rgba(255, 158, 100, 0.17);
+      }
+      html[data-accent='orange'][data-mode='light'] {
+        --yh-accent: #b8430a;
+        --yh-accent-2: #8f5e15;
+        --yh-accent-fg: #ffffff;
+        --yh-accent-soft: rgba(184, 67, 10, 0.13);
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        border-radius: 0 !important;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: var(--yh-font);
+        font-size: 12.5px;
+        line-height: 1.5;
+        font-variant-numeric: tabular-nums slashed-zero;
+        font-feature-settings: 'zero' 1;
+        background: var(--yh-bg-app);
+        color: var(--yh-fg);
+      }
+      * {
+        scrollbar-color: var(--yh-border-strong) var(--yh-bg-app);
+        scrollbar-width: thin;
+      }
+      #app {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        overflow: hidden;
+      }
+      header,
+      footer,
+      .cli-bar,
+      .bar,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      header,
+      footer {
+        flex: none;
+        padding: 6px 12px;
+        background: var(--yh-bg-rail);
+        border-bottom: 1px solid var(--yh-border);
+      }
+      footer {
+        border-bottom: 0;
+        border-top: 1px solid var(--yh-border);
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .brand strong {
+        font-size: 14px;
+        color: var(--yh-fg-strong);
+      }
+      .ctrl-cluster {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 5px;
+        background: var(--yh-bg-surface);
+        border: 1px solid var(--yh-border);
+      }
+      .swatch {
+        width: 15px;
+        height: 15px;
+        flex: none;
+        padding: 0;
+        border: 1px solid var(--yh-border-strong);
+        cursor: pointer;
+      }
+      .swatch.active {
+        outline: 2px solid var(--yh-fg-strong);
+        outline-offset: 1px;
+      }
+      .cli-bar {
+        flex: none;
+        flex-wrap: nowrap;
+        padding: 4px 12px;
+        background: var(--yh-bg-code);
+        border-bottom: 1px solid var(--yh-border);
+      }
+      .cli-cmd {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow-x: auto;
+        color: var(--yh-info);
+        font-size: 12px;
+      }
+      .cli-cmd::before {
+        content: '$ ';
+        user-select: none;
+        color: var(--yh-fg-dim);
+      }
+      main {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 288px minmax(0, 1fr) 332px;
+        gap: 10px;
+        padding: 10px;
+      }
+      section,
+      aside,
+      article,
+      dialog {
+        min-width: 0;
+        min-height: 0;
+        border: 1px solid var(--yh-border);
+        background: var(--yh-bg-surface);
+        overflow-wrap: anywhere;
+      }
+      section,
+      aside {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 10px 12px;
+      }
+      article {
+        background: var(--yh-bg-app);
+        padding: 10px 12px;
+        margin: 0 0 10px;
+      }
+      .pane-head {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 10px;
+        background: var(--yh-bg-raised);
+        border-bottom: 1px solid var(--yh-border);
+        font-weight: 700;
+        color: var(--yh-fg-strong);
+      }
+      .pane-head-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .pane-head-title::before {
+        content: '';
+        width: 3px;
+        height: 13px;
+        background: var(--yh-accent);
+      }
+      h2,
+      h3,
+      h4,
+      p {
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 14.5px;
+        color: var(--yh-fg-strong);
+      }
+      h3 {
+        font-size: 12px;
+        color: var(--yh-accent);
+      }
+      h4 {
+        margin: 10px 0 5px;
+        font-size: 11px;
+        color: var(--yh-fg-muted);
+      }
+
+      /* ==========================================================================
+         APPROVED FIXED-WIDTH COMPONENTS
+         ========================================================================== */
+      .yh-badge,
+      .yh-icon-btn,
+      .yh-tab,
+      .yh-seg {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--yh-font);
+        font-variant-numeric: tabular-nums slashed-zero;
+        font-feature-settings: 'zero' 1;
+        line-height: 1;
+        overflow: hidden;
+        vertical-align: middle;
+      }
+      .yh-badge > span,
+      .yh-tab > span,
+      .yh-seg > span,
+      .yh-btn > .b-txt {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: center;
+      }
+
+      /* 1. Badge: 80px x 22px */
+      .yh-badge {
+        width: var(--yh-w-badge);
+        min-width: var(--yh-w-badge);
+        max-width: var(--yh-w-badge);
+        height: var(--yh-h-badge);
+        min-height: var(--yh-h-badge);
+        max-height: var(--yh-h-badge);
+        flex: none;
+        padding: 0 5px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid var(--yh-border-strong);
+        background: var(--yh-bg-raised);
+        color: var(--yh-fg);
+      }
+      .yh-badge.accent {
+        color: var(--yh-accent);
+        border-color: var(--yh-accent);
+        background: var(--yh-accent-soft);
+      }
+      .yh-badge.ok {
+        color: var(--yh-ok);
+        border-color: var(--yh-ok);
+        background: var(--yh-ok-bg);
+      }
+      .yh-badge.warn {
+        color: var(--yh-warn);
+        border-color: var(--yh-warn);
+        background: var(--yh-warn-bg);
+      }
+      .yh-badge.ng {
+        color: var(--yh-ng);
+        border-color: var(--yh-ng);
+        background: var(--yh-ng-bg);
+      }
+      .yh-badge.info {
+        color: var(--yh-info);
+        border-color: var(--yh-info);
+        background: var(--yh-info-bg);
+      }
+      .yh-badge.purple {
+        color: var(--yh-purple);
+        border-color: var(--yh-purple);
+        background: var(--yh-purple-bg);
+      }
+      .yh-badge.muted {
+        color: var(--yh-fg-muted);
+        border-color: var(--yh-border-strong);
+        background: transparent;
+      }
+
+      /* 2. Button: 100px x 26px (15px + 1fr + 15px symmetrical 3-slot grid) */
+      .yh-btn {
+        display: inline-grid;
+        grid-template-columns: var(--yh-w-bico) minmax(0, 1fr) var(--yh-w-bico);
+        align-items: center;
+        column-gap: 2px;
+        width: var(--yh-w-btn);
+        min-width: var(--yh-w-btn);
+        max-width: var(--yh-w-btn);
+        height: var(--yh-h-btn);
+        min-height: var(--yh-h-btn);
+        max-height: var(--yh-h-btn);
+        flex: none;
+        padding: 0 3px;
+        font-family: var(--yh-font);
+        font-variant-numeric: tabular-nums slashed-zero;
+        font-feature-settings: 'zero' 1;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        border: 1px solid var(--yh-border-strong);
+        background: var(--yh-bg-raised);
+        color: var(--yh-fg);
+        cursor: pointer;
+        overflow: hidden;
+        vertical-align: middle;
+        transition:
+          background 90ms ease,
+          color 90ms ease,
+          border-color 90ms ease,
+          box-shadow 90ms ease;
+      }
+      .yh-btn > .b-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--yh-w-bico);
+        height: 100%;
+        overflow: hidden;
+        font-style: normal;
+        font-size: 11px;
+        line-height: 1;
+        user-select: none;
+      }
+      .yh-btn.solid {
+        background: var(--yh-accent);
+        color: var(--yh-accent-fg);
+        border-color: var(--yh-accent);
+      }
+      .yh-btn.solid:hover:not(:disabled) {
+        background: var(--yh-bg-code);
+        color: var(--yh-accent);
+        border-color: var(--yh-accent);
+        box-shadow: inset 0 0 0 1px var(--yh-accent);
+      }
+      .yh-btn.soft {
+        background: var(--yh-accent-soft);
+        color: var(--yh-accent);
+        border-color: var(--yh-accent);
+      }
+      .yh-btn.soft:hover:not(:disabled) {
+        background: var(--yh-accent);
+        color: var(--yh-accent-fg);
+        border-color: var(--yh-accent);
+      }
+      .yh-btn.ghost {
+        background: var(--yh-bg-surface);
+        color: var(--yh-fg);
+        border-color: var(--yh-border-strong);
+      }
+      .yh-btn.ghost:hover:not(:disabled) {
+        background: var(--yh-accent-soft);
+        color: var(--yh-fg-strong);
+        border-color: var(--yh-accent);
+        box-shadow: inset 0 0 0 1px var(--yh-accent);
+      }
+      .yh-btn.danger {
+        background: var(--yh-ng-bg);
+        color: var(--yh-ng);
+        border-color: var(--yh-ng);
+      }
+      .yh-btn.danger:hover:not(:disabled) {
+        background: var(--yh-ng);
+        color: var(--yh-bg-code);
+        border-color: var(--yh-ng);
+      }
+      .yh-btn:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+      .yh-btn:disabled,
+      .yh-icon-btn:disabled,
+      .yh-toggle:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+
+      /* Icon Button: 26px x 26px */
+      .yh-icon-btn {
+        width: var(--yh-w-icon);
+        min-width: var(--yh-w-icon);
+        max-width: var(--yh-w-icon);
+        height: var(--yh-h-btn);
+        min-height: var(--yh-h-btn);
+        max-height: var(--yh-h-btn);
+        flex: none;
+        padding: 0;
+        font-size: 12px;
+        border: 1px solid var(--yh-border-strong);
+        background: var(--yh-bg-surface);
+        color: var(--yh-fg-muted);
+        cursor: pointer;
+      }
+      .yh-icon-btn:hover:not(:disabled) {
+        border-color: var(--yh-accent);
+        color: var(--yh-accent);
+        background: var(--yh-accent-soft);
+        box-shadow: inset 0 0 0 1px var(--yh-accent);
+      }
+
+      /* 3. Tab: 96px x 30px & Segment: 58px x 24px */
+      .yh-tabbar {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0;
+        background: var(--yh-bg-rail);
+        border-bottom: 1px solid var(--yh-border);
+      }
+      .yh-tab {
+        width: var(--yh-w-tab);
+        min-width: var(--yh-w-tab);
+        max-width: var(--yh-w-tab);
+        height: var(--yh-h-tab);
+        min-height: var(--yh-h-tab);
+        max-height: var(--yh-h-tab);
+        flex: none;
+        padding: 0 6px;
+        font-size: 11.5px;
+        font-weight: 700;
+        border: 0;
+        border-right: 1px solid var(--yh-border);
+        border-top: 2px solid transparent;
+        background: transparent;
+        color: var(--yh-fg-muted);
+        cursor: pointer;
+      }
+      .yh-tab:hover {
+        color: var(--yh-fg-strong);
+        background: var(--yh-bg-hover);
+      }
+      .yh-tab.active {
+        color: var(--yh-accent);
+        background: var(--yh-bg-surface);
+        border-top-color: var(--yh-accent);
+      }
+
+      .yh-segbar {
+        display: inline-flex;
+        border: 1px solid var(--yh-border-strong);
+        background: var(--yh-bg-rail);
+      }
+      .yh-seg {
+        width: var(--yh-w-seg);
+        min-width: var(--yh-w-seg);
+        max-width: var(--yh-w-seg);
+        height: var(--yh-h-seg);
+        min-height: var(--yh-h-seg);
+        max-height: var(--yh-h-seg);
+        flex: none;
+        padding: 0 4px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 0;
+        border-right: 1px solid var(--yh-border);
+        background: transparent;
+        color: var(--yh-fg-muted);
+        cursor: pointer;
+      }
+      .yh-seg:last-child {
+        border-right: 0;
+      }
+      .yh-seg:hover {
+        color: var(--yh-fg-strong);
+        background: var(--yh-bg-hover);
+      }
+      .yh-seg.active {
+        color: var(--yh-accent);
+        background: var(--yh-accent-soft);
+      }
+
+      /* 4. Control Select (148px x 26px), Sliding Toggle Switch (148px x 26px), Form Checkbox, KV Cell */
+      .yh-ctrl {
+        width: var(--yh-w-ctrl);
+        min-width: var(--yh-w-ctrl);
+        max-width: var(--yh-w-ctrl);
+        height: var(--yh-h-ctrl);
+        min-height: var(--yh-h-ctrl);
+        max-height: var(--yh-h-ctrl);
+        flex: none;
+        padding: 0 7px;
+        font-family: var(--yh-font);
+        font-size: 11.5px;
+        color: var(--yh-fg-strong);
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border-strong);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .yh-toggle {
+        width: var(--yh-w-ctrl);
+        min-width: var(--yh-w-ctrl);
+        max-width: var(--yh-w-ctrl);
+        height: var(--yh-h-ctrl);
+        min-height: var(--yh-h-ctrl);
+        max-height: var(--yh-h-ctrl);
+        flex: none;
+        padding: 0 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-family: var(--yh-font);
+        font-size: 11px;
+        font-weight: 700;
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border-strong);
+        color: var(--yh-fg-muted);
+        cursor: pointer;
+      }
+      .yh-toggle:hover:not(:disabled) {
+        border-color: var(--yh-accent);
+        color: var(--yh-fg-strong);
+      }
+      .yh-toggle > .t-lbl {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .yh-toggle > .t-track {
+        position: relative;
+        flex: none;
+        width: 26px;
+        height: 14px;
+        border: 1px solid var(--yh-border-strong);
+        background: var(--yh-bg-surface);
+      }
+      .yh-toggle > .t-track::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 8px;
+        height: 8px;
+        background: var(--yh-fg-dim);
+        transition:
+          transform 90ms ease,
+          background 90ms ease;
+      }
+      .yh-toggle.on {
+        border-color: var(--yh-warn);
+        color: var(--yh-warn);
+        background: var(--yh-warn-bg);
+      }
+      .yh-toggle.on > .t-track {
+        border-color: var(--yh-warn);
+        background: var(--yh-bg-code);
+      }
+      .yh-toggle.on > .t-track::after {
+        transform: translateX(12px);
+        background: var(--yh-warn);
+      }
+
+      label.yh-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin: 6px 12px 6px 0;
+        color: var(--yh-fg);
+        font-size: 12px;
+        cursor: pointer;
+        user-select: none;
+      }
+      label.yh-check > input[type='checkbox'] {
+        appearance: none;
+        -webkit-appearance: none;
+        margin: 0;
+        width: 16px;
+        height: 16px;
+        flex: none;
+        display: inline-grid;
+        place-content: center;
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border-strong);
+        cursor: pointer;
+      }
+      label.yh-check:hover > input[type='checkbox'] {
+        border-color: var(--yh-accent);
+      }
+      label.yh-check > input[type='checkbox']::before {
+        content: '✓';
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--yh-accent-fg);
+        transform: scale(0);
+      }
+      label.yh-check > input[type='checkbox']:checked {
+        background: var(--yh-accent);
+        border-color: var(--yh-accent);
+      }
+      label.yh-check > input[type='checkbox']:checked::before {
+        transform: scale(1);
+      }
+
+      .yh-kv {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        border: 1px solid var(--yh-border);
+        background: var(--yh-bg-code);
+      }
+      .yh-kv-k {
+        width: 8ch;
+        flex: 0 0 8ch;
+        height: 100%;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 6px;
+        background: var(--yh-bg-raised);
+        border-right: 1px solid var(--yh-border);
+        color: var(--yh-fg-muted);
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .yh-kv-v {
+        width: 15ch;
+        flex: 0 0 15ch;
+        padding: 0 7px;
+        color: var(--yh-fg-strong);
+        font-size: 11.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* 5. List Rows & Fixed Tables */
+      .yh-list-row {
+        display: grid;
+        grid-template-columns: var(--yh-w-badge) 6.6ch minmax(0, 1fr);
+        align-items: center;
+        gap: 6px;
+        padding: 5px 7px;
+        margin-bottom: 4px;
+        border: 1px solid var(--yh-border);
+        border-left: 3px solid transparent;
+        background: var(--yh-bg-app);
+        cursor: pointer;
+      }
+      .yh-list-row:hover {
+        background: var(--yh-bg-hover);
+      }
+      .yh-list-row.selected {
+        background: var(--yh-accent-soft);
+        border-color: var(--yh-border-strong);
+        border-left-color: var(--yh-accent);
+      }
+      .yh-id {
+        color: var(--yh-accent);
+        font-weight: 700;
+        font-size: 11.5px;
+      }
+      .yh-ell {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--yh-fg-strong);
+      }
+
+      .yh-table {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        border: 1px solid var(--yh-border);
+        font-size: 12px;
+      }
+      .yh-table th,
+      .yh-table td {
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--yh-border);
+        border-right: 1px solid var(--yh-border);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+        vertical-align: middle;
+      }
+      .yh-table th {
+        background: var(--yh-bg-raised);
+        color: var(--yh-accent);
+        font-size: 11.5px;
+      }
+
+      .yh-scope {
+        display: inline-block;
+        max-width: 100%;
+        padding: 2px 6px;
+        font-family: var(--yh-font);
+        font-size: 11.5px;
+        color: var(--yh-purple);
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+      }
+      .scope-pick {
+        cursor: pointer;
+      }
+      .scope-pick:hover {
+        border-color: var(--yh-accent);
+        color: var(--yh-fg-strong);
+      }
+
+      .field-lbl {
+        display: block;
+        margin: 8px 0;
+        color: var(--yh-fg-muted);
+        font-size: 12px;
+      }
+      .yh-input,
+      .yh-textarea,
+      .field-lbl select {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+        padding: 5px 8px;
+        border: 1px solid var(--yh-border-strong);
+        background: var(--yh-bg-code);
+        color: var(--yh-fg-strong);
+        font-family: var(--yh-font);
+        font-size: 12px;
+      }
+      .yh-textarea {
+        min-height: 64px;
+        resize: vertical;
+      }
+      .row {
+        justify-content: space-between;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--yh-border);
+      }
+      small,
+      .muted {
+        color: var(--yh-fg-muted);
+        font-size: 11.5px;
+      }
+      .grow {
+        flex: 1;
+      }
+      .ok {
+        color: var(--yh-ok);
+      }
+      .ng {
+        color: var(--yh-ng);
+      }
+      .warn {
+        color: var(--yh-warn);
+      }
+      .grid,
+      .yh-diff-split {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .yh-diff-split {
+        gap: 0;
+      }
+      .yh-diff-split > *:nth-child(even) {
+        border-left: 1px solid var(--yh-border);
+      }
+      pre {
+        margin: 6px 0;
+        padding: 8px 10px;
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border);
+        font-family: var(--yh-font);
+        font-size: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      /* 6. Copy-Safe Diff Block */
+      .yh-diff-box {
+        padding: 0;
+        margin-bottom: 10px;
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border-strong);
+      }
+      .yh-diff-hdr {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 5px 8px;
+        background: var(--yh-bg-raised);
+        border-bottom: 1px solid var(--yh-border);
+        font-weight: 700;
+      }
+      .yh-split-colhdr {
+        padding: 4px 8px;
+        background: var(--yh-bg-surface);
+        border-bottom: 1px solid var(--yh-border);
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--yh-fg-muted);
+      }
+      .yh-dline {
+        display: grid;
+        grid-template-columns: 4ch 4ch 2.4ch minmax(0, 1fr);
+        border-left: 3px solid transparent;
+        padding-right: 8px;
+        font-size: 12px;
+        line-height: 1.62;
+      }
+      .yh-dline i {
+        user-select: none;
+        font-style: normal;
+        text-align: right;
+        padding-right: 0.6ch;
+        color: var(--yh-fg-dim);
+      }
+      .yh-dline [data-old]::before {
+        content: attr(data-old);
+      }
+      .yh-dline [data-new]::before {
+        content: attr(data-new);
+      }
+      .yh-dline [data-sig]::before {
+        content: attr(data-sig);
+        color: currentColor;
+      }
+      .yh-dline code {
+        font-family: var(--yh-font);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        tab-size: 4;
+      }
+      .yh-dline.del {
+        background: var(--yh-ng-bg);
+        border-left-color: var(--yh-ng);
+        color: var(--yh-fg-strong);
+      }
+      .yh-dline.del [data-sig] {
+        color: var(--yh-ng);
+      }
+      .yh-dline.add {
+        background: var(--yh-ok-bg);
+        border-left-color: var(--yh-ok);
+        color: var(--yh-fg-strong);
+      }
+      .yh-dline.add [data-sig] {
+        color: var(--yh-ok);
+      }
+      .yh-dline mark.del {
+        background: var(--yh-ng-mark);
+        color: inherit;
+        font-weight: 700;
+      }
+      .yh-dline mark.add {
+        background: var(--yh-ok-mark);
+        color: inherit;
+        font-weight: 700;
+      }
+      .yh-dempty {
+        min-height: 20px;
+        background: repeating-linear-gradient(
+          135deg,
+          var(--yh-bg-code) 0 5px,
+          var(--yh-bg-surface) 5px 6px
+        );
+      }
+
+      dialog {
+        width: min(580px, 94vw);
+        max-height: 88vh;
+        padding: 0;
+        color: inherit;
+        border: 1px solid var(--yh-accent);
+      }
+      dialog::backdrop {
+        background: rgba(9, 10, 19, 0.72);
+      }
+      .dlg-body {
+        padding: 12px;
+        overflow-y: auto;
+        max-height: calc(88vh - 42px);
+      }
+      #notice {
+        position: fixed;
+        right: 14px;
+        bottom: 14px;
+        padding: 8px 12px;
+        background: var(--yh-bg-raised);
+        border: 1px solid var(--yh-accent);
+        color: var(--yh-fg-strong);
+        max-width: 60vw;
+        white-space: pre-wrap;
+        z-index: 20;
+      }
+      #notice:empty {
+        display: none;
+      }
+      @media (max-width: 1140px) {
+        main {
+          grid-template-columns: 248px minmax(0, 1fr) 296px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <dialog></dialog>
+    <div id="notice" role="status"></div>
+    <script>
+      class YhOrochiLogo extends HTMLElement {
+        connectedCallback() {
+          if (this.shadowRoot) return
+          const sr = this.attachShadow({ mode: 'open' })
+          const sz = Number(this.getAttribute('size') || 24)
+          const specs = [
+            { deg: -98, len: 23.5, outer: true },
+            { deg: -70, len: 26.0, outer: true },
+            { deg: -42, len: 28.5, outer: false },
+            { deg: -14, len: 30.5, outer: false },
+            { deg: 14, len: 30.5, outer: false },
+            { deg: 42, len: 28.5, outer: false },
+            { deg: 70, len: 26.0, outer: true },
+            { deg: 98, len: 23.5, outer: true },
+          ]
+          const cy = 41
+          const serpents = specs
+            .map(({ deg, len, outer }) => {
+              const cls = outer ? 'outer' : 'inner'
+              const tipY = cy - len
+              const bend = deg < 0 ? -3.8 : 3.8
+              return `<g transform="rotate(${deg} 32 ${cy})"><path class="neck ${cls}" d="M 32 ${cy - 6.5} C ${32 - bend} ${cy - len * 0.45}, ${32 + bend} ${cy - len * 0.72}, 32 ${tipY + 7.2}"/><path class="head ${cls}" d="M 32 ${tipY} L 35.8 ${tipY + 4.8} L 34.1 ${tipY + 8.9} L 32 ${tipY + 7.4} L 29.9 ${tipY + 8.9} L 28.2 ${tipY + 4.8} Z"/><circle class="eye" cx="32" cy="${tipY + 4.6}" r="1.05"/></g>`
+            })
+            .join('')
+          sr.innerHTML = `<style>:host{display:inline-flex;align-items:center;justify-content:center;flex:none}svg{width:${sz}px;height:${sz}px;display:block}.bg{fill:var(--yh-bg-code,#13141c);stroke:var(--yh-border-strong,#414868);stroke-width:2.2}.neck{fill:none;stroke-width:2.5;stroke-linecap:square}.neck.inner{stroke:var(--yh-accent,#7aa2f7)}.neck.outer{stroke:var(--yh-accent-2,#bb9af7)}.head.inner{fill:var(--yh-accent,#7aa2f7)}.head.outer{fill:var(--yh-accent-2,#bb9af7)}.eye{fill:var(--yh-ng,#f7768e)}.coil-outer{fill:var(--yh-bg-surface,#1f2335);stroke:var(--yh-accent,#7aa2f7);stroke-width:2.4}.coil-inner{fill:var(--yh-accent-2,#bb9af7)}</style><svg viewBox="0 0 64 64" role="img" aria-label="YamataHub"><rect class="bg" x="2" y="2" width="60" height="60"/>${serpents}<polygon class="coil-outer" points="32,33 39,36 40,44 32,48 24,44 25,36"/><polygon class="coil-inner" points="32,36.2 35.6,41 32,45.2 28.4,41"/></svg>`
+        }
+      }
+      customElements.define('yh-orochi-logo', YhOrochiLogo)
+
+      const demo = location.protocol === 'file:'
+      const $ = (s) => document.querySelector(s)
+      const root = document.documentElement
+      const esc = (v) =>
+        String(v ?? '').replace(
+          /[&<>"']/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+        )
+
+      const mainTabs = ['差分', '作成・編集', '秘匿・検査', '退避差分', '履歴・占有']
+      const subTabs = ['上下比較', '左右比較', '元コード', 'ファイル構成']
+      const filters = [
+        ['all', '全件'],
+        ['active', '作業中'],
+        ['stack', '待機中'],
+        ['merged', '取込済'],
+      ]
+      const swatchDefs = [
+        ['default', 'Default', '#7aa2f7'],
+        ['monochrome', 'Monochrome', 'linear-gradient(135deg,#e4e4e7 50%,#414868 50%)'],
+        ['red', 'Red', '#f7768e'],
+        ['purple', 'Purple', '#bb9af7'],
+        ['green', 'Green', '#9ece6a'],
+        ['blue', 'Blue', '#2ac3de'],
+        ['yellow', 'Yellow', '#e0af68'],
+        ['orange', 'Orange', '#ff9e64'],
+        ['gaming', 'Gaming', 'linear-gradient(90deg,#f7768e,#9ece6a,#7dcfff,#bb9af7)'],
+      ]
+
+      let state,
+        db,
+        current,
+        tab = 0,
+        sub = 0,
+        clauseFilter = 'all',
+        editing = false,
+        prefill = '',
+        cli = 'yhub status',
+        log = {},
+        timer,
+        gamingRAF = null,
+        activeAccent = 'default'
+
+      function stopGaming() {
+        if (gamingRAF) {
+          cancelAnimationFrame(gamingRAF)
+          gamingRAF = null
+        }
+        root.style.removeProperty('--yh-accent')
+        root.style.removeProperty('--yh-accent-2')
+        root.style.removeProperty('--yh-accent-soft')
+      }
+      function startGaming() {
+        const tick = (t) => {
+          const hue = (t / 35) % 360
+          const l = root.dataset.mode === 'light' ? '38%' : '72%'
+          root.style.setProperty('--yh-accent', `hsl(${hue}, 82%, ${l})`)
+          root.style.setProperty('--yh-accent-2', `hsl(${(hue + 60) % 360}, 78%, ${l})`)
+          root.style.setProperty('--yh-accent-soft', `hsla(${hue}, 82%, 55%, 0.16)`)
+          gamingRAF = requestAnimationFrame(tick)
+        }
+        gamingRAF = requestAnimationFrame(tick)
+      }
+      function setTheme(mode, accent) {
+        stopGaming()
+        root.dataset.mode = mode === 'light' ? 'light' : 'dark'
+        activeAccent = swatchDefs.some(([k]) => k === accent) ? accent : 'default'
+        root.dataset.accent = activeAccent === 'gaming' ? 'default' : activeAccent
+        if (activeAccent === 'gaming') startGaming()
+        try {
+          localStorage.yhub_theme_mode = root.dataset.mode
+          localStorage.yhub_theme_accent = activeAccent
+        } catch {}
+      }
+      try {
+        setTheme(localStorage.yhub_theme_mode, localStorage.yhub_theme_accent)
+      } catch {}
+
+      let handlers = []
+      const items = (arr, fn) => arr.map(fn).join('')
+
+      const badge = (text, tone = '', tip = text) =>
+        '<span class="yh-badge ' +
+        tone +
+        '" title="' +
+        esc(tip) +
+        '"><span>' +
+        esc(text) +
+        '</span></span>'
+
+      function splitIcon(raw) {
+        let pre = '',
+          suf = '',
+          txt = String(raw ?? '')
+        const pm = txt.match(/^([＋✓✕✎⎘↻])\s+(.+)$/)
+        if (pm) {
+          pre = pm[1]
+          txt = pm[2]
+        }
+        const sm = txt.match(/^(.+)\s+([▸▾↗])$/)
+        if (sm) {
+          txt = sm[1]
+          suf = sm[2]
+        }
+        return [pre, txt, suf]
+      }
+      function btn(label, fn, variant = 'ghost', disabled = false, tip = label) {
+        const [pre, txt, suf] = splitIcon(label)
+        return (
+          '<button type="button" class="yh-btn ' +
+          variant +
+          '" title="' +
+          esc(tip) +
+          '" data-action="' +
+          (handlers.push(fn) - 1) +
+          '" ' +
+          (disabled ? 'disabled' : '') +
+          '><i class="b-ico" aria-hidden="true">' +
+          esc(pre) +
+          '</i><span class="b-txt">' +
+          esc(txt) +
+          '</span><i class="b-ico" aria-hidden="true">' +
+          esc(suf) +
+          '</i></button>'
+        )
+      }
+      function iconBtn(glyph, fn, tip, disabled = false) {
+        return (
+          '<button type="button" class="yh-icon-btn" title="' +
+          esc(tip) +
+          '" data-action="' +
+          (handlers.push(fn) - 1) +
+          '" ' +
+          (disabled ? 'disabled' : '') +
+          '>' +
+          esc(glyph) +
+          '</button>'
+        )
+      }
+      function tabBtn(label, fn, active = false) {
+        return (
+          '<button type="button" class="yh-tab ' +
+          (active ? 'active' : '') +
+          '" title="' +
+          esc(label) +
+          '" data-action="' +
+          (handlers.push(fn) - 1) +
+          '"><span>' +
+          esc(label) +
+          '</span></button>'
+        )
+      }
+      function segBtn(label, fn, active = false) {
+        return (
+          '<button type="button" class="yh-seg ' +
+          (active ? 'active' : '') +
+          '" title="' +
+          esc(label) +
+          '" data-action="' +
+          (handlers.push(fn) - 1) +
+          '"><span>' +
+          esc(label) +
+          '</span></button>'
+        )
+      }
+      function toggleSwitch(label, isOn, fn, tip = label, disabled = false) {
+        return (
+          '<button type="button" class="yh-toggle ' +
+          (isOn ? 'on' : '') +
+          '" title="' +
+          esc(tip) +
+          '" data-action="' +
+          (handlers.push(fn) - 1) +
+          '" ' +
+          (disabled ? 'disabled' : '') +
+          '><span class="t-lbl">' +
+          esc(label) +
+          '</span><span class="t-track"></span></button>'
+        )
+      }
+      const kv = (k, v) =>
+        '<div class="yh-kv" title="' +
+        esc(k + ': ' + v) +
+        '"><span class="yh-kv-k">' +
+        esc(k) +
+        '</span><span class="yh-kv-v">' +
+        esc(v) +
+        '</span></div>'
+
+      function clauseStateBadge(c) {
+        if (c.status === 'merged') return badge('rev ' + c.revision, 'ok', '取り込み済 rev ' + c.revision)
+        if (c.status === 'active')
+          return badge(c.verified ? '承認済' : '作業中', c.verified ? 'ok' : 'accent')
+        return badge(c.blockers?.length ? '競合待ち' : '待機中', c.blockers?.length ? 'warn' : 'muted')
+      }
+      function clauseRow(c, isSelected) {
+        return (
+          '<div class="yh-list-row ' +
+          (isSelected ? 'selected' : '') +
+          '" role="button" tabindex="0" title="' +
+          esc(c.id + ' ' + c.title) +
+          '" data-action="' +
+          (handlers.push(() => select(c.id)) - 1) +
+          '">' +
+          clauseStateBadge(c) +
+          '<span class="yh-id">' +
+          esc(c.id) +
+          '</span><span class="yh-ell">' +
+          esc(c.title) +
+          '</span></div>'
+        )
+      }
+
+      document.onclick = (e) => {
+        const el = e.target.closest('[data-action]')
+        if (el && !el.disabled) handlers[el.dataset.action]()
+      }
+      document.onkeydown = (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.yh-list-row[data-action]')) {
+          e.preventDefault()
+          handlers[e.target.dataset.action]()
+        }
+      }
+      function notice(msg) {
+        clearTimeout(timer)
+        $('#notice').textContent = msg
+        timer = setTimeout(() => ($('#notice').textContent = ''), 4500)
+      }
+
+      const counts = (files) =>
+        '<span><b class="ok">+' +
+        files.reduce((a, d) => a + d.added, 0) +
+        '</b> / <b class="ng">-' +
+        files.reduce((a, d) => a + d.removed, 0) +
+        '</b></span>'
+
+      function diffLine(l, pair) {
+        if (!l) return '<div class="yh-dempty"></div>'
+        let text = esc(l.text)
+        if (pair) {
+          const a = Array.from(l.text),
+            b = Array.from(pair.text)
+          let start = 0,
+            end = 0
+          while (start < Math.min(a.length, b.length) && a[start] === b[start]) start++
+          while (end < Math.min(a.length, b.length) - start && a.at(-end - 1) === b.at(-end - 1)) end++
+          const part = (i, j) => esc(a.slice(i, j).join(''))
+          text =
+            part(0, start) +
+            '<mark class="' +
+            l.tag +
+            '">' +
+            part(start, a.length - end) +
+            '</mark>' +
+            part(a.length - end)
+        }
+        return (
+          '<div class="yh-dline ' +
+          l.tag +
+          '"><i data-old="' +
+          (l.old_ln ?? '') +
+          '"></i><i data-new="' +
+          (l.new_ln ?? '') +
+          '"></i><i data-sig="' +
+          { add: '+', del: '-', context: ' ' }[l.tag] +
+          '"></i><code>' +
+          text +
+          '</code></div>'
+        )
+      }
+      function renderDiffs(files, split = false) {
+        return files
+          .map((d) => {
+            let html = split
+              ? '<div class="yh-split-colhdr">変更前 (Base)</div><div class="yh-split-colhdr">変更後 (Hub)</div>'
+              : ''
+            let i = 0
+            while (i < d.lines.length) {
+              if (d.lines[i].tag === 'context') {
+                html += diffLine(d.lines[i++]).repeat(split ? 2 : 1)
+                continue
+              }
+              const del = [],
+                add = []
+              while (i < d.lines.length && d.lines[i].tag !== 'context') {
+                const l = d.lines[i++]
+                ;(l.tag === 'del' ? del : add).push(l)
+              }
+              if (split) {
+                for (let j = 0; j < Math.max(del.length, add.length); j++)
+                  html += diffLine(del[j], add[j]) + diffLine(add[j], del[j])
+              } else
+                html +=
+                  del.map((l, j) => diffLine(l, add[j])).join('') +
+                  add.map((l, j) => diffLine(l, del[j])).join('')
+            }
+            return (
+              '<div class="yh-diff-box"><div class="yh-diff-hdr">' +
+              badge(
+                { modified: '変更', added: '新規', deleted: '削除', binary: 'バイナリ' }[d.status],
+                d.status === 'added' ? 'ok' : d.status === 'deleted' ? 'ng' : 'info',
+              ) +
+              '<strong>' +
+              esc(d.file) +
+              '</strong>' +
+              items(d.matched_scopes, (s) => '<code class="yh-scope">' + esc(s) + '</code>') +
+              '<span class="grow"></span>' +
+              counts([d]) +
+              '</div><div class="' +
+              (split ? 'yh-diff-split' : 'unified') +
+              '">' +
+              html +
+              '</div></div>'
+            )
+          })
+          .join('')
+      }
+
+      const go = (i, cmdText) => {
+        tab = i
+        if (cmdText) cli = cmdText
+        render()
+      }
+      const select = (id) => {
+        current = id
+        sub = 0
+        go(0, 'yhub clause show ' + id)
+      }
+      const edit = (existing = false, s = '') => {
+        editing = existing
+        prefill = s
+        go(1, existing ? 'yhub clause update ' + current : 'yhub clause create ...')
+      }
+      const selected = () => db.clauses.find((c) => c.id === current)
+      const hidden = (p) =>
+        db.hides.find(
+          (h) =>
+            h.hidden &&
+            h.paths.some(
+              (r) => p.toLowerCase() === r.toLowerCase() || p.toLowerCase().startsWith(r.toLowerCase() + '/'),
+            ),
+        )
+      const pathOf = (s) =>
+        s
+          .replace(/^[^:]+:/, '')
+          .split('#')[0]
+          .replace(/\/$/, '')
+      function conflicts(a, b) {
+        const x = pathOf(a).toLowerCase(),
+          y = pathOf(b).toLowerCase()
+        return x === y
+          ? !a.includes('#') || !b.includes('#') || a.split('#')[1] === b.split('#')[1]
+          : x.startsWith(y + '/') || y.startsWith(x + '/')
+      }
+      const owner = (s) =>
+        db.clauses.find((c) => c.status === 'active' && c.scopes.some((t) => conflicts(t, s)))
+
+      function statusBadges(c) {
+        if (c.status === 'merged') return badge('取込済', 'ok') + badge('rev ' + c.revision, 'muted')
+        if (c.status === 'active')
+          return badge(c.verified ? '承認済' : '作業中', c.verified ? 'ok' : 'accent')
+        return badge(c.blockers?.length ? '競合待ち' : '待機中', c.blockers?.length ? 'warn' : 'muted')
+      }
+
+      function review(c) {
+        if (!c)
+          return (
+            '<p>Clause を選択するか、新しく作成してください。</p>' +
+            btn('＋ 作成', () => edit(), 'solid')
+          )
+        const active = c.status === 'active',
+          stack = c.status === 'stack'
+        let html =
+          '<div class="bar" style="margin-bottom:6px">' +
+          badge(c.id, 'accent') +
+          statusBadges(c) +
+          items(c.scopes, (s) => '<code class="yh-scope">' + esc(s) + '</code>') +
+          '</div><h2>' +
+          esc(c.title) +
+          '</h2><article>'
+        if (stack) {
+          html +=
+            '<div class="bar"><span>待機中（右ペインの「Activate」で作業フォルダ hubs/' +
+            esc(c.id) +
+            '/ を作成します）</span><span class="grow"></span>' +
+            (db.drafts.some((d) => d.clause_id === c.id)
+              ? btn('Draft確認', () => go(3, 'yhub draft list --clause ' + c.id), 'soft')
+              : '') +
+            '</div>'
+        } else {
+          html +=
+            '<div class="bar"><b>比較: Base (rev ' +
+            (active
+              ? c.start_revision + ') → 作業中 Hub (hubs/' + c.id + '/)'
+              : c.revision - 1 + ' → rev ' + c.revision + ' 取り込み済差分)') +
+            '</b><span class="grow"></span><span>' +
+            c.diffs.length +
+            ' ファイル</span>' +
+            counts(c.diffs) +
+            '</div>'
+        }
+        html +=
+          '</article><div class="yh-tabbar" style="border:1px solid var(--yh-border);margin-bottom:10px">' +
+          items(subTabs, (s, i) =>
+            tabBtn(
+              s,
+              () => {
+                sub = i
+                cli = 'yhub hub ' + ['diff', 'diff', 'context', 'show'][i] + ' ' + c.id
+                render()
+              },
+              sub === i,
+            ),
+          ) +
+          '</div>'
+        if (c.error) html += '<p class="ng">' + esc(c.error) + '</p>'
+        if (sub < 2)
+          return (
+            html +
+            (renderDiffs(c.diffs, sub === 1) ||
+              (!stack && !c.error ? '<p class="muted">変更はありません。</p>' : ''))
+          )
+        if (sub === 2)
+          return (
+            html +
+            (items(
+              c.context_blocks,
+              (b) =>
+                '<article><code class="yh-scope">' +
+                esc(b.label) +
+                '</code><pre>' +
+                esc(b.code) +
+                '</pre></article>',
+            ) || '<p class="muted">該当する元コードはありません。</p>')
+          )
+        if (!active) return html + '<p class="muted">現在、稼働中の作業フォルダはありません。</p>'
+        return (
+          html +
+          '<p class="muted">秘匿中 (hide) のファイルは作業フォルダに出力されず、Verify 実行時のみ一時領域で合流します。</p>' +
+          '<table class="yh-table"><thead><tr><th>ファイルパス</th><th style="width:140px">補足</th><th style="width:98px">状態</th></tr></thead><tbody>' +
+          items(
+            c.work_files,
+            (f) =>
+              '<tr><td><code class="yh-scope">' +
+              esc(f.file) +
+              '</code></td><td>' +
+              (f.role === 'hidden'
+                ? '<small class="warn">key: ' + esc(f.hidden_by) + '</small>'
+                : f.role === 'editable'
+                  ? '<small>予約スコープ内</small>'
+                  : '<small>スコープ外・変更不可</small>') +
+              '</td><td>' +
+              (f.role === 'hidden'
+                ? badge('秘匿中', 'warn')
+                : f.role === 'editable'
+                  ? badge('編集対象', 'accent')
+                  : badge('参照のみ', 'muted')) +
+              '</td></tr>',
+          ) +
+          '</tbody></table>'
+        )
+      }
+
+      const labels = {
+        title: 'タイトル',
+        scopes: '予約スコープ',
+        depends: '前提 Clause',
+        criteria: '達成条件',
+        criteria_checks: '必須 Check',
+        body: '本文',
+        author: '投稿者',
+        key: 'キー名 (例: test1)',
+        paths: '対象パス',
+        hidden: '登録と同時に秘匿する (--hidden)',
+        targets: '検査対象スコープ (空欄で全 Clause 対象)',
+        expect: '標準出力の期待文字列 (任意)',
+        command: '実行コマンドと引数',
+        note: '補足メモ',
+        source: '元プロジェクトの絶対パス',
+        dest: '出力先パス',
+        kind: '分類',
+        status: '対応状態',
+        from_clause: '発見元 Clause ID',
+      }
+      const choices = {
+        kind: ['issue', 'proposal'],
+        status: ['open', 'accepted', 'deferred', 'dismissed', 'resolved'],
+      }
+      const arrays = ['scopes', 'depends', 'criteria', 'criteria_checks', 'paths', 'targets', 'command']
+
+      function form(action, fields, data = {}, extra = {}) {
+        const excludeId = extra.id || ''
+        const html = items(fields.split(' '), (k) => {
+          const value = data[k] ?? '',
+            many = arrays.includes(k)
+          if (k === 'hidden') {
+            return (
+              '<div><label class="yh-check"><input type="checkbox" name="hidden" ' +
+              (value ? 'checked' : '') +
+              '><span>' +
+              labels[k] +
+              '</span></label></div>'
+            )
+          }
+          if (k === 'depends' && db?.clauses?.length) {
+            const cands = db.clauses.filter((x) => x.id !== excludeId)
+            return cands.length
+              ? '<div class="field-lbl">' +
+                  labels[k] +
+                  '<div>' +
+                  items(
+                    cands,
+                    (x) =>
+                      '<label class="yh-check"><input type="checkbox" name="depends_chk" value="' +
+                      esc(x.id) +
+                      '" ' +
+                      ((value || []).includes(x.id) ? 'checked' : '') +
+                      '><span>' +
+                      esc(x.id + ' ' + x.title) +
+                      '</span></label>',
+                  ) +
+                  '</div></div>'
+              : ''
+          }
+          if (k === 'criteria_checks' && db?.checks?.length) {
+            return (
+              '<div class="field-lbl">' +
+              labels[k] +
+              '<div>' +
+              items(
+                db.checks,
+                (x) =>
+                  '<label class="yh-check"><input type="checkbox" name="cc_chk" value="' +
+                  esc(x.id) +
+                  '" ' +
+                  ((value || []).includes(x.id) ? 'checked' : '') +
+                  '><span>' +
+                  esc(x.id + ' (' + x.command.join(' ') + ')') +
+                  '</span></label>',
+              ) +
+              '</div></div>'
+            )
+          }
+          return (
+            '<label class="field-lbl">' +
+            labels[k] +
+            (many ? '（1行に1件）' : '') +
+            (choices[k]
+              ? '<select name="' +
+                k +
+                '">' +
+                items(
+                  choices[k],
+                  (s) => '<option ' + (s === value ? 'selected' : '') + '>' + s + '</option>',
+                ) +
+                '</select>'
+              : many || k === 'body'
+                ? '<textarea class="yh-textarea" name="' +
+                  k +
+                  '">' +
+                  esc(many ? (value || []).join('\n') : value) +
+                  '</textarea>'
+                : '<input class="yh-input" name="' + k + '" value="' + esc(value) + '">') +
+            '</label>'
+          )
+        })
+        const index =
+          handlers.push(async (f) => {
+            const args = { ...extra }
+            for (const k of fields.split(' ')) {
+              if (k === 'depends' && f.querySelector('[name="depends_chk"]')) {
+                args.depends = [...f.querySelectorAll('[name="depends_chk"]:checked')].map((x) => x.value)
+                continue
+              }
+              if (k === 'criteria_checks' && f.querySelector('[name="cc_chk"]')) {
+                args.criteria_checks = [...f.querySelectorAll('[name="cc_chk"]:checked')].map(
+                  (x) => x.value,
+                )
+                continue
+              }
+              const input = f.elements.namedItem(k)
+              if (!input) {
+                args[k] = arrays.includes(k) ? [] : null
+                continue
+              }
+              const value = input.value
+              args[k] = arrays.includes(k)
+                ? value
+                    .split(/\r?\n/)
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                : k === 'hidden'
+                  ? input.checked
+                  : !value && ['expect', 'from_clause'].includes(k)
+                    ? null
+                    : value
+            }
+            await act(action, args)
+          }) - 1
+        return (
+          '<form data-submit="' +
+          index +
+          '">' +
+          html +
+          '<div style="margin-top:8px"><button class="yh-btn solid" ' +
+          (state.read_only ? 'disabled' : '') +
+          '><i class="b-ico" aria-hidden="true">✓</i><span class="b-txt">保存</span><i class="b-ico" aria-hidden="true"></i></button></div></form>'
+        )
+      }
+      document.onsubmit = (e) => {
+        e.preventDefault()
+        handlers[e.target.dataset.submit](e.target)
+      }
+      function popup(title, html) {
+        const d = $('dialog')
+        d.innerHTML =
+          '<div class="pane-head"><span class="pane-head-title">' +
+          esc(title) +
+          '</span>' +
+          iconBtn('✕', () => d.close(), '閉じる') +
+          '</div><div class="dlg-body">' +
+          html +
+          '</div>'
+        d.showModal()
+      }
+      function change(label, name, args, variant = 'ghost', disabled = false, cmdText = '') {
+        return btn(
+          label,
+          () => {
+            if (!name.endsWith('_delete') || confirm('削除しますか？')) {
+              if (cmdText) cli = cmdText
+              act(name, args)
+            }
+          },
+          variant,
+          state.read_only || disabled,
+          cmdText || label,
+        )
+      }
+      function allCandidateScopes() {
+        const list = []
+        for (const p of db.files) {
+          const kind = p.endsWith('.md') || p.startsWith('docs/') ? 'doc:' : 'file:'
+          list.push(kind + p)
+          for (const fn of db.functions[p] || []) list.push(fn)
+        }
+        return list
+      }
+      function appendScopeChip(s) {
+        const ta = document.querySelector('form textarea[name="scopes"]')
+        if (!ta) return
+        const cur = ta.value
+          .split(/\r?\n/)
+          .map((x) => x.trim())
+          .filter(Boolean)
+        if (!cur.includes(s)) cur.push(s)
+        ta.value = cur.join('\n')
+      }
+      function editor(c) {
+        const old = editing && c
+        const chips = allCandidateScopes()
+        return (
+          '<div class="row"><h2>' +
+          (old ? 'Clause 編集 · ' + c.id : 'Clause 作成') +
+          '</h2>' +
+          (c ? btn(old ? '＋ 新規作成' : '✎ 選択中編集', () => edit(!old), 'soft') : '') +
+          '</div><div style="margin:6px 0"><small>クリックで予約スコープへ追加: </small><div class="bar" style="margin-top:4px">' +
+          items(
+            chips,
+            (s) =>
+              '<code class="yh-scope scope-pick" data-action="' +
+              (handlers.push(() => appendScopeChip(s)) - 1) +
+              '">＋ ' +
+              esc(s) +
+              '</code>',
+          ) +
+          '</div></div>' +
+          form(
+            old ? 'clause_update' : 'clause_create',
+            'title scopes depends criteria criteria_checks',
+            old || { scopes: prefill ? [prefill] : [] },
+            old ? { id: c.id } : {},
+          )
+        )
+      }
+      const toggleHideBtn = (keys, toHidden) =>
+        change(
+          keys.length ? (toHidden ? 'hide' : 'unhide') : toHidden ? '全 hide' : '全 unhide',
+          'hide_toggle',
+          { keys, hidden: toHidden },
+          'ghost',
+          false,
+          'yhub ' + (toHidden ? 'hide ' : 'unhide ') + (keys.length ? keys.join(' ') : '--all'),
+        )
+
+      function settings() {
+        return (
+          '<div class="grid"><div><h2>秘匿キー (yhub hide)</h2>' +
+          form('hide_set', 'key paths hidden') +
+          items(
+            db.hides,
+            (h) =>
+              '<article><div class="row"><span class="bar"><b>' +
+              esc(h.key) +
+              '</b>' +
+              badge(h.hidden ? '秘匿中' : '表示中', h.hidden ? 'warn' : 'ok') +
+              '</span>' +
+              toggleSwitch(
+                h.key + ': ' + (h.hidden ? '秘匿中' : '表示中'),
+                h.hidden,
+                () => {
+                  cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key
+                  act('hide_toggle', { keys: [h.key], hidden: !h.hidden })
+                },
+                'クリックで即時 hide / unhide 切替',
+                state.read_only,
+              ) +
+              '</div><pre>' +
+              esc(h.paths.join('\n')) +
+              '</pre><small>該当 ' +
+              h.files.length +
+              ' 件: ' +
+              esc(h.files.join(', ') || 'なし') +
+              '</small><div class="bar" style="margin-top:8px">' +
+              btn('✎ 編集', () => popup('秘匿キー編集', form('hide_set', 'key paths hidden', h))) +
+              change('✕ 削除', 'hide_delete', { keys: [h.key] }, 'danger', false, 'yhub hide delete ' + h.key) +
+              '</div></article>',
+          ) +
+          '</div><div><h2>検査 (yhub check)</h2>' +
+          form('check_create', 'targets expect command') +
+          items(
+            db.checks,
+            (k) =>
+              '<article><div class="row">' +
+              badge(k.id, 'accent') +
+              '<small>' +
+              esc(k.targets.join(' ') || '全 Clause 対象') +
+              '</small></div><pre>' +
+              esc(k.command.join(' ')) +
+              '</pre>' +
+              (k.expect ? '<small>期待出力: ' + esc(k.expect) + '</small>' : '') +
+              '<div class="bar" style="margin-top:8px">' +
+              btn('✎ 編集', () =>
+                popup('検査編集', form('check_update', 'targets expect command', k, { id: k.id })),
+              ) +
+              change('✕ 削除', 'check_delete', { id: k.id }, 'danger', false, 'yhub check delete ' + k.id) +
+              '</div></article>',
+          ) +
+          '</div></div>'
+        )
+      }
+      function drafts(c) {
+        return (
+          '<h2>退避差分 (yhub draft)</h2>' +
+          (c?.status === 'active' ? form('draft_create', 'note', {}, { clause_id: c.id }) : '') +
+          (items(
+            db.drafts,
+            (d) =>
+              '<article><div class="bar" style="margin-bottom:8px">' +
+              badge(d.clause_id, 'accent') +
+              '<span class="grow">' +
+              esc(d.note || '(メモなし)') +
+              '</span>' +
+              btn('✎ メモ', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id }))) +
+              change(
+                '✓ 適用',
+                'draft_apply',
+                { clause_id: d.clause_id, draft_id: d.id },
+                'solid',
+                !db.clauses.some((x) => x.id === d.clause_id && x.status === 'active'),
+                'yhub draft apply ' + d.clause_id + ' ' + d.id,
+              ) +
+              change('✕ 削除', 'draft_delete', { id: d.id }, 'danger', false, 'yhub draft delete ' + d.id) +
+              '</div>' +
+              renderDiffs(d.diffs) +
+              '</article>',
+          ) || '<p class="muted">退避差分はありません。</p>')
+        )
+      }
+      function base() {
+        return (
+          '<h2>Base 積層履歴</h2><table class="yh-table" style="margin-bottom:14px"><thead><tr><th style="width:98px">版</th><th>タイトル</th><th style="width:140px">Tree</th><th style="width:118px">操作</th></tr></thead><tbody>' +
+          items(
+            [...db.history].reverse(),
+            (h) =>
+              '<tr><td>' +
+              badge('rev ' + h.revision, 'accent') +
+              '</td><td>' +
+              esc(h.title) +
+              '</td><td><code>' +
+              esc(h.tree.slice(0, 12)) +
+              '</code></td><td>' +
+              (h.clause ? btn('開く ▸', () => select(h.clause), 'ghost') : '<small>—</small>') +
+              '</td></tr>',
+          ) +
+          '</tbody></table><h2>スコープ占有表</h2><table class="yh-table"><thead><tr><th>対象パス / スコープ</th><th style="width:120px">補足</th><th style="width:98px">状態</th><th style="width:118px">操作</th></tr></thead><tbody>' +
+          items(db.files, (p) =>
+            items(['file:' + p, ...(db.functions[p] || [])], (s) => {
+              const h = hidden(p),
+                o = owner(s)
+              return (
+                '<tr><td><code class="yh-scope">' +
+                esc(s) +
+                '</code></td><td>' +
+                (h
+                  ? '<small class="warn">key: ' + esc(h.key) + '</small>'
+                  : o
+                    ? '<small>Clause ' + esc(o.id) + '</small>'
+                    : '<small>予約可能</small>') +
+                '</td><td>' +
+                (h
+                  ? badge('秘匿中', 'warn')
+                  : o
+                    ? badge('専有中', 'accent')
+                    : badge('空き', 'ok')) +
+                '</td><td>' +
+                (h
+                  ? toggleHideBtn([h.key], false)
+                  : o
+                    ? btn('移動 ▸', () => select(o.id), 'ghost')
+                    : btn('＋ 作成', () => edit(false, s), 'soft')) +
+                '</td></tr>'
+              )
+            }),
+          ) +
+          '</tbody></table>'
+        )
+      }
+      function findings() {
+        cli = 'yhub finding list'
+        render()
+        popup(
+          '別件メモ (yhub finding)',
+          form('finding_create', 'title kind body scopes from_clause', { from_clause: current }) +
+            items(
+              db.findings,
+              (f) =>
+                '<article><div class="row">' +
+                badge(f.status, f.status === 'open' ? 'warn' : 'ok') +
+                '<b class="grow" style="margin-left:8px">' +
+                esc(f.title) +
+                '</b></div>' +
+                (f.body ? '<pre>' + esc(f.body) + '</pre>' : '') +
+                '<div class="bar">' +
+                btn('✎ 編集', () =>
+                  popup(
+                    'Finding 編集',
+                    form('finding_update', 'title kind status body scopes', f, { id: f.id }),
+                  ),
+                ) +
+                btn(
+                  '＋ Clause化',
+                  () => popup('Clause へ昇格', form('finding_promote', 'scopes', f, { id: f.id })),
+                  'soft',
+                ) +
+                change('✕ 削除', 'finding_delete', { id: f.id }, 'danger') +
+                '</div></article>',
+            ),
+        )
+      }
+      function inspector(c) {
+        if (!c)
+          return '<div class="pane-head"><span class="pane-head-title">操作</span></div><div class="scroll"><small>未選択</small></div>'
+        const id = c.id,
+          active = c.status === 'active'
+        return (
+          '<div class="pane-head"><span class="pane-head-title">操作 · ' +
+          esc(id) +
+          '</span>' +
+          badge(
+            active ? (c.verified ? '承認済' : '作業中') : c.status === 'stack' ? '待機中' : 'rev ' + c.revision,
+            active ? (c.verified ? 'ok' : 'accent') : c.status === 'merged' ? 'ok' : 'muted',
+          ) +
+          '</div><div class="scroll">' +
+          items(c.blockers, (b) => '<p class="warn">' + esc(b) + '</p>') +
+          (c.pending ? '<p class="warn">Base が先行更新されています</p>' : '') +
+          (active
+            ? '<p><small>作業先: <code>hubs/' +
+              esc(id) +
+              '/</code></small></p><div class="bar" style="margin-bottom:8px">' +
+              change(
+                '✓ Verify',
+                'hub_verify',
+                { id },
+                c.verified ? 'ghost' : 'solid',
+                false,
+                'yhub hub verify ' + id,
+              ) +
+              change(
+                'Merge ▸',
+                'hub_merge',
+                { id, accept: c.verified },
+                c.verified ? 'solid' : 'ghost',
+                !c.verified,
+                'yhub hub merge ' + id + ' --accept ' + (c.verified || '<TICKET>'),
+              ) +
+              change('Stack退避', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
+              btn(
+                '✕ 破棄',
+                () => {
+                  if (confirm('作業中の変更を破棄しますか？')) {
+                    cli = 'yhub hub stack ' + id + ' --discard'
+                    act('hub_stack', { id, discard: true })
+                  }
+                },
+                'danger',
+                state.read_only,
+              ) +
+              btn('✎ 編集', () => edit(true), 'ghost') +
+              '</div>'
+            : c.status === 'stack'
+              ? '<div class="bar" style="margin-bottom:8px">' +
+                change(
+                  'Activate ▸',
+                  'hub_activate',
+                  { id },
+                  'solid',
+                  !!c.blockers.length,
+                  'yhub hub create ' + id,
+                ) +
+                btn('✎ 編集', () => edit(true), 'ghost') +
+                change('✕ 削除', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
+                '</div>'
+              : '<div class="bar" style="margin-bottom:8px">' +
+                badge('取込済', 'ok') +
+                btn('✎ 編集', () => edit(true), 'ghost') +
+                '</div>') +
+          (c.verified
+            ? '<p class="ok"><small>チケット: <code>' + esc(c.verified.slice(0, 16)) + '…</code></small></p>'
+            : '') +
+          (log[id] ? '<pre>' + esc(log[id]) + '</pre>' : '') +
+          '<article><h3>達成条件</h3>' +
+          (items(c.criteria, (s) => '<p>・' + esc(s) + '</p>') || '<small>指定なし</small>') +
+          '<p style="margin-top:6px"><small>前提: ' +
+          esc(c.depends.join(', ') || 'なし') +
+          '<br>該当 Check: ' +
+          esc(c.matching_checks.join(', ') || 'なし（スコープ検証のみ）') +
+          '</small></p></article><div class="row"><h3>コメント (' +
+          c.comments.length +
+          ')</h3>' +
+          btn(
+            '＋ コメント',
+            () => popup('コメント追加', form('comment_create', 'author body', {}, { clause_id: id })),
+            'soft',
+          ) +
+          '</div>' +
+          items(
+            c.comments,
+            (m) =>
+              '<article><small>' +
+              esc(m.author) +
+              '</small><p>' +
+              esc(m.body) +
+              '</p><div class="bar">' +
+              btn('✎ 編集', () =>
+                popup('コメント編集', form('comment_update', 'body', m, { clause_id: id, comment_id: m.id })),
+              ) +
+              change('✕ 削除', 'comment_delete', { clause_id: id, comment_id: m.id }, 'danger') +
+              '</div></article>',
+          ) +
+          '</div>'
+        )
+      }
+
+      async function copyCli() {
+        try {
+          await navigator.clipboard.writeText(cli)
+          notice('コピーしました: ' + cli)
+        } catch {
+          notice(cli)
+        }
+      }
+
+      function render() {
+        handlers = []
+        db = state.project
+        const c = db && selected()
+        const mode = root.dataset.mode
+        const visibleClauses = db
+          ? db.clauses.filter((x) => clauseFilter === 'all' || x.status === clauseFilter)
+          : []
+
+        const header =
+          '<header><div class="brand"><yh-orochi-logo size="24"></yh-orochi-logo><strong>YamataHub</strong></div>' +
+          badge('v' + state.version, 'accent') +
+          (demo ? badge('デモ', 'warn') : '') +
+          (state.read_only ? badge('閲覧専用', 'warn') : '') +
+          '<select id="project" class="yh-ctrl" aria-label="プロジェクト"><option value="">プロジェクト選択</option>' +
+          items(
+            state.projects,
+            (p) =>
+              '<option value="' +
+              esc(p.home) +
+              '" ' +
+              (db?.home === p.home ? 'selected' : '') +
+              '>' +
+              esc(p.name) +
+              '</option>',
+          ) +
+          '</select>' +
+          btn('＋ 初期化', () => popup('プロジェクト登録', form('init_project', 'source')), 'ghost') +
+          iconBtn('↻', () => load(db?.home), '再読込') +
+          '<span class="grow"></span>' +
+          (db
+            ? items(db.hides.slice(0, 2), (h) =>
+                toggleSwitch(
+                  h.key + ': ' + (h.hidden ? '秘匿中' : '表示中'),
+                  h.hidden,
+                  () => {
+                    cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key
+                    act('hide_toggle', { keys: [h.key], hidden: !h.hidden })
+                  },
+                  'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key,
+                  state.read_only,
+                ),
+              ) +
+              toggleHideBtn([], true) +
+              toggleHideBtn([], false)
+            : '') +
+          '<div class="ctrl-cluster"><div class="yh-segbar">' +
+          segBtn(
+            'Dark',
+            () => {
+              setTheme('dark', activeAccent)
+              render()
+            },
+            mode === 'dark',
+          ) +
+          segBtn(
+            'Light',
+            () => {
+              setTheme('light', activeAccent)
+              render()
+            },
+            mode === 'light',
+          ) +
+          '</div></div><div class="ctrl-cluster">' +
+          items(
+            swatchDefs,
+            ([key, title, bg]) =>
+              '<button type="button" class="swatch ' +
+              (activeAccent === key ? 'active' : '') +
+              '" title="' +
+              esc(title) +
+              '" style="background:' +
+              bg +
+              '" data-action="' +
+              (handlers.push(() => {
+                setTheme(root.dataset.mode, key)
+                render()
+              }) -
+                1) +
+              '"></button>',
+          ) +
+          '</div></header><div class="cli-bar"><div class="cli-cmd">' +
+          esc(cli) +
+          '</div>' +
+          btn('⎘ コピー', copyCli, 'soft') +
+          '</div>'
+
+        $('#app').innerHTML =
+          header +
+          (!db
+            ? '<div class="scroll"><article>プロジェクトを選択するか、「＋ 初期化」から登録してください。</article></div>'
+            : '<main><aside><div class="pane-head"><span class="pane-head-title">Clauses (' +
+              db.clauses.length +
+              ')</span>' +
+              btn('＋ 作成', () => edit(), 'solid') +
+              '</div><div style="padding:6px 10px;border-bottom:1px solid var(--yh-border)"><div class="yh-segbar">' +
+              items(filters, ([key, lbl]) =>
+                segBtn(
+                  lbl,
+                  () => {
+                    clauseFilter = key
+                    cli = 'yhub clause list' + (key === 'all' ? '' : ' --status ' + key)
+                    render()
+                  },
+                  clauseFilter === key,
+                ),
+              ) +
+              '</div></div><div class="scroll">' +
+              (items(visibleClauses, (x) => clauseRow(x, x === c)) ||
+                '<small>該当する Clause はありません</small>') +
+              '<div class="row" style="margin-top:10px"><small>別件 (' +
+              db.findings.length +
+              ')</small>' +
+              btn('＋ 別件メモ', findings, 'soft') +
+              '</div></div></aside><section><nav class="yh-tabbar">' +
+              items(mainTabs, (s, i) =>
+                tabBtn(
+                  s,
+                  () =>
+                    go(
+                      i,
+                      'yhub ' + ['hub diff', 'clause list', 'hide list', 'draft list', 'base history'][i],
+                    ),
+                  tab === i,
+                ),
+              ) +
+              '</nav><div class="scroll">' +
+              [review, editor, settings, drafts, base][tab](c) +
+              '</div></section><aside>' +
+              inspector(c) +
+              '</aside></main><footer>' +
+              kv('BASE', 'rev ' + db.revision) +
+              kv('TREE', db.base.slice(0, 12)) +
+              kv(
+                'HIDE',
+                db.hides.filter((h) => h.hidden).length + ' / ' + db.hides.length + ' 秘匿中',
+              ) +
+              '<small>' +
+              esc(db.source) +
+              '</small><span class="grow"></span>' +
+              btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
+              change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
+              '</footer>')
+        $('#project').onchange = (e) => {
+          if (e.target.value) load(e.target.value)
+        }
+      }
+
+      function seed(source) {
+        const file = 'src/cart.py',
+          scope = 'fn:' + file + '#subtotal'
+        const lines = [
+          ['context', 1, 1, 'def subtotal(items):'],
+          ['del', 2, null, '    total = sum(item.price for item in items)'],
+          ['add', null, 2, '    total = sum(item.price * item.qty for item in items)'],
+          ['add', null, 3, '    total = round(total, 2)'],
+          ['context', 3, 4, '    return total'],
+        ].map(([tag, old_ln, new_ln, text]) => ({ tag, old_ln, new_ln, text }))
+        const diffs = [{ file, status: 'modified', matched_scopes: [scope], added: 2, removed: 1, lines }]
+        const merged = [
+          {
+            file: 'README.md',
+            status: 'added',
+            matched_scopes: ['doc:README.md'],
+            added: 1,
+            removed: 0,
+            lines: [{ tag: 'add', old_ln: null, new_ln: 1, text: '# Cart' }],
+          },
+        ]
+        const context_blocks = [
+          {
+            label: scope,
+            code: lines
+              .filter((l) => l.old_ln)
+              .map((l) => l.text)
+              .join('\n'),
+          },
+        ]
+        return {
+          source,
+          home: source,
+          revision: 2,
+          base: 'd0142a53b09e',
+          files: [file, 'README.md', 'tests/test_cart.py', 'docs/internal.md'],
+          functions: { [file]: [scope, 'fn:' + file + '#tax'] },
+          hides: [
+            { key: 'test1', paths: ['tests'], hidden: true },
+            { key: 'internal-docs', paths: ['docs/internal.md'], hidden: false },
+          ],
+          checks: [{ id: 'ae2469', command: ['uv', 'run', 'pytest'], targets: [scope] }],
+          findings: [],
+          history: [
+            { revision: 0, title: '初期版', tree: 'fdb178c2' },
+            { revision: 1, title: 'カートの追加', tree: 'ff01234c', clause: 'ac830f' },
+            { revision: 2, title: '利用手順の追加', tree: 'd0142a53b09e', clause: '81f02b' },
+          ],
+          clauses: [
+            {
+              id: 'c4a91e',
+              title: '小計に数量を反映',
+              status: 'active',
+              scopes: [scope],
+              context_blocks,
+              diffs,
+              start_revision: 2,
+              criteria: ['商品ごとの個数を単価に掛ける'],
+            },
+            { id: 'de24fa', title: '税額の丸めを修正', status: 'stack', scopes: ['fn:' + file + '#tax'] },
+            {
+              id: '81f02b',
+              status: 'merged',
+              title: '利用手順の追加',
+              revision: 2,
+              scopes: ['doc:README.md'],
+              diffs: merged,
+            },
+            {
+              id: 'ac830f',
+              status: 'merged',
+              title: 'カートの追加',
+              revision: 1,
+              scopes: ['file:' + file],
+              diffs: [
+                {
+                  file,
+                  status: 'added',
+                  matched_scopes: ['file:' + file],
+                  lines: lines
+                    .filter((l) => l.old_ln)
+                    .map((l) => ({ ...l, tag: 'add', new_ln: l.old_ln, old_ln: null })),
+                  added: 3,
+                  removed: 0,
+                },
+              ],
+            },
+          ],
+          drafts: [
+            {
+              id: 'ab4892',
+              clause_id: 'de24fa',
+              note: '税額計算の修正',
+              diffs: [
+                {
+                  ...diffs[0],
+                  matched_scopes: ['fn:' + file + '#tax'],
+                  added: 1,
+                  removed: 1,
+                  lines: [
+                    { tag: 'del', old_ln: 6, text: '    return amount * rate' },
+                    { tag: 'add', new_ln: 6, text: '    return round(amount * rate)' },
+                  ],
+                },
+              ],
+            },
+          ],
+        }
+      }
+      const samples = new Map()
+      function syncDemo() {
+        for (const h of db.hides)
+          h.files = db.files.filter((p) => h.paths.some((r) => p === r || p.startsWith(r + '/')))
+        for (const c of db.clauses) {
+          for (const k of ['criteria', 'depends', 'criteria_checks', 'comments', 'diffs', 'context_blocks'])
+            c[k] ??= []
+          c.matching_checks = db.checks
+            .filter(
+              (k) =>
+                !k.targets.length ||
+                c.criteria_checks.includes(k.id) ||
+                k.targets.some((t) => c.scopes.some((s) => conflicts(s, t))),
+            )
+            .map((k) => k.id)
+          c.work_files = db.files.map((file) => ({
+            file,
+            role: hidden(file)
+              ? 'hidden'
+              : c.scopes.some((s) => conflicts(s, 'file:' + file))
+                ? 'editable'
+                : 'readonly',
+            hidden_by: hidden(file)?.key,
+          }))
+          c.blockers = []
+          if (c.status === 'stack') {
+            for (const s of c.scopes) {
+              if (hidden(pathOf(s)))
+                c.blockers.push('秘匿中 (key: ' + hidden(pathOf(s)).key + '): unhide が必要')
+              if (owner(s)) c.blockers.push('スコープ競合: ' + s + ' (' + owner(s).id + ')')
+            }
+            for (const id of c.depends)
+              if (!db.clauses.some((x) => x.id === id && x.status === 'merged'))
+                c.blockers.push('前提待ち: ' + id)
+          }
+        }
+      }
+      function simulate(name, a) {
+        const uid = () => crypto.randomUUID().slice(0, 6)
+        const c = db.clauses.find((x) => x.id === (a.clause_id || a.id)),
+          id = uid()
+        const [type, op] = name.split('_')
+        if (name === 'init_project') {
+          const p = seed(a.source)
+          Object.assign(p, {
+            revision: 0,
+            history: p.history.slice(0, 1),
+            clauses: [],
+            drafts: [],
+            checks: [],
+            hides: [],
+          })
+          samples.set(a.source, p)
+          state.projects.push({ home: a.source, name: a.source })
+          state.project = db = p
+          current = null
+          tab = 0
+        } else if (type === 'hide') {
+          if (op === 'toggle') {
+            for (const h of db.hides) if (!a.keys.length || a.keys.includes(h.key)) h.hidden = a.hidden
+          }
+          if (op === 'delete') db.hides = db.hides.filter((h) => !a.keys.includes(h.key))
+          if (op === 'set') {
+            const key = a.key.toLowerCase(),
+              old = db.hides.find((h) => h.key === key)
+            if (
+              !/^[a-z0-9_][a-z0-9_-]{0,63}$/.test(key) ||
+              !a.paths.length ||
+              'set create add list show delete remove all help'.split(' ').includes(key)
+            )
+              throw Error('キー名とパスを確認してください')
+            const rule = {
+              key,
+              hidden: !!(old?.hidden || a.hidden),
+              paths: [...new Set(a.paths.map((p) => p.replace(/\/+$/, '')))],
+            }
+            if (old) Object.assign(old, rule)
+            else db.hides.push(rule)
+          }
+        } else if (type === 'hub') {
+          if (op === 'activate') Object.assign(c, { status: 'active', start_revision: db.revision })
+          if (op === 'verify') {
+            c.verified = uid()
+            return {
+              ticket: c.verified,
+              checks: db.checks
+                .filter((k) => c.matching_checks.includes(k.id))
+                .map((k) => ({ ...k, ok: true, code: 0, stdout: 'PASS', stderr: '' })),
+            }
+          }
+          if (op === 'stack') {
+            if (!a.discard && c.diffs.length)
+              db.drafts.unshift({ id, clause_id: c.id, note: c.title, diffs: c.diffs })
+            Object.assign(c, { status: 'stack', diffs: [], verified: null })
+          }
+          if (op === 'merge') {
+            Object.assign(c, { status: 'merged', revision: ++db.revision, verified: null })
+            db.history.push({ revision: db.revision, clause: c.id, title: c.title, tree: uid() })
+          }
+        } else if (name === 'draft_apply') {
+          c.diffs = db.drafts.find((d) => d.id === a.draft_id).diffs
+          c.verified = null
+        } else if (name === 'finding_promote') {
+          const f = db.findings.find((x) => x.id === a.id)
+          f.status = 'accepted'
+          return simulate('clause_create', { title: f.title, scopes: a.scopes })
+        } else if (['gc', 'base_export'].includes(name)) {
+          return {}
+        } else {
+          const arr = type === 'comment' ? c.comments : db[type + 's']
+          const index = arr.findIndex((x) => x.id === (a.comment_id || a.id))
+          if (op === 'delete') arr.splice(index, 1)
+          if (op === 'update') Object.assign(arr[index], a)
+          if (op === 'create') {
+            arr.push({ ...a, id, status: type === 'finding' ? 'open' : 'stack', diffs: c?.diffs || [] })
+            return { id }
+          }
+        }
+        return {}
+      }
+      async function act(action, args) {
+        try {
+          const old = db
+          let result
+          if (demo) {
+            result = simulate(action, args)
+            syncDemo()
+          } else {
+            const r = await fetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Yhub-Client': '1' },
+              body: JSON.stringify({ home: db?.home, action, ...args }),
+            })
+            const data = await r.json()
+            if (!data.ok) {
+              if (action === 'hub_verify') {
+                log[args.id] = [data.error, JSON.stringify(data.checks || [], null, 2)].join('\n')
+                await load(db.home)
+                select(args.id)
+              }
+              throw Error(data.error)
+            }
+            state = data.state
+            result = data.result
+            db = state.project
+          }
+          $('dialog').close()
+          if (action === 'hub_verify') log[current] = JSON.stringify(result.checks, null, 2)
+          if (action === 'clause_create' || action === 'finding_promote')
+            current = result.id || db.clauses.find((c) => !old.clauses.some((x) => x.id === c.id))?.id
+          if (!selected()) current = db.clauses[0]?.id
+          if (action.startsWith('clause_') || action === 'finding_promote' || action === 'init_project') {
+            tab = 0
+            editing = false
+            prefill = ''
+          }
+          render()
+          notice(demo ? 'デモで反映しました' : '完了しました')
+        } catch (e) {
+          if ($('dialog').open) alert(e.message)
+          else notice(e.message)
+        }
+      }
+      async function load(home) {
+        try {
+          if (demo) {
+            if (!samples.size) {
+              samples.set('cart', seed('cart'))
+              state = { version: '0.2.0', projects: [{ name: 'cart', home: 'cart' }] }
+            }
+            db = state.project = samples.get(home || 'cart')
+            syncDemo()
+          } else {
+            const r = await fetch('/api/state' + (home ? '?home=' + encodeURIComponent(home) : ''))
+            state = await r.json()
+            if (!r.ok) throw Error(state.error)
+            db = state.project
+          }
+          current = db?.clauses.find((c) => c.status === 'active')?.id || db?.clauses[0]?.id
+          tab = sub = 0
+          editing = false
+          prefill = ''
+          render()
+        } catch (e) {
+          notice(e.message)
+        }
+      }
+      load()
+    </script>
+  </body>
+</html>

@@ -1,0 +1,57 @@
+name: Release
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+permissions:
+  contents: write
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: yhub-linux-x86_64.tar.gz
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: yhub-macos-arm64.tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: yhub-windows-x86_64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify Cargo.toml version matches Git tag
+        shell: bash
+        run: |
+          tag_ver="${GITHUB_REF_NAME#v}"
+          pkg_ver="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ "$tag_ver" != "$pkg_ver" ]; then
+            echo "Tag version ($tag_ver) does not match Cargo.toml ($pkg_ver)" >&2
+            exit 1
+          fi
+      - name: Build release binary
+        shell: bash
+        run: |
+          rustup update stable --no-self-update
+          rustup target add "${{ matrix.target }}"
+          cargo +stable build --release --locked --target "${{ matrix.target }}"
+      - name: Package archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          tar -C "target/${{ matrix.target }}/release" -czf "${{ matrix.asset }}" yhub
+      - name: Package archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "target/${{ matrix.target }}/release/yhub.exe" -DestinationPath "${{ matrix.asset }}" -Force
+      - name: Upload asset to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --clobber

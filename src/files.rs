@@ -220,6 +220,17 @@ impl Objects {
     }
     /// 除外対象を飛ばしてファイル一覧を作り、必要に応じて内容を保存する。
     pub fn scan(&self, root: &Path, save: bool, ignore: &Ignore, tracked: &Tree) -> Result<Tree> {
+        self.scan_with(root, save, |path, dir| {
+            Ok(ignore.excluded(path, dir, tracked))
+        })
+    }
+    /// 内容を読み込む前に各パスの除外判定と書き込み制限の検査を行う。
+    pub fn scan_with(
+        &self,
+        root: &Path,
+        save: bool,
+        excluded: impl Fn(&str, bool) -> Result<bool>,
+    ) -> Result<Tree> {
         directory(root)?;
         let mut out = Tree::new();
         let mut stack = vec![String::new()];
@@ -233,7 +244,7 @@ impl Objects {
                     .map_err(|_| anyhow::anyhow!("non UTF-8 filename"))?;
                 let key = format!("{prefix}{name}");
                 let m = entry.path().symlink_metadata()?;
-                if ignore.excluded(&key, m.is_dir(), tracked) {
+                if excluded(&key, m.is_dir())? {
                     continue;
                 }
                 valid_path(&key)?;
