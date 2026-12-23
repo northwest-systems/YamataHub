@@ -248,15 +248,17 @@ impl Project {
         p.ok(&["init", src.to_str().unwrap()]);
         p
     }
+    // 一時プロジェクト専用の保存先を指定する。
+    fn command(&self) -> Command {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_yhub"));
+        cmd.env("YHUB_DATA_DIR", self.root.path().join("global"))
+            .arg("--home")
+            .arg(self.root.path().join("home"));
+        cmd
+    }
     // 一時プロジェクトで CLI を実行し、終了状態と出力を取得する。
     fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_yhub"))
-            .env("YHUB_DATA_DIR", self.root.path().join("global"))
-            .arg("--home")
-            .arg(self.root.path().join("home"))
-            .args(args)
-            .output()
-            .unwrap()
+        self.command().args(args).output().unwrap()
     }
     // コマンドの成功を確認し、標準出力の前後の空白を除いて返す。
     fn ok(&self, args: &[&str]) -> String {
@@ -1686,4 +1688,104 @@ fn directory_validation() {
         "file exists at directory path",
     );
     p.reject(&["hide", "set", "cache", ".pytest_cache/"], "ignored path");
+}
+
+/// 起動形式ごとの待受、稼働確認、停止と記録の自動復旧を検証する。
+#[test]
+fn web_daemon_lifecycle() {
+    use serde_json::json;
+    use std::io::{BufRead, BufReader};
+
+    let p = Project::new();
+    let record = p.root.path().join("global/web.json");
+    let addr = |url: &str| -> std::net::SocketAddr {
+        url.strip_prefix("http://")
+            .unwrap()
+            .strip_suffix('/')
+            .unwrap()
+            .parse()
+            .unwrap()
+    };
+    let stopped = || {
+        assert_eq!(p.ok(&["web", "status"]), "stopped");
+        assert_eq!(p.json(&["web", "status"]), json!({"running": false}));
+        assert!(!record.exists());
+    };
+    stopped();
+    p.reject(&["web", "stop"], "web server is not running");
+
+    for args in [&["web"][..], &["web", "start"]] {
+        let mut child = p
+            .command()
+            .args(args)
+            .args(["--port", "0", "--no-open"])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut url = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut url)
+            .unwrap();
+        let state = http(addr(url.trim()), "/api/state", None, false, 200);
+        let running = child.try_wait().unwrap().is_none();
+        let status = p.ok(&["web", "status"]);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(running);
+        assert_eq!(status, "stopped");
+        assert!(!record.exists());
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&state).unwrap()["read_only"],
+            false
+        );
+    }
+
+    let mut stale = b"{".to_vec();
+    for (args, ro) in [
+        (&["web", "-d"][..], false),
+        (&["web", "start", "-d", "--read-only"], true),
+        (&["web", "--daemon"], false),
+    ] {
+        // 初回は壊れた記録、以降は直前に停止したサーバーの記録を戻す。
+        fs::write(&record, &stale).unwrap();
+        stopped();
+        fs::write(&record, &stale).unwrap();
+        p.reject(&["web", "stop"], "web server is not running");
+        assert!(!record.exists());
+        fs::write(&record, &stale).unwrap();
+        let started = p.json(&[args, &["--port", "0", "--no-open"]].concat());
+        let url = started["url"].as_str().unwrap();
+        let pid = started["pid"].as_u64().unwrap();
+        stale = fs::read(&record).unwrap();
+        let state = http(addr(url), "/api/state", None, false, 200);
+        let status = p.ok(&["web", "status"]);
+        let details = p.ok(&["web", "status", "--json"]);
+        p.reject(
+            &["web", "-d", "--port", "0", "--no-open"],
+            "web server already running",
+        );
+        if ro {
+            assert_eq!(
+                p.json(&["web", "stop"]),
+                json!({"ok":true,"stopped":true,"url":url,"pid":pid})
+            );
+        } else {
+            assert_eq!(p.ok(&["web", "stop"]), format!("stopped {url} (pid {pid})"));
+        }
+        assert!(!record.exists());
+        stopped();
+        assert_eq!(
+            started,
+            json!({"ok":true,"running":true,"daemon":true,"url":url,"pid":pid,"read_only":ro})
+        );
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&state).unwrap()["read_only"],
+            ro
+        );
+        assert_eq!(status, format!("running {url} pid={pid} read_only={ro}"));
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&details).unwrap(),
+            json!({"running":true,"pid":pid,"url":url,"read_only":ro})
+        );
+    }
 }

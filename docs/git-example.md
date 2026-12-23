@@ -191,9 +191,13 @@ git commit -m "feat(cart): 数量下限ガードと送料無料ルールを追�
 ターミナル操作の代わりにブラウザ上で Clause 作成、上下／左右比較 Diff レビュー、`hide` キー切替、`Verify` → `Merge` を行う場合は次を実行します。
 
 ```sh
-yhub web
-# 自動でブラウザを起動せずポートを指定する場合:
-# yhub web --port 4173 --no-open
+# フォアグラウンドで起動（Ctrl+C で停止）
+yhub web start
+
+# バックグラウンドで起動・状態確認・停止する場合
+yhub web -d  # yhub web start -d と同じ
+yhub web status
+yhub web stop
 ```
 
 ### 作業途中で別の優先作業に切り替える（`hub stack` → `draft apply`）

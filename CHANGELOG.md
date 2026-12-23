@@ -5,7 +5,7 @@
 ## [0.2.0] - 2026-12-22
 
 ### Added
-- **`yhub web`**: Tokyo Night（Dark / Light・アクセント切替対応）で統一した単一画面ブラウザワークベンチを追加（`--port`・`--host`・`--no-open`・`--read-only` 対応、外部ランタイム不要の単一バイナリ内蔵）。Clause / Hub / Hide / Check / Draft / Finding / Base の全操作をブラウザからも実行可能。
+- **`yhub web`**: Tokyo Night（Dark / Light・アクセント切替対応）で統一した単一画面ブラウザワークベンチを追加（`yhub web [start]` でのフォアグラウンド起動（`Ctrl+C` で停止）および `yhub web [start] -d` / `yhub web stop` / `yhub web status` でのバックグラウンド管理、`--port`・`--host`・`--no-open`・`--read-only` 対応、外部ランタイム不要の単一バイナリ内蔵）。Clause / Hub / Hide / Check / Draft / Finding / Base の全操作をブラウザからも実行可能。
 - **`yhub hide` / `yhub unhide` のキー管理化**: テストに限らず任意のファイル・フォルダ群をユーザー定義キー（例: `test1`、`internal-docs`）で登録し、`yhub hide <KEY>` / `yhub unhide <KEY>` で作業コピー（`hubs/<ID>/`）への展開・秘匿を切り替えられるように拡張。
 - **リリース管理**: タグ（`v*`）連動の 3 OS リリースビルドワークフロー（`.github/workflows/release.yml`）と `CHANGELOG.md` を追加。
 

@@ -2,7 +2,8 @@
 use super::*;
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    net::{IpAddr, TcpListener, TcpStream},
+    net::{IpAddr, SocketAddr, TcpListener, TcpStream},
+    process::Stdio,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -10,14 +11,23 @@ use std::{
     time::Duration,
 };
 
-/// ループバックで待ち受け、既定のブラウザを開く。
-pub(super) fn run_server(
-    host: &str,
-    port: u16,
-    no_open: bool,
-    initial: Option<PathBuf>,
-    ro: bool,
-) -> Result<()> {
+/// バックグラウンド稼働中の Web サーバー記録。
+#[derive(Serialize, Deserialize, Clone)]
+struct DaemonRecord {
+    /// サーバープロセスの識別子。
+    pid: u32,
+    /// 待受中のソケットアドレス。
+    addr: String,
+    /// ブラウザで開く待受 URL。
+    url: String,
+    /// 稼働確認と停止要求の認証に使う秘密トークン。
+    token: String,
+    /// 閲覧専用モードかどうか。
+    read_only: bool,
+}
+
+/// ホスト文字列を検証しループバック IP アドレスへ変換する。
+fn parse_loopback(host: &str) -> Result<IpAddr> {
     let ip = if host == "localhost" {
         "127.0.0.1"
     } else {
@@ -28,29 +38,362 @@ pub(super) fn run_server(
         ip.as_ref().is_ok_and(IpAddr::is_loopback),
         "web server binds to loopback only"
     );
-    let listener = TcpListener::bind((ip?, port))?;
+    Ok(ip?)
+}
+
+/// OS 既定のブラウザで指定 URL を開く。
+fn open_browser(url: &str) {
+    let opener = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    if let Err(e) = Command::new(opener).arg(url).spawn() {
+        eprintln!("{e}");
+    }
+}
+
+/// Web サブコマンド（start / stop / status / 省略起動）を振り分ける。
+pub(super) fn handle_cmd(args: WebArgs, initial: Option<PathBuf>, json: bool) -> Result<()> {
+    match args.cmd {
+        None => start_web(args.opts, initial, json),
+        Some(WebCmd::Start(opts)) => start_web(opts, initial, json),
+        Some(WebCmd::Stop) => stop_daemon(json),
+        Some(WebCmd::Status) => daemon_status(json),
+        Some(WebCmd::ServeDaemon {
+            host,
+            port,
+            read_only,
+            token,
+            ready,
+        }) => run_daemon_child(&host, port, initial, read_only, token, &ready),
+    }
+}
+
+/// フォアグラウンドまたはバックグラウンド（-d）で Web サーバーを起動する。
+fn start_web(opts: WebStartOpts, initial: Option<PathBuf>, json: bool) -> Result<()> {
+    if opts.daemon {
+        return start_daemon(&opts, initial, json);
+    }
+    run_foreground(&opts.host, opts.port, opts.no_open, initial, opts.read_only)
+}
+
+/// Ctrl+C で終了するまでフォアグラウンドで待ち受ける。
+fn run_foreground(
+    host: &str,
+    port: u16,
+    no_open: bool,
+    initial: Option<PathBuf>,
+    ro: bool,
+) -> Result<()> {
+    let ip = parse_loopback(host)?;
+    let listener = TcpListener::bind((ip, port))?;
     let url = format!("http://{}/", listener.local_addr()?);
     println!("{url}");
     if !no_open {
-        let opener = if cfg!(windows) {
-            "explorer"
-        } else if cfg!(target_os = "macos") {
-            "open"
-        } else {
-            "xdg-open"
-        };
-        if let Err(e) = Command::new(opener).arg(url).spawn() {
-            eprintln!("{e}")
-        }
+        open_browser(&url);
     }
     serve_on(listener, initial, ro, Arc::new(AtomicBool::new(false)))
 }
+
+/// 管理ロックの保持中に稼働を確認し、破損した記録や停止済みの記録を取り除く。
+fn active_record(dir: &Path) -> Result<Option<DaemonRecord>> {
+    let path = dir.join("web.json");
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    if let Ok(rec) = serde_json::from_slice::<DaemonRecord>(&bytes)
+        && probe_daemon(&rec)
+    {
+        return Ok(Some(rec));
+    }
+    fs::remove_file(path)?;
+    Ok(None)
+}
+
+/// 記録されたアドレスとトークンで稼働中のデーモンに疎通確認する。
+fn probe_daemon(rec: &DaemonRecord) -> bool {
+    let Ok(sock) = rec.addr.parse::<SocketAddr>() else {
+        return false;
+    };
+    if !sock.ip().is_loopback() {
+        return false;
+    }
+    let Ok(mut stream) = TcpStream::connect_timeout(&sock, Duration::from_millis(300)) else {
+        return false;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
+    if write!(
+        stream,
+        "GET /api/daemon HTTP/1.1\r\nHost: {}\r\nX-Yhub-Token: {}\r\nConnection: close\r\n\r\n",
+        rec.addr, rec.token
+    )
+    .is_err()
+    {
+        return false;
+    }
+    let mut resp = String::new();
+    stream.read_to_string(&mut resp).is_ok()
+        && resp.starts_with("HTTP/1.1 200")
+        && resp.contains("\"ok\":true")
+}
+
+/// デーモン管理用の排他ロックを取得したディレクトリを返す。
+fn lock_web_dir() -> Result<(PathBuf, fs::File)> {
+    let dir = global_dir()?;
+    fs::create_dir_all(&dir)?;
+    let lock = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("web.lock"))?;
+    lock.lock()?;
+    Ok((dir, lock))
+}
+
+/// バックグラウンド子プロセスを起動し、待受完了を確認して戻る。
+fn start_daemon(opts: &WebStartOpts, initial: Option<PathBuf>, json: bool) -> Result<()> {
+    parse_loopback(&opts.host)?;
+    let (dir, _lock) = lock_web_dir()?;
+    if let Some(rec) = active_record(&dir)? {
+        anyhow::bail!(
+            "web server already running at {} (pid {})",
+            rec.url,
+            rec.pid
+        );
+    }
+    let token = Uuid::new_v4().to_string();
+    let ready = dir.join(format!("web-ready-{token}.json"));
+    let mut cmd = Command::new(std::env::current_exe()?);
+    if let Some(home) = &initial {
+        cmd.arg("--home").arg(home);
+    }
+    cmd.args([
+        "web",
+        "serve-daemon",
+        "--host",
+        &opts.host,
+        "--port",
+        &opts.port.to_string(),
+        "--token",
+        &token,
+    ])
+    .arg("--ready")
+    .arg(&ready)
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+    if opts.read_only {
+        cmd.arg("--read-only");
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::{io::AsRawHandle, process::CommandExt};
+        unsafe extern "system" {
+            fn SetHandleInformation(object: *mut std::ffi::c_void, mask: u32, flags: u32) -> i32;
+        }
+        // 呼び出し元のパイプハンドルがデーモン子プロセスに継承されて EOF 待ちになるのを防ぐ。
+        for raw in [
+            std::io::stdin().as_raw_handle(),
+            std::io::stdout().as_raw_handle(),
+            std::io::stderr().as_raw_handle(),
+        ] {
+            unsafe {
+                SetHandleInformation(raw as *mut std::ffi::c_void, 1, 0);
+            }
+        }
+        cmd.creation_flags(0x0000_0200 | 0x0800_0000);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let mut child = cmd.spawn().context("failed to spawn web daemon")?;
+    for _ in 0..200 {
+        if ready.is_file() {
+            let data = fs::read(&ready)?;
+            let _ = fs::remove_file(&ready);
+            let v: Value = serde_json::from_slice(&data)?;
+            if v["ok"] == true {
+                let url = v["url"].as_str().unwrap_or_default();
+                let pid = v["pid"].as_u64().unwrap_or_default();
+                if !opts.no_open {
+                    open_browser(url);
+                }
+                if json {
+                    return output(json!({
+                        "ok": true,
+                        "running": true,
+                        "daemon": true,
+                        "pid": pid,
+                        "url": url,
+                        "read_only": opts.read_only
+                    }));
+                }
+                println!("{url} (pid {pid})");
+                return Ok(());
+            }
+            anyhow::bail!(
+                "{}",
+                v["error"].as_str().unwrap_or("failed to start web daemon")
+            );
+        }
+        if let Some(status) = child.try_wait()?
+            && !ready.is_file()
+        {
+            anyhow::bail!("web daemon exited early: {status}");
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let _ = child.kill();
+    let _ = fs::remove_file(&ready);
+    anyhow::bail!("timed out waiting for web daemon to start")
+}
+
+/// 切り離されたデーモン子プロセスとして待受を開始し、停止時に記録を片付ける。
+fn run_daemon_child(
+    host: &str,
+    port: u16,
+    initial: Option<PathBuf>,
+    ro: bool,
+    token: String,
+    ready: &Path,
+) -> Result<()> {
+    let setup = (|| -> Result<(PathBuf, TcpListener, DaemonRecord)> {
+        let dir = global_dir()?;
+        fs::create_dir_all(&dir)?;
+        let ip = parse_loopback(host)?;
+        let listener = TcpListener::bind((ip, port))?;
+        let addr = listener.local_addr()?.to_string();
+        let url = format!("http://{addr}/");
+        let rec = DaemonRecord {
+            pid: std::process::id(),
+            addr,
+            url,
+            token: token.clone(),
+            read_only: ro,
+        };
+        files::atomic(&dir.join("web.json"), &serde_json::to_vec(&rec)?)?;
+        Ok((dir, listener, rec))
+    })();
+    match setup {
+        Ok((dir, listener, rec)) => {
+            let _ = files::atomic(
+                ready,
+                &serde_json::to_vec(&json!({"ok": true, "pid": rec.pid, "url": rec.url}))?,
+            );
+            let res = serve_inner(
+                listener,
+                initial,
+                ro,
+                Arc::new(AtomicBool::new(false)),
+                Some(token.clone()),
+            );
+            if fs::read(dir.join("web.json"))
+                .ok()
+                .and_then(|data| serde_json::from_slice::<DaemonRecord>(&data).ok())
+                .is_some_and(|cur| cur.token == token)
+            {
+                let _ = fs::remove_file(dir.join("web.json"));
+            }
+            res
+        }
+        Err(e) => {
+            let _ = files::atomic(
+                ready,
+                &serde_json::to_vec(&json!({"ok": false, "error": e.to_string()}))?,
+            );
+            Err(e)
+        }
+    }
+}
+
+/// バックグラウンド稼働中の Web サーバーへ停止要求を送り終了を待つ。
+fn stop_daemon(json: bool) -> Result<()> {
+    let (dir, _lock) = lock_web_dir()?;
+    let rec = active_record(&dir)?.context("web server is not running")?;
+    let sock: SocketAddr = rec.addr.parse()?;
+    let mut stream = TcpStream::connect_timeout(&sock, Duration::from_millis(500))?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+    write!(
+        stream,
+        "POST /api/shutdown HTTP/1.1\r\nHost: {}\r\nX-Yhub-Client: 1\r\nX-Yhub-Token: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        rec.addr, rec.token
+    )?;
+    let mut resp = String::new();
+    let _ = stream.read_to_string(&mut resp);
+    ensure!(
+        resp.starts_with("HTTP/1.1 200"),
+        "failed to stop web server"
+    );
+    // 子プロセスが待受を閉じてから記録を消すまで次の起動を待たせる。
+    let path = dir.join("web.json");
+    for _ in 0..120 {
+        if !path.try_exists()? {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    ensure!(
+        !path.try_exists()?,
+        "timed out waiting for web daemon to stop"
+    );
+    if json {
+        return output(json!({"ok": true, "stopped": true, "pid": rec.pid, "url": rec.url}));
+    }
+    println!("stopped {} (pid {})", rec.url, rec.pid);
+    Ok(())
+}
+
+/// バックグラウンド稼働中の Web サーバーの状態を表示する。
+fn daemon_status(json: bool) -> Result<()> {
+    let (dir, _lock) = lock_web_dir()?;
+    if let Some(rec) = active_record(&dir)? {
+        if json {
+            return output(json!({
+                "running": true,
+                "pid": rec.pid,
+                "url": rec.url,
+                "read_only": rec.read_only
+            }));
+        }
+        println!(
+            "running {} pid={} read_only={}",
+            rec.url, rec.pid, rec.read_only
+        );
+        return Ok(());
+    }
+    if json {
+        return output(json!({"running": false}));
+    }
+    println!("stopped");
+    Ok(())
+}
+
 /// 停止フラグが立つまで接続を受け付ける。
 pub fn serve_on(
     listener: TcpListener,
     initial_home: Option<PathBuf>,
     ro: bool,
     stop: Arc<AtomicBool>,
+) -> Result<()> {
+    serve_inner(listener, initial_home, ro, stop, None)
+}
+
+/// トークン付きデーモン制御と通常待受を共通処理する。
+fn serve_inner(
+    listener: TcpListener,
+    initial_home: Option<PathBuf>,
+    ro: bool,
+    stop: Arc<AtomicBool>,
+    daemon_token: Option<String>,
 ) -> Result<()> {
     ensure!(
         listener.local_addr()?.ip().is_loopback(),
@@ -61,14 +404,19 @@ pub fn serve_on(
         match listener.accept() {
             Ok((mut stream, _)) => {
                 let initial = initial_home.clone();
+                let stop_req = stop.clone();
+                let token = daemon_token.clone();
                 std::thread::spawn(move || {
-                    let (status, body) = route(&stream, initial, ro).unwrap_or_else(|e| {
-                        let value = e
-                            .downcast_ref::<Value>()
-                            .cloned()
-                            .unwrap_or_else(|| json!({"ok":false,"error":e.to_string()}));
-                        ("400 Bad Request", value.to_string())
-                    });
+                    let mut shutdown = false;
+                    let (status, body) =
+                        route(&stream, initial, ro, &mut shutdown, token.as_deref())
+                            .unwrap_or_else(|e| {
+                                let value = e
+                                    .downcast_ref::<Value>()
+                                    .cloned()
+                                    .unwrap_or_else(|| json!({"ok":false,"error":e.to_string()}));
+                                ("400 Bad Request", value.to_string())
+                            });
                     let mime = if body.starts_with('<') {
                         "text/html; charset=utf-8"
                     } else {
@@ -79,6 +427,11 @@ pub fn serve_on(
                         "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
                         body.len()
                     );
+                    // 停止応答を送信する前にプロセスが終了するのを防ぐ。
+                    if shutdown {
+                        drop(stream);
+                        stop_req.store(true, Ordering::Release);
+                    }
                 });
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -109,7 +462,13 @@ fn decode(s: &str) -> Result<String> {
     Ok(String::from_utf8(out)?)
 }
 /// ヘッダーを検査し、一接続につき一件処理する。
-fn route(stream: &TcpStream, initial: Option<PathBuf>, ro: bool) -> Result<(&'static str, String)> {
+fn route(
+    stream: &TcpStream,
+    initial: Option<PathBuf>,
+    ro: bool,
+    shutdown: &mut bool,
+    daemon_token: Option<&str>,
+) -> Result<(&'static str, String)> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     let mut input = BufReader::new(stream.take(8 * 1024 * 1024));
     let mut first = String::new();
@@ -119,6 +478,7 @@ fn route(stream: &TcpStream, initial: Option<PathBuf>, ro: bool) -> Result<(&'st
     let uri = parts.next().context("missing URI")?;
     let (path, query) = uri.split_once('?').unwrap_or((uri, ""));
     let mut client = false;
+    let mut auth_token = None;
     let mut length = 0;
     let mut local = true;
     for line in input.by_ref().lines() {
@@ -130,6 +490,7 @@ fn route(stream: &TcpStream, initial: Option<PathBuf>, ro: bool) -> Result<(&'st
         let v = v.trim();
         match key.to_ascii_lowercase().as_str() {
             "x-yhub-client" => client = v == "1",
+            "x-yhub-token" => auth_token = Some(v.to_owned()),
             "content-length" => length = v.parse::<usize>()?,
             "host" => {
                 local = v == stream.local_addr()?.to_string()
@@ -139,7 +500,33 @@ fn route(stream: &TcpStream, initial: Option<PathBuf>, ro: bool) -> Result<(&'st
             _ => (),
         }
     }
+    if local && (method, path) == ("GET", "/api/daemon") {
+        if daemon_token.is_some_and(|t| auth_token.as_deref() == Some(t)) {
+            return Ok((
+                "200 OK",
+                json!({"ok": true, "pid": std::process::id(), "read_only": ro}).to_string(),
+            ));
+        }
+        return Ok((
+            "403 Forbidden",
+            json!({"ok": false, "error": "forbidden"}).to_string(),
+        ));
+    }
+    if local && client && (method, path) == ("POST", "/api/shutdown") {
+        if daemon_token.is_some_and(|t| auth_token.as_deref() == Some(t)) {
+            *shutdown = true;
+            return Ok(("200 OK", json!({"ok": true, "stopped": true}).to_string()));
+        }
+        return Ok((
+            "403 Forbidden",
+            json!({"ok": false, "error": "forbidden"}).to_string(),
+        ));
+    }
     if !local || method == "POST" && (ro || !client) {
+        // 未読の本文を残して接続を閉じると、拒否応答が接続リセットで失われる。
+        if method == "POST" {
+            std::io::copy(&mut input.take(length as u64), &mut std::io::sink())?;
+        }
         return Ok((
             "403 Forbidden",
             json!({"ok":false,"error":if ro{"read-only mode"}else{"forbidden"}}).to_string(),

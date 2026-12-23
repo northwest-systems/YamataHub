@@ -77,21 +77,11 @@ enum Action {
         /// 表示する登録名。
         keys: Vec<String>,
     },
-    /// ブラウザ用のローカル操作画面を起動する。
-    Web {
-        /// 待ち受けるループバックアドレス。
-        #[arg(long, default_value = "127.0.0.1")]
-        host: String,
-        /// ポート番号。ゼロなら自動割当。
-        #[arg(long, default_value_t = 4173)]
-        port: u16,
-        /// ブラウザを開かない。
-        #[arg(long)]
-        no_open: bool,
-        /// 状態変更を拒否する。
-        #[arg(long)]
-        read_only: bool,
-    },
+    /// ブラウザ用のローカル操作画面を起動または停止する。
+    Web(
+        /// 実行する Web サーバー操作と起動条件。
+        WebArgs,
+    ),
 
     /// 検査設定を管理する。
     #[command(subcommand)]
@@ -138,6 +128,71 @@ enum BaseCmd {
         dest: PathBuf,
     },
 }
+/// ローカル Web サーバーの待受と起動条件。
+#[derive(clap::Args, Clone)]
+pub(crate) struct WebStartOpts {
+    /// バックグラウンドで切り離して起動する。
+    #[arg(short = 'd', long)]
+    pub(crate) daemon: bool,
+    /// 待ち受けるループバックアドレス。
+    #[arg(long, default_value = "127.0.0.1")]
+    pub(crate) host: String,
+    /// ポート番号。ゼロなら自動割当。
+    #[arg(long, default_value_t = 4173)]
+    pub(crate) port: u16,
+    /// ブラウザを開かない。
+    #[arg(long)]
+    pub(crate) no_open: bool,
+    /// 状態変更を拒否する。
+    #[arg(long)]
+    pub(crate) read_only: bool,
+}
+
+/// Web サーバーの操作と既定の起動引数をまとめる。
+#[derive(clap::Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub(crate) struct WebArgs {
+    /// サブコマンド省略時の起動条件。
+    #[command(flatten)]
+    pub(crate) opts: WebStartOpts,
+    /// 起動・停止・状態確認のサブコマンド。
+    #[command(subcommand)]
+    pub(crate) cmd: Option<WebCmd>,
+}
+
+/// Web サーバーの起動、停止、稼働確認を選択するサブコマンド。
+#[derive(Subcommand)]
+pub(crate) enum WebCmd {
+    /// ローカル Web サーバーを起動する。
+    Start(
+        /// 待受とバックグラウンド起動の条件。
+        WebStartOpts,
+    ),
+    /// バックグラウンド稼働中の Web サーバーを停止する。
+    Stop,
+    /// バックグラウンド稼働中の Web サーバー状態を表示する。
+    Status,
+    /// 切り離された子プロセスとして待受を実行する内部コマンド。
+    #[command(hide = true)]
+    ServeDaemon {
+        /// 待ち受けるループバックアドレス。
+        #[arg(long)]
+        host: String,
+        /// ポート番号。
+        #[arg(long)]
+        port: u16,
+        /// 状態変更を拒否する。
+        #[arg(long)]
+        read_only: bool,
+        /// 稼働確認と停止要求の照合トークン。
+        #[arg(long)]
+        token: String,
+        /// 親プロセスへ起動結果を書き出す一時ファイル。
+        #[arg(long)]
+        ready: PathBuf,
+    },
+}
+
 /// 全件指定と個別の秘匿操作。
 #[derive(clap::Args)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -2964,17 +3019,11 @@ pub fn run() -> Result<()> {
 
 /// 解析済みの操作を実行し、変更だけの操作には成功応答を付ける。
 fn execute(Cli { home, action, json }: Cli) -> Result<()> {
-    if let Action::Web {
-        host,
-        port,
-        no_open,
-        read_only,
-    } = action
-    {
+    if let Action::Web(args) = action {
         let initial = resolve_home(home, &std::env::current_dir()?)
             .ok()
             .map(|v| v.0);
-        return web::run_server(&host, port, no_open, initial, read_only);
+        return web::handle_cmd(args, initial, json);
     }
     let acknowledge = json
         && matches!(
@@ -3047,7 +3096,7 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
         Action::Unhide { all, keys } => {
             core.hide(HideCmd::Keys(if all { vec![] } else { keys }), false)
         }
-        Action::Web { .. } => unreachable!(),
+        Action::Web(_) => unreachable!(),
         Action::Check(cmd) => core.checks_cmd(cmd),
         Action::Clause(cmd) => core.clauses_cmd(cmd),
         Action::Hub(cmd) => core.hubs_cmd(cmd, inferred),

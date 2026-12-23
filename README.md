@@ -37,8 +37,12 @@ yhub check create -- pytest -q
 ブラウザから操作・差分レビューしたい場合は `yhub web` を起動すると、Tokyo Night 統一のローカル操作画面（既定 `http://127.0.0.1:4173`）が開きます（`yhub web` を使わず CLI だけでも 100% 同じ操作が完結します）。
 
 ```sh
-# ブラウザ UI で操作する場合（任意）
-yhub web
+# ブラウザ UI で操作する場合（任意・Ctrl+C で停止、-d でバックグラウンド起動 / stop で停止）
+yhub web start
+# バックグラウンド起動する場合:
+# yhub web -d  （yhub web start -d と同じ）
+# yhub web status
+# yhub web stop
 
 # CLI で操作する場合
 yhub clause create "負の数量を0として扱う" fn:src/cart.py#subtotal

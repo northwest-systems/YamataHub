@@ -28,7 +28,9 @@ yhub [--json] [--home <保存先>] <コマンド> [引数...]
 
 | 書式 | 動作 |
 | --- | --- |
-| `web [--port <PORT>] [--host <HOST>] [--no-open] [--read-only]` | 内蔵のローカルブラウザ操作画面（Tokyo Night 統一ワークベンチ、既定 `http://127.0.0.1:4173`）を起動します。外部ランタイムや専用 DB は不要で、使わなくても CLI だけで 100% 動作します。`--port 0` で空きポート自動割当、`--read-only` で閲覧専用モードになります。 |
+| `web [start] [-d\|--daemon] [--port <PORT>] [--host <HOST>] [--no-open] [--read-only]` | 内蔵のローカルブラウザ操作画面（Tokyo Night 統一ワークベンチ、既定 `http://127.0.0.1:4173`）を起動します。`-d` 省略時はフォアグラウンド起動（`Ctrl+C` で停止）、`-d` 指定時はバックグラウンドで起動してプロンプトへ戻ります。`--port 0` で空きポートを自動選択し、`--read-only` で閲覧専用にできます。 |
+| `web stop` | `yhub web -d` または `yhub web start -d` でバックグラウンド稼働中のローカル Web サーバーを停止します。 |
+| `web status` | バックグラウンド Web サーバーの稼働状態（URL・PID・閲覧専用有無）を表示します。`yhub web status --json` で JSON を出力します。停止中は通常表示で `stopped`、JSON で `{"running":false}` を返します。 |
 | `env [sh\|bash\|zsh\|pwsh]` | `hub create`・`hub cd`・`base cd`・`hub merge`・`hub stack` 実行時に自動でディレクトリ移動するシェル関数を出力します。 |
 | `init [SOURCE]` | 元フォルダ（省略時はカレントフォルダ `.`）を一度だけ読み取って Base フォルダとして登録し、初期 Base（`revision 0`）を作ります。 |
 | `status` | 現在の Base 版と全 Clause の状態・draft 件数・スコープ・タイトルを表示します。 |
