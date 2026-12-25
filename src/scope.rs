@@ -155,10 +155,6 @@ impl Scope {
         }
         Ok(())
     }
-    /// 保護されたテストを明示的に編集できるか判定する。
-    pub fn allows_protected_test(&self) -> bool {
-        self.kind == Test
-    }
     /// 末尾の区切りでフォルダ指定を識別する。
     pub fn is_dir(&self) -> bool {
         self.file.ends_with('/')

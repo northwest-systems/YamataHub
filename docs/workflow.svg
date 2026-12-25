@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 204" width="1120" height="204" role="img" aria-labelledby="flow-title flow-desc">
-  <title id="flow-title">Base フォルダ登録から Clause 積層・書き出しまで</title>
-  <desc id="flow-desc">プロジェクト直下で yhub init と必要に応じて test create・check create を実行して初期設定する。clause create で作業単位を登録し、hub create で作業フォルダへ移動して編集し、hub verify で該当検査と差分を確認し、hub merge で承認・積層する。</desc>
+  <title id="flow-title">Base フォルダ登録から Clause 積層・書き出しまで（CLI / yhub web 共通）</title>
+  <desc id="flow-desc">プロジェクト直下で yhub init と必要に応じて hide set・check create を実行して初期設定する。以降の各工程は CLI でも yhub web ブラウザ画面からでも実行でき、clause create で作業単位を登録し、hub create で作業フォルダへ展開し、hub verify で検査と差分を確認し、hub merge で承認・積層する。</desc>
   <style>
     text { font: 16px "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; text-anchor: middle; fill: #233949 }
     .command { font: bold 18px "Cascadia Mono", Consolas, monospace }
@@ -11,11 +11,11 @@
   </style>
   <rect width="1120" height="204" rx="16" fill="#eff4f7"/>
   <g fill="none" stroke="#aac0ce" stroke-width="1.5">
-    <path d="M20 48V35H125M225 35H332V48"/>
-    <path d="M372 48V35H685M825 35H1100V48"/>
+    <path d="M20 48V35H120M230 35H332V48"/>
+    <path d="M372 48V35H645M865 35H1100V48"/>
   </g>
-  <text x="175" y="41" class="phase" font-weight="bold">初期設定（初回のみ）</text>
-  <text x="755" y="41" class="phase" font-weight="bold">10分レビュー単位（Clause / Hub）のサイクル</text>
+  <text x="175" y="41" class="phase">初期設定（初回のみ）</text>
+  <text x="755" y="41" class="phase">10分レビュー単位のサイクル（CLI / yhub web）</text>
   <g fill="#fff" stroke="#c5d5df">
     <rect x="20" y="64" width="140" height="116" rx="9"/>
     <rect x="186" y="64" width="146" height="116" rx="9"/>
@@ -35,21 +35,21 @@
   <text x="90" y="132">Base 登録</text>
   <text x="90" y="158" class="sub">--home 自動解決</text>
 
-  <text x="259" y="102" class="command">test / check</text>
-  <text x="259" y="132">保護・検査登録</text>
-  <text x="259" y="158" class="sub">秘匿切替・任意検査</text>
+  <text x="259" y="102" class="command">hide / check</text>
+  <text x="259" y="132">秘匿キー・検査</text>
+  <text x="259" y="158" class="sub">hide &lt;KEY&gt;・任意検査</text>
 
   <text x="453" y="102" class="command">clause create</text>
   <text x="453" y="132">区分・フォルダ指定</text>
   <text x="453" y="158" class="sub">doc/comment/fn/test/file</text>
 
   <text x="641" y="102" class="command">hub create</text>
-  <text x="641" y="132">展開して移動</text>
-  <text x="641" y="158" class="sub">hub cd / hub stack</text>
+  <text x="641" y="132">作業フォルダ作成</text>
+  <text x="641" y="158" class="sub">hide パスは非出力</text>
 
   <text x="831" y="102" class="command">hub verify</text>
   <text x="831" y="132">検査・差分確認</text>
-  <text x="831" y="158" class="sub">範囲外変更を拒否</text>
+  <text x="831" y="158" class="sub">上下/左右 Diff 確認</text>
 
   <text x="1020" y="102" class="command light">hub merge</text>
   <text x="1020" y="132" class="light">承認して積層</text>

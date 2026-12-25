@@ -1,0 +1,1103 @@
+//! ローカルブラウザから共通の管理処理を呼び出す。
+use super::*;
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    net::{IpAddr, SocketAddr, TcpListener, TcpStream},
+    process::Stdio,
+    sync::{
+        Arc, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+/// バックグラウンド稼働中の Web サーバー記録。
+#[derive(Serialize, Deserialize, Clone)]
+struct DaemonRecord {
+    /// サーバープロセスの識別子。
+    pid: u32,
+    /// 旧版は稼働中のロックを持たないため疎通確認で判定する。
+    #[serde(default)]
+    runtime_lock: bool,
+    /// 待受中のソケットアドレス。
+    addr: String,
+    /// ブラウザで開く待受 URL。
+    url: String,
+    /// 稼働確認と停止要求の認証に使う秘密トークン。
+    token: String,
+    /// 閲覧専用モードかどうか。
+    read_only: bool,
+}
+
+/// ホスト文字列を検証しループバック IP アドレスへ変換する。
+fn parse_loopback(host: &str) -> Result<IpAddr> {
+    let ip = if host == "localhost" {
+        "127.0.0.1"
+    } else {
+        host
+    }
+    .parse::<IpAddr>();
+    ensure!(
+        ip.as_ref().is_ok_and(IpAddr::is_loopback),
+        "web server binds to loopback only"
+    );
+    Ok(ip?)
+}
+
+/// OS 既定のブラウザで指定 URL を開く。
+fn open_browser(url: &str) {
+    let opener = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    if let Err(e) = Command::new(opener).arg(url).spawn() {
+        eprintln!("{e}");
+    }
+}
+
+/// Web サブコマンド（start / stop / status / 省略起動）を振り分ける。
+pub(super) fn handle_cmd(args: WebArgs, initial: Option<PathBuf>, json: bool) -> Result<()> {
+    match args.cmd {
+        None => start_web(args.opts, initial, json),
+        Some(WebCmd::Start(opts)) => start_web(opts, initial, json),
+        Some(WebCmd::Stop) => stop_daemon(json),
+        Some(WebCmd::Status) => daemon_status(json),
+        Some(WebCmd::ServeDaemon {
+            host,
+            port,
+            read_only,
+            token,
+            ready,
+        }) => run_daemon_child(&host, port, initial, read_only, token, &ready),
+    }
+}
+
+/// フォアグラウンドまたはバックグラウンド（-d）で Web サーバーを起動する。
+fn start_web(opts: WebStartOpts, initial: Option<PathBuf>, json: bool) -> Result<()> {
+    if opts.daemon {
+        return start_daemon(&opts, initial, json);
+    }
+    run_foreground(&opts.host, opts.port, opts.no_open, initial, opts.read_only)
+}
+
+/// Ctrl+C で終了するまでフォアグラウンドで待ち受ける。
+fn run_foreground(
+    host: &str,
+    port: u16,
+    no_open: bool,
+    initial: Option<PathBuf>,
+    ro: bool,
+) -> Result<()> {
+    let ip = parse_loopback(host)?;
+    let listener = TcpListener::bind((ip, port))?;
+    let url = format!("http://{}/", listener.local_addr()?);
+    println!("{url}");
+    if !no_open {
+        open_browser(&url);
+    }
+    serve_on(listener, initial, ro, Arc::new(AtomicBool::new(false)))
+}
+
+/// CLI 同士の排他とは別に、子プロセスが起動から後片付けまで保持する。
+fn try_runtime_lock(dir: &Path) -> Result<Option<fs::File>> {
+    let file = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("web.running.lock"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(fs::TryLockError::WouldBlock) => Ok(None),
+        Err(fs::TryLockError::Error(e)) => Err(e.into()),
+    }
+}
+
+/// 管理ロックの保持中に稼働を確認し、破損した記録や停止済みの記録を取り除く。
+fn active_record(dir: &Path) -> Result<Option<DaemonRecord>> {
+    let path = dir.join("web.json");
+    let occupied = try_runtime_lock(dir)?.is_none();
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if !occupied && e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    if let Ok(rec) = serde_json::from_slice::<DaemonRecord>(&bytes)
+        && (occupied || !rec.runtime_lock)
+        && let Ok(sock) = rec.addr.parse::<SocketAddr>()
+        && sock.ip().is_loopback()
+    {
+        // 一度でも通信が不確実なら、後続の接続拒否だけで記録を捨てない。
+        let mut failure = None;
+        for attempt in 0..2 {
+            if attempt != 0 {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            match probe_daemon(&rec, sock) {
+                Ok(true) => return Ok(Some(rec)),
+                Ok(false) => (),
+                Err(e) => failure = Some(e),
+            }
+        }
+        if let Some(e) = failure {
+            return Err(e.context("web daemon status unknown; retained web.json"));
+        }
+    }
+    ensure!(
+        !occupied,
+        "web daemon busy or record damaged; retained web.json"
+    );
+    fs::remove_file(path)?;
+    Ok(None)
+}
+
+/// 接続拒否だけを停止の根拠に使い、接続後の異常はすべて状態不明とする。
+fn probe_daemon(rec: &DaemonRecord, sock: SocketAddr) -> Result<bool> {
+    let mut stream = match TcpStream::connect_timeout(&sock, Duration::from_millis(300)) {
+        Ok(stream) => stream,
+        Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => return Ok(false),
+        Err(e) => return Err(e.into()),
+    };
+    stream.set_read_timeout(Some(Duration::from_millis(500)))?;
+    stream.set_write_timeout(Some(Duration::from_millis(500)))?;
+    write!(
+        stream,
+        "GET /api/daemon HTTP/1.1\r\nHost: {}\r\nX-Yhub-Token: {}\r\nConnection: close\r\n\r\n",
+        rec.addr, rec.token
+    )?;
+    let mut resp = String::new();
+    stream.take(8192).read_to_string(&mut resp)?;
+    let (headers, body) = resp
+        .split_once("\r\n\r\n")
+        .context("invalid daemon response")?;
+    let value: Value = serde_json::from_str(body)?;
+    ensure!(
+        headers.starts_with("HTTP/1.1 200 ") && value["ok"] == true && value["pid"] == rec.pid,
+        "unexpected daemon response"
+    );
+    Ok(true)
+}
+
+/// デーモン管理用の排他ロックを取得したディレクトリを返す。
+fn lock_web_dir() -> Result<(PathBuf, fs::File)> {
+    let dir = global_dir()?;
+    fs::create_dir_all(&dir)?;
+    let lock = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("web.lock"))?;
+    lock.lock()?;
+    Ok((dir, lock))
+}
+
+/// バックグラウンド子プロセスを起動し、待受完了を確認して戻る。
+fn start_daemon(opts: &WebStartOpts, initial: Option<PathBuf>, json: bool) -> Result<()> {
+    parse_loopback(&opts.host)?;
+    let (dir, _lock) = lock_web_dir()?;
+    if let Some(rec) = active_record(&dir)? {
+        anyhow::bail!(
+            "web server already running at {} (pid {})",
+            rec.url,
+            rec.pid
+        );
+    }
+    let token = Uuid::new_v4().to_string();
+    let ready = dir.join(format!("web-ready-{token}.json"));
+    let mut cmd = Command::new(std::env::current_exe()?);
+    if let Some(home) = &initial {
+        cmd.arg("--home").arg(home);
+    }
+    cmd.args([
+        "web",
+        "serve-daemon",
+        "--host",
+        &opts.host,
+        "--port",
+        &opts.port.to_string(),
+        "--token",
+        &token,
+    ])
+    .arg("--ready")
+    .arg(&ready)
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+    if opts.read_only {
+        cmd.arg("--read-only");
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::{io::AsRawHandle, process::CommandExt};
+        unsafe extern "system" {
+            fn SetHandleInformation(object: *mut std::ffi::c_void, mask: u32, flags: u32) -> i32;
+        }
+        // 呼び出し元のパイプハンドルがデーモン子プロセスに継承されて EOF 待ちになるのを防ぐ。
+        for raw in [
+            std::io::stdin().as_raw_handle(),
+            std::io::stdout().as_raw_handle(),
+            std::io::stderr().as_raw_handle(),
+        ] {
+            unsafe {
+                SetHandleInformation(raw as *mut std::ffi::c_void, 1, 0);
+            }
+        }
+        cmd.creation_flags(0x0000_0200 | 0x0800_0000);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let mut child = cmd.spawn().context("failed to spawn web daemon")?;
+    for _ in 0..200 {
+        if ready.is_file() {
+            let data = fs::read(&ready)?;
+            let _ = fs::remove_file(&ready);
+            let v: Value = serde_json::from_slice(&data)?;
+            if v["ok"] == true {
+                let url = v["url"].as_str().unwrap_or_default();
+                let pid = v["pid"].as_u64().unwrap_or_default();
+                if !opts.no_open {
+                    open_browser(url);
+                }
+                if json {
+                    return output(json!({
+                        "ok": true,
+                        "running": true,
+                        "daemon": true,
+                        "pid": pid,
+                        "url": url,
+                        "read_only": opts.read_only
+                    }));
+                }
+                println!("{url} (pid {pid})");
+                return Ok(());
+            }
+            anyhow::bail!(
+                "{}",
+                v["error"].as_str().unwrap_or("failed to start web daemon")
+            );
+        }
+        if let Some(status) = child.try_wait()?
+            && !ready.is_file()
+        {
+            anyhow::bail!("web daemon exited early: {status}");
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let _ = child.kill();
+    let _ = fs::remove_file(&ready);
+    anyhow::bail!("timed out waiting for web daemon to start")
+}
+
+/// 切り離されたデーモン子プロセスとして待受を開始し、停止時に記録を片付ける。
+fn run_daemon_child(
+    host: &str,
+    port: u16,
+    initial: Option<PathBuf>,
+    ro: bool,
+    token: String,
+    ready: &Path,
+) -> Result<()> {
+    let setup = (|| -> Result<(PathBuf, TcpListener, DaemonRecord, fs::File)> {
+        let dir = global_dir()?;
+        fs::create_dir_all(&dir)?;
+        let runtime = try_runtime_lock(&dir)?.context("web daemon already running")?;
+        let ip = parse_loopback(host)?;
+        let listener = TcpListener::bind((ip, port))?;
+        let addr = listener.local_addr()?.to_string();
+        let url = format!("http://{addr}/");
+        let rec = DaemonRecord {
+            pid: std::process::id(),
+            runtime_lock: true,
+            addr,
+            url,
+            token: token.clone(),
+            read_only: ro,
+        };
+        files::atomic(&dir.join("web.json"), &serde_json::to_vec(&rec)?)?;
+        Ok((dir, listener, rec, runtime))
+    })();
+    match setup {
+        Ok((dir, listener, rec, _runtime)) => {
+            let _ = files::atomic(
+                ready,
+                &serde_json::to_vec(&json!({"ok": true, "pid": rec.pid, "url": rec.url}))?,
+            );
+            let res = serve_inner(
+                listener,
+                initial,
+                ro,
+                Arc::new(AtomicBool::new(false)),
+                Some(token.clone()),
+            );
+            if fs::read(dir.join("web.json"))
+                .ok()
+                .and_then(|data| serde_json::from_slice::<DaemonRecord>(&data).ok())
+                .is_some_and(|cur| cur.token == token)
+            {
+                let _ = fs::remove_file(dir.join("web.json"));
+            }
+            res
+        }
+        Err(e) => {
+            let _ = files::atomic(
+                ready,
+                &serde_json::to_vec(&json!({"ok": false, "error": e.to_string()}))?,
+            );
+            Err(e)
+        }
+    }
+}
+
+/// バックグラウンド稼働中の Web サーバーへ停止要求を送り終了を待つ。
+fn stop_daemon(json: bool) -> Result<()> {
+    let (dir, _lock) = lock_web_dir()?;
+    let rec = active_record(&dir)?.context("web server is not running")?;
+    let sock: SocketAddr = rec.addr.parse()?;
+    let mut stream = TcpStream::connect_timeout(&sock, Duration::from_millis(500))?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(2)))?;
+    write!(
+        stream,
+        "POST /api/shutdown HTTP/1.1\r\nHost: {}\r\nX-Yhub-Client: 1\r\nX-Yhub-Token: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        rec.addr, rec.token
+    )?;
+    let mut resp = String::new();
+    let _ = stream.read_to_string(&mut resp);
+    ensure!(
+        resp.starts_with("HTTP/1.1 200"),
+        "failed to stop web server"
+    );
+    // 子プロセスが待受を閉じてから記録を消すまで次の起動を待たせる。
+    let path = dir.join("web.json");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while std::time::Instant::now() < deadline {
+        if !path.try_exists()? && try_runtime_lock(&dir)?.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    ensure!(
+        !path.try_exists()? && try_runtime_lock(&dir)?.is_some(),
+        "web daemon still stopping; pending actions may still be running"
+    );
+    if json {
+        return output(json!({"ok": true, "stopped": true, "pid": rec.pid, "url": rec.url}));
+    }
+    println!("stopped {} (pid {})", rec.url, rec.pid);
+    Ok(())
+}
+
+/// バックグラウンド稼働中の Web サーバーの状態を表示する。
+fn daemon_status(json: bool) -> Result<()> {
+    let (dir, _lock) = lock_web_dir()?;
+    if let Some(rec) = active_record(&dir)? {
+        if json {
+            return output(json!({
+                "running": true,
+                "pid": rec.pid,
+                "url": rec.url,
+                "read_only": rec.read_only
+            }));
+        }
+        println!(
+            "running {} pid={} read_only={}",
+            rec.url, rec.pid, rec.read_only
+        );
+        return Ok(());
+    }
+    if json {
+        return output(json!({"running": false}));
+    }
+    println!("stopped");
+    Ok(())
+}
+
+/// 停止フラグが立つまで接続を受け付ける。
+pub fn serve_on(
+    listener: TcpListener,
+    initial_home: Option<PathBuf>,
+    ro: bool,
+    stop: Arc<AtomicBool>,
+) -> Result<()> {
+    serve_inner(listener, initial_home, ro, stop, None)
+}
+
+/// トークン付きデーモン制御と通常待受を共通処理する。
+fn serve_inner(
+    listener: TcpListener,
+    initial_home: Option<PathBuf>,
+    ro: bool,
+    stop: Arc<AtomicBool>,
+    daemon_token: Option<String>,
+) -> Result<()> {
+    ensure!(
+        listener.local_addr()?.ip().is_loopback(),
+        "web server binds to loopback only"
+    );
+    listener.set_nonblocking(true)?;
+    let actions = Arc::new(RwLock::new(()));
+    let result = loop {
+        if stop.load(Ordering::Acquire) {
+            break Ok(());
+        }
+        match listener.accept() {
+            Ok((mut stream, _)) => {
+                let initial = initial_home.clone();
+                let stop_req = stop.clone();
+                let actions = actions.clone();
+                let token = daemon_token.clone();
+                std::thread::spawn(move || {
+                    let mut shutdown = false;
+                    let (status, body) = route(
+                        &stream,
+                        initial,
+                        ro,
+                        &mut shutdown,
+                        token.as_deref(),
+                        &actions,
+                        &stop_req,
+                    )
+                    .unwrap_or_else(|e| {
+                        let value = e
+                            .downcast_ref::<Value>()
+                            .cloned()
+                            .unwrap_or_else(|| json!({"ok":false,"error":e.to_string()}));
+                        ("400 Bad Request", value.to_string())
+                    });
+                    let mime = if body.starts_with('<') {
+                        "text/html; charset=utf-8"
+                    } else {
+                        "application/json"
+                    };
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {status}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    // 停止応答を送信する前にプロセスが終了するのを防ぐ。
+                    if shutdown {
+                        drop(stream);
+                        stop_req.store(true, Ordering::Release);
+                    }
+                });
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(15))
+            }
+            Err(e) => break Err(e.into()),
+        }
+    };
+    // 更新処理が終了するまで子プロセスと稼働ロックを維持する。
+    drop(listener);
+    stop.store(true, Ordering::Release);
+    drop(actions.write().unwrap_or_else(|e| e.into_inner()));
+    result
+}
+/// クエリの符号化を復元する。
+fn decode(s: &str) -> Result<String> {
+    let mut bytes = s.bytes();
+    let mut out = vec![];
+    while let Some(b) = bytes.next() {
+        out.push(match b {
+            b'+' => b' ',
+            b'%' => {
+                let mut pair = [0; 2];
+                for v in &mut pair {
+                    *v = bytes.next().context("invalid escape")?
+                }
+                u8::from_str_radix(std::str::from_utf8(&pair)?, 16)?
+            }
+            _ => b,
+        })
+    }
+    Ok(String::from_utf8(out)?)
+}
+/// ヘッダーを検査し、一接続につき一件処理する。
+fn route(
+    stream: &TcpStream,
+    initial: Option<PathBuf>,
+    ro: bool,
+    shutdown: &mut bool,
+    daemon_token: Option<&str>,
+    actions: &RwLock<()>,
+    stop: &AtomicBool,
+) -> Result<(&'static str, String)> {
+    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+    let mut input = BufReader::new(stream.take(8 * 1024 * 1024));
+    let mut first = String::new();
+    input.read_line(&mut first)?;
+    let mut parts = first.split_whitespace();
+    let method = parts.next().context("missing method")?;
+    let uri = parts.next().context("missing URI")?;
+    let (path, query) = uri.split_once('?').unwrap_or((uri, ""));
+    let mut client = false;
+    let mut auth_token = None;
+    let mut length = 0;
+    let mut local = true;
+    for line in input.by_ref().lines() {
+        let line = line?;
+        if line.is_empty() {
+            break;
+        }
+        let (key, v) = line.split_once(':').context("invalid header")?;
+        let v = v.trim();
+        match key.to_ascii_lowercase().as_str() {
+            "x-yhub-client" => client = v == "1",
+            "x-yhub-token" => auth_token = Some(v.to_owned()),
+            "content-length" => length = v.parse::<usize>()?,
+            "host" => {
+                local = v == stream.local_addr()?.to_string()
+                    || v == format!("localhost:{}", stream.local_addr()?.port())
+                    || matches!(v, "localhost" | "127.0.0.1")
+            }
+            _ => (),
+        }
+    }
+    if local && (method, path) == ("GET", "/api/daemon") {
+        if daemon_token.is_some_and(|t| auth_token.as_deref() == Some(t)) {
+            return Ok((
+                "200 OK",
+                json!({"ok": true, "pid": std::process::id(), "read_only": ro}).to_string(),
+            ));
+        }
+        return Ok((
+            "403 Forbidden",
+            json!({"ok": false, "error": "forbidden"}).to_string(),
+        ));
+    }
+    if local && client && (method, path) == ("POST", "/api/shutdown") {
+        if daemon_token.is_some_and(|t| auth_token.as_deref() == Some(t)) {
+            *shutdown = true;
+            return Ok(("200 OK", json!({"ok": true, "stopped": true}).to_string()));
+        }
+        return Ok((
+            "403 Forbidden",
+            json!({"ok": false, "error": "forbidden"}).to_string(),
+        ));
+    }
+    if !local || method == "POST" && (ro || !client) {
+        // 未読の本文を残して接続を閉じると、拒否応答が接続リセットで失われる。
+        if method == "POST" {
+            std::io::copy(&mut input.take(length as u64), &mut std::io::sink())?;
+        }
+        return Ok((
+            "403 Forbidden",
+            json!({"ok":false,"error":if ro{"read-only mode"}else{"forbidden"}}).to_string(),
+        ));
+    }
+    let value = match (method, path) {
+        ("GET", "/") => return Ok(("200 OK", include_str!("web_ui.html").into())),
+        ("GET", "/api/state") => {
+            let home = query
+                .split('&')
+                .find_map(|p| p.strip_prefix("home="))
+                .filter(|s| !s.is_empty())
+                .map(decode)
+                .transpose()?
+                .map(PathBuf::from)
+                .or(initial);
+            snapshot(home, ro)?
+        }
+        ("POST", "/api/action") => {
+            ensure!(length <= 8 * 1024 * 1024, "request too large");
+            let mut bytes = vec![0; length];
+            input.read_exact(&mut bytes)?;
+            let v: Value = serde_json::from_slice(&bytes)?;
+            // 本文の受信待ちや応答の送信待ちは終了を妨げない。
+            let _active = actions.read().unwrap_or_else(|e| e.into_inner());
+            if stop.load(Ordering::Acquire) {
+                return Ok((
+                    "503 Service Unavailable",
+                    json!({"ok":false,"error":"stopping"}).to_string(),
+                ));
+            }
+            let (home, result) = action(&v, initial)?;
+            json!({"ok":true,"result":result,"state":snapshot(Some(home),ro)?})
+        }
+        _ => return Ok(("404 Not Found", "{}".into())),
+    };
+    Ok(("200 OK", value.to_string()))
+}
+/// 選択した管理領域をロックして開く。
+fn open(home: PathBuf) -> Result<Core> {
+    let (lock, state) = Core::locked_state(&home)?;
+    Core::load(home, lock, state)
+}
+/// 登録一覧に明示指定の管理領域を加える。
+fn snapshot(home: Option<PathBuf>, ro: bool) -> Result<Value> {
+    let mut list = BTreeMap::new();
+    if let Ok(dir) = global_dir() {
+        if dir.join("projects.json").exists() {
+            let lock = fs::File::open(dir.join("lock"))?;
+            lock.lock_shared()?;
+            for (source, path) in projects(&dir)? {
+                list.insert(path, PathBuf::from(source));
+            }
+        }
+    }
+    let mut project = Value::Null;
+    if let Some(path) = home {
+        let core = open(path.clone())?;
+        list.insert(path, core.state.source.clone().unwrap_or_default());
+        project = core.snapshot()?;
+    }
+    let rows: Vec<_> = list
+        .iter()
+        .map(|(home, source)| {
+            let name = source.file_name().unwrap_or_default().to_string_lossy();
+            json!({"home":home,"source":source,"name":name})
+        })
+        .collect();
+    Ok(json!({"version":crate::version(),"read_only":ro,"projects":rows,"project":project}))
+}
+/// スコープを再入力可能な文字列にそろえる。
+fn names(scopes: &[Scope]) -> Vec<String> {
+    scopes.iter().map(ToString::to_string).collect()
+}
+/// 前後の行番号と増減をファイルごとに集計する。
+fn diff(file: &str, old: Option<&[u8]>, new: Option<&[u8]>, matched: Vec<String>) -> Value {
+    use similar::{ChangeTag, TextDiff};
+    let mut status = if old.is_none() {
+        "added"
+    } else if new.is_none() {
+        "deleted"
+    } else {
+        "modified"
+    };
+    let mut lines = vec![];
+    let (mut added, mut removed) = (0, 0);
+    match (
+        std::str::from_utf8(old.unwrap_or_default()),
+        std::str::from_utf8(new.unwrap_or_default()),
+    ) {
+        (Ok(a), Ok(b)) if !a.contains('\0') && !b.contains('\0') => {
+            for change in TextDiff::from_lines(a, b).iter_all_changes() {
+                let tag = match change.tag() {
+                    ChangeTag::Insert => {
+                        added += 1;
+                        "add"
+                    }
+                    ChangeTag::Delete => {
+                        removed += 1;
+                        "del"
+                    }
+                    _ => "context",
+                };
+                lines.push(json!({"tag":tag,"old_ln":change.old_index().map(|i|i+1),"new_ln":change.new_index().map(|i|i+1),"text":change.value().trim_end_matches(['\r','\n'])}))
+            }
+        }
+        _ => status = "binary",
+    }
+    json!({"file":file,"matched_scopes":matched,"status":status,"added":added,"removed":removed,"lines":lines})
+}
+impl Core {
+    /// 保存済みの内容を読み、存在しない側は空欄にする。
+    fn bytes(&self, b: Option<&Blob>) -> Result<Option<Vec<u8>>> {
+        b.map(|b| self.objects.get(b)).transpose()
+    }
+    /// 開始前の制約と版ごとの差分を作業単位に添える。
+    fn review(&self, id: &str, c: &ClauseState) -> Result<Value> {
+        let mut row = self.clause_json(id)?;
+        if !matches!(c.status, Active { .. }) {
+            row["pending"] = json!(false);
+            row["verified"] = Value::Null;
+        }
+        row["scopes"] = json!(names(&c.scopes));
+        row["depends"] = json!(c.depends);
+        let mut blockers = vec![];
+        let mut context = vec![];
+        let mut work = vec![];
+        let mut diffs = vec![];
+        let checks: Vec<_> = self
+            .state
+            .checks
+            .values()
+            .filter(|check| check.matches(c))
+            .map(|check| &check.id)
+            .collect();
+        for s in &c.scopes {
+            for (p, b) in &self.base {
+                if !s.matches_file(p) {
+                    continue;
+                }
+                if let Ok(code) = self.objects.text(b) {
+                    let excerpt = if let Some(symbol) = &s.symbol {
+                        let Some(range) =
+                            s.elements(&code).ok().and_then(|m| m.get(symbol).cloned())
+                        else {
+                            continue;
+                        };
+                        &code[range]
+                    } else {
+                        &code
+                    };
+                    context.push(
+                        json!({"label":if s.is_dir(){p.clone()}else{s.to_string()},"code":excerpt}),
+                    )
+                }
+            }
+        }
+        let pair = match &c.status {
+            Stack => {
+                for dep in &c.depends {
+                    if !matches!(self.clause(dep)?.status, Merged { .. }) {
+                        blockers.push(format!("前提待ち: {dep}"))
+                    }
+                }
+                for s in &c.scopes {
+                    if let Some(key) =
+                        Self::is_path_hidden(&self.state.hides, s.file.trim_end_matches('/'))
+                    {
+                        blockers.push(format!("秘匿中 (key: {key}): unhide が必要"))
+                    }
+                    if let Some(other) = self.conflict(id, std::slice::from_ref(s)) {
+                        blockers.push(format!("スコープ競合: {s} ({other})"))
+                    }
+                    if let Err(e) = self.validate(s) {
+                        blockers.push(format!("予約不可: {s} ({e})"))
+                    }
+                }
+                if self.work(id).exists() {
+                    blockers.push("作業フォルダが既に存在します".into())
+                }
+                None
+            }
+            Active { start, .. } => {
+                row["start_revision"] = json!(
+                    self.state
+                        .history
+                        .iter()
+                        .rev()
+                        .find(|h| h.tree == *start)
+                        .map(|h| h.revision)
+                );
+                let before = self.start(id)?;
+                match self.scan_work(id, &before, false) {
+                    Ok(after) => {
+                        for p in self
+                            .base
+                            .keys()
+                            .chain(after.keys())
+                            .collect::<BTreeSet<_>>()
+                        {
+                            let key = Self::is_path_hidden(&self.state.hides, p);
+                            let role = if key.is_some() {
+                                "hidden"
+                            } else if c.scopes.iter().any(|s| s.matches_file(p)) {
+                                "editable"
+                            } else {
+                                "readonly"
+                            };
+                            work.push(json!({"file":p,"role":role,"hidden_by":key}))
+                        }
+                        Some((before, after))
+                    }
+                    Err(e) => {
+                        row["error"] = json!(e.to_string());
+                        None
+                    }
+                }
+            }
+            Merged { revision } => {
+                row["revision"] = json!(revision);
+                let h = &self.state.history;
+                let i = h
+                    .iter()
+                    .position(|h| h.revision == *revision)
+                    .context("missing revision")?;
+                ensure!(i > 0, "missing previous revision");
+                match (self.trees.get(&h[i - 1].tree), self.trees.get(&h[i].tree)) {
+                    (Ok(before), Ok(after)) => Some((before, after)),
+                    (Err(e), _) | (_, Err(e)) => {
+                        row["error"] = json!(format!("過去の版を取得できません: {e}"));
+                        None
+                    }
+                }
+            }
+        };
+        if let Some((before, after)) = pair {
+            for p in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+                if before.get(p) == after.get(p) {
+                    continue;
+                }
+                let new = if matches!(c.status, Active { .. }) && after.contains_key(p) {
+                    Some(fs::read(self.work(id).join(p))?)
+                } else {
+                    self.bytes(after.get(p))?
+                };
+                diffs.push(diff(
+                    p,
+                    self.bytes(before.get(p))?.as_deref(),
+                    new.as_deref(),
+                    c.scopes
+                        .iter()
+                        .filter(|s| s.matches_file(p))
+                        .map(ToString::to_string)
+                        .collect(),
+                ))
+            }
+        }
+        row["blockers"] = json!(blockers);
+        row["matching_checks"] = json!(checks);
+        row["context_blocks"] = json!(context);
+        row["work_files"] = json!(work);
+        row["diffs"] = json!(diffs);
+        Ok(row)
+    }
+    /// 最新の管理状態と退避差分を読み取る。
+    fn snapshot(&self) -> Result<Value> {
+        let state = &self.state;
+        let mut functions = BTreeMap::new();
+        for (p, b) in &self.base {
+            if let Ok(map) = self.objects.text(b).and_then(|s| scope::bodies(p, &s)) {
+                functions.insert(
+                    p,
+                    map.keys()
+                        .map(|n| format!("{}:{p}#{n}", function_kind(p).prefix()))
+                        .collect::<Vec<_>>(),
+                );
+            }
+        }
+        let mut findings = vec![];
+        for entry in fs::read_dir(self.root.join("findings"))? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|e| e == "toml") {
+                findings.push(
+                    self.finding(
+                        path.file_stem()
+                            .unwrap()
+                            .to_str()
+                            .context("invalid finding")?,
+                    )?,
+                )
+            }
+        }
+        let mut drafts = vec![];
+        for d in self.drafts()? {
+            let mut diffs = vec![];
+            for change in &d.changes {
+                diffs.push(match change {
+                    Symbol {
+                        file,
+                        kind,
+                        symbol,
+                        old_body,
+                        new_body,
+                    } => diff(
+                        file,
+                        Some(old_body.as_bytes()),
+                        Some(new_body.as_bytes()),
+                        vec![format!("{}:{file}#{symbol}", kind.prefix())],
+                    ),
+                    Whole {
+                        file,
+                        kind,
+                        old,
+                        new,
+                    } => diff(
+                        file,
+                        self.bytes(old.as_ref())?.as_deref(),
+                        self.bytes(new.as_ref())?.as_deref(),
+                        vec![format!("{}:{file}", kind.prefix())],
+                    ),
+                })
+            }
+            drafts.push(json!({"id":d.id,"clause_id":d.clause_id,"note":d.note,"diffs":diffs}))
+        }
+        let clauses = state
+            .clauses
+            .iter()
+            .map(|(id, c)| self.review(id, c))
+            .collect::<Result<Vec<_>>>()?;
+        let mut history = Vec::new();
+        for h in &state.history {
+            let title = match &h.clause {
+                Some(id) => self.doc(id)?.title,
+                None => "初期版".into(),
+            };
+            history
+                .push(json!({"revision":h.revision,"tree":h.tree,"clause":h.clause,"title":title}));
+        }
+        let checks:Vec<_>=state.checks.values().map(|c|{
+            json!({"id":c.id,"targets":names(&c.targets),"expect":c.expect,"command":c.command})
+        }).collect();
+        let hides: Vec<_> = state.hides.values().map(|r| self.hide_row(r)).collect();
+        Ok(json!({
+            "home":self.root,"source":state.source,"revision":state.revision,"base":state.base,
+            "files":self.base.keys().collect::<Vec<_>>(),"functions":functions,
+            "history":history,"clauses":clauses,"drafts":drafts,
+            "findings":findings,"checks":checks,"hides":hides
+        }))
+    }
+}
+/// 受け取った操作をCLIと共通の検査・更新処理へ渡す。
+fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
+    let opt = |key: &str| v[key].as_str().map(str::to_owned);
+    let required = |k: &str| opt(k).with_context(|| format!("missing {k}"));
+    let list = |k: &str| -> Result<Vec<String>> {
+        if v[k].is_null() {
+            Ok(vec![])
+        } else {
+            Ok(serde_json::from_value(v[k].clone())?)
+        }
+    };
+    let name = required("action")?;
+    if name == "init_project" {
+        let source = PathBuf::from(required("source")?);
+        init(None, source.clone())?;
+        return Ok((resolve_home(None, &source.canonicalize()?)?.0, json!({})));
+    }
+    let home = opt("home")
+        .map(PathBuf::from)
+        .or(initial)
+        .context("missing home")?;
+    let mut core = open(home.clone())?;
+    let mut result = json!({});
+    let id = || required("id");
+    let clause = || required("clause_id");
+    let scopes = || list("scopes");
+    let requirements = || -> Result<Requirements> {
+        Ok(Requirements {
+            depends: list("depends")?,
+            criteria: list("criteria")?,
+            criteria_checks: list("criteria_checks")?,
+        })
+    };
+    let empty = |k: &str| v[k].as_array().is_some_and(Vec::is_empty);
+    match name.as_str() {
+        "clause_create" => {
+            ensure!(!scopes()?.is_empty(), "missing scopes");
+            result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new())?})
+        }
+        "clause_update" => {
+            let clause_id = id()?;
+            let mut scopes = scopes()?;
+            if scopes == names(&core.clause(&clause_id)?.scopes) {
+                scopes.clear()
+            }
+            core.clauses_cmd(ClauseCmd::Update {
+                clause_id,
+                title: opt("title"),
+                scopes,
+                requirements: requirements()?,
+                clear_depends: empty("depends"),
+                clear_criteria: empty("criteria"),
+                clear_criteria_checks: empty("criteria_checks"),
+            })?
+        }
+        "clause_delete" => core.clauses_cmd(ClauseCmd::Delete { clause_id: id()? })?,
+        "comment_create" => core.comment_cmd(CommentCmd::Create {
+            clause_id: clause()?,
+            author: required("author")?,
+            body: required("body")?,
+        })?,
+        "comment_update" => core.comment_cmd(CommentCmd::Update {
+            clause_id: clause()?,
+            comment_id: required("comment_id")?,
+            body: required("body")?,
+        })?,
+        "comment_delete" => core.comment_cmd(CommentCmd::Delete {
+            clause_id: clause()?,
+            comment_id: required("comment_id")?,
+        })?,
+        "hub_activate" => core.activate(&id()?)?,
+        "hub_verify" => {
+            core.json = true;
+            result = verify(core, &id()?)?;
+        }
+        "hub_merge" => core.merge(&id()?, &required("accept")?)?,
+        "hub_stack" => core.stack(&id()?, v["discard"] == true, None)?,
+        "hide_set" => core.hide(
+            HideCmd::Set {
+                key: required("key")?,
+                paths: list("paths")?,
+                hidden: v["hidden"] == true,
+            },
+            true,
+        )?,
+        "hide_toggle" => core.hide(
+            HideCmd::Keys(list("keys")?),
+            v["hidden"].as_bool().context("missing hidden")?,
+        )?,
+        "hide_delete" => core.hide(
+            HideCmd::Delete {
+                keys: list("keys")?,
+            },
+            true,
+        )?,
+        "check_create" => core.checks_cmd(CheckCmd::Create {
+            target: list("targets")?,
+            expect: opt("expect"),
+            command: list("command")?,
+        })?,
+        "check_update" => core.checks_cmd(CheckCmd::Update {
+            check_id: id()?,
+            target: list("targets")?,
+            all_targets: empty("targets"),
+            expect: opt("expect"),
+            clear_expect: v.get("expect") == Some(&Value::Null),
+            command: list("command")?,
+        })?,
+        "check_delete" => core.checks_cmd(CheckCmd::Delete { check_id: id()? })?,
+        "draft_create" => core.drafts_cmd(
+            DraftCmd::Create {
+                clause_id: Some(clause()?),
+                note: opt("note").unwrap_or_default(),
+            },
+            None,
+        )?,
+        "draft_update" => core.drafts_cmd(
+            DraftCmd::Update {
+                draft_id: id()?,
+                note: required("note")?,
+            },
+            None,
+        )?,
+        "draft_delete" => core.drafts_cmd(DraftCmd::Delete { draft_id: id()? }, None)?,
+        "draft_apply" => core.drafts_cmd(
+            DraftCmd::Apply {
+                clause_id: Some(clause()?),
+                draft_id: Some(required("draft_id")?),
+            },
+            None,
+        )?,
+        "finding_create" => core.findings_cmd(
+            FindingCmd::Create {
+                title: required("title")?,
+                kind: serde_json::from_value(v["kind"].clone())?,
+                body: opt("body").unwrap_or_default(),
+                scopes: scopes()?,
+                from_clause: opt("from_clause"),
+            },
+            None,
+        )?,
+        "finding_update" => core.findings_cmd(
+            FindingCmd::Update {
+                finding_id: id()?,
+                title: opt("title"),
+                kind: serde_json::from_value(v["kind"].clone())?,
+                status: serde_json::from_value(v["status"].clone())?,
+                body: opt("body"),
+                scopes: scopes()?,
+            },
+            None,
+        )?,
+        "finding_promote" => core.findings_cmd(
+            FindingCmd::Promote {
+                finding_id: id()?,
+                targets: scopes()?,
+            },
+            None,
+        )?,
+        "finding_delete" => core.findings_cmd(FindingCmd::Delete { finding_id: id()? }, None)?,
+        "base_export" => core.export(Path::new(&required("dest")?))?,
+        "gc" => core.gc()?,
+        _ => anyhow::bail!("unknown action"),
+    }
+    Ok((home, result))
+}

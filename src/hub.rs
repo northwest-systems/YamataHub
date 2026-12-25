@@ -64,12 +64,25 @@ enum Action {
         /// 実行するBaseの操作。
         BaseCmd,
     ),
-    /// テストパスの保護と表示を管理する。
-    #[command(subcommand)]
-    Test(
-        /// 実行するテスト管理操作。
-        TestCmd,
+    /// キーごとに作業コピーからファイルを隠す。
+    Hide(
+        /// 秘匿対象と操作。
+        HideArgs,
     ),
+    /// 秘匿していたファイルを戻す。
+    Unhide {
+        /// 全件を戻す。
+        #[arg(long)]
+        all: bool,
+        /// 表示する登録名。
+        keys: Vec<String>,
+    },
+    /// ブラウザ用のローカル操作画面を起動または停止する。
+    Web(
+        /// 実行する Web サーバー操作と起動条件。
+        WebArgs,
+    ),
+
     /// 検査設定を管理する。
     #[command(subcommand)]
     Check(
@@ -115,51 +128,119 @@ enum BaseCmd {
         dest: PathBuf,
     },
 }
-/// テストの保護と作業コピーへの展開を操作する。
+/// ローカル Web サーバーの待受と起動条件。
+#[derive(clap::Args, Clone)]
+pub(crate) struct WebStartOpts {
+    /// バックグラウンドで切り離して起動する。
+    #[arg(short = 'd', long)]
+    pub(crate) daemon: bool,
+    /// 待ち受けるループバックアドレス。
+    #[arg(long, default_value = "127.0.0.1")]
+    pub(crate) host: String,
+    /// ポート番号。ゼロなら自動割当。
+    #[arg(long, default_value_t = 4173)]
+    pub(crate) port: u16,
+    /// ブラウザを開かない。
+    #[arg(long)]
+    pub(crate) no_open: bool,
+    /// 状態変更を拒否する。
+    #[arg(long)]
+    pub(crate) read_only: bool,
+}
+
+/// Web サーバーの操作と既定の起動引数をまとめる。
+#[derive(clap::Args)]
+#[command(args_conflicts_with_subcommands = true)]
+pub(crate) struct WebArgs {
+    /// サブコマンド省略時の起動条件。
+    #[command(flatten)]
+    pub(crate) opts: WebStartOpts,
+    /// 起動・停止・状態確認のサブコマンド。
+    #[command(subcommand)]
+    pub(crate) cmd: Option<WebCmd>,
+}
+
+/// Web サーバーの起動、停止、稼働確認を選択するサブコマンド。
 #[derive(Subcommand)]
-enum TestCmd {
-    /// テストを保護する。
-    #[command(visible_alias = "add")]
-    Create {
-        /// 保護するファイルまたはフォルダ。
+pub(crate) enum WebCmd {
+    /// ローカル Web サーバーを起動する。
+    Start(
+        /// 待受とバックグラウンド起動の条件。
+        WebStartOpts,
+    ),
+    /// バックグラウンド稼働中の Web サーバーを停止する。
+    Stop,
+    /// バックグラウンド稼働中の Web サーバー状態を表示する。
+    Status,
+    /// 切り離された子プロセスとして待受を実行する内部コマンド。
+    #[command(hide = true)]
+    ServeDaemon {
+        /// 待ち受けるループバックアドレス。
+        #[arg(long)]
+        host: String,
+        /// ポート番号。
+        #[arg(long)]
+        port: u16,
+        /// 状態変更を拒否する。
+        #[arg(long)]
+        read_only: bool,
+        /// 稼働確認と停止要求の照合トークン。
+        #[arg(long)]
+        token: String,
+        /// 親プロセスへ起動結果を書き出す一時ファイル。
+        #[arg(long)]
+        ready: PathBuf,
+    },
+}
+
+/// 全件指定と個別の秘匿操作。
+#[derive(clap::Args)]
+#[command(args_conflicts_with_subcommands = true)]
+struct HideArgs {
+    /// 登録済み全件を秘匿する。
+    #[arg(long)]
+    all: bool,
+    /// 省略時は全件を秘匿する。
+    #[command(subcommand)]
+    cmd: Option<HideCmd>,
+}
+/// 秘匿設定の管理操作。
+#[derive(Subcommand)]
+enum HideCmd {
+    /// 対象パスを登録または置換する。
+    #[command(visible_aliases=["create","add"])]
+    Set {
+        /// 登録名。
+        key: String,
+        /// ファイルまたはフォルダの相対パス。
         #[arg(required = true)]
         paths: Vec<String>,
-        /// 作業コピーから隠す。
+        /// 登録と同時に秘匿する。
         #[arg(long)]
         hidden: bool,
     },
-    /// 保護中のパスを列挙する。
+    /// 登録済みの設定を一覧表示する。
     List,
-    /// 保護設定と該当するBaseファイルを表示する。
+    /// 対象ファイルを確認する。
     Show {
-        /// 登録済みのパス。
-        path: String,
+        /// 確認する登録名。
+        key: String,
     },
-    /// 表示設定を変更する。
-    Update {
-        /// 登録済みのパス。
-        path: String,
-        /// 作業コピーから隠すかどうか。
-        #[arg(long,action=clap::ArgAction::Set,required=true)]
-        hidden: bool,
-    },
-    /// 指定したテストを隠す。
-    Hide {
-        /// 省略すると全件を隠す。
-        paths: Vec<String>,
-    },
-    /// 指定したテストを再表示する。
-    Unhide {
-        /// 省略すると全件を復元する。
-        paths: Vec<String>,
-    },
-    /// 保護を解除する。
+    /// 登録を解除する。
+    #[command(visible_alias = "remove")]
     Delete {
-        /// 解除する登録パス。
+        /// 解除する登録名一覧。
         #[arg(required = true)]
-        paths: Vec<String>,
+        keys: Vec<String>,
     },
+    /// 指定したキーを秘匿する。
+    #[command(external_subcommand)]
+    Keys(
+        /// 入力順のキー一覧。
+        Vec<String>,
+    ),
 }
+
 /// 検査コマンドを管理する。
 #[derive(Subcommand)]
 enum CheckCmd {
@@ -574,25 +655,54 @@ struct Draft {
     /// 予約範囲ごとの変更一覧。
     changes: Vec<DraftChange>,
 }
-/// 保護するテストのパスと作業コピーでの表示設定。
+/// キーごとの秘匿対象と表示状態。
 #[derive(Serialize, Deserialize, Clone, Debug)]
-struct TestRule {
-    /// 末尾の区切りを除いた相対パス。
-    path: String,
-    /// 編集権限のない作業コピーから隠すかどうか。
+pub(crate) struct HideRule {
+    /// 小文字に統一したキー。
+    pub(crate) key: String,
+    /// 末尾の区切りを除いた相対パス一覧。
+    pub(crate) paths: Vec<String>,
+    /// 作業コピーから除く場合に真。
     #[serde(default)]
-    hidden: bool,
+    pub(crate) hidden: bool,
 }
-/// 登録と検索で同じ形式のテストパスを使う。
-fn norm_test_path(raw: &str) -> Result<String> {
-    let path = raw.strip_suffix('/').unwrap_or(raw);
-    files::valid_path(path)?;
-    Ok(path.to_owned())
+/// コマンド名と衝突しないキーを小文字で返す。
+fn valid_hide_key(raw: &str) -> Result<String> {
+    ensure!(
+        (1..=64).contains(&raw.len())
+            && !raw.starts_with('-')
+            && raw
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)),
+        "invalid hide key: {raw}"
+    );
+    let key = raw.to_ascii_lowercase();
+    ensure!(
+        ![
+            "set", "create", "add", "list", "show", "delete", "remove", "all", "help"
+        ]
+        .contains(&key.as_str()),
+        "reserved hide key: {key}"
+    );
+    Ok(key)
 }
-/// 登録パス自身とその配下のファイルを対象にする。
-fn rule_matches(rule: &TestRule, path: &str) -> bool {
-    scope::path_matches_dir(&rule.path, path)
+/// ファイル名とディレクトリ名から関数の予約種別を選ぶ。
+fn function_kind(file: &str) -> ScopeKind {
+    let lower = file.to_lowercase();
+    let name = lower.rsplit('/').next().unwrap();
+    if lower.split('/').any(|d| matches!(d, "test" | "tests"))
+        || name.starts_with("test_")
+        || ["_test.", ".test.", ".spec."]
+            .iter()
+            .any(|s| name.contains(s))
+    {
+        ScopeKind::Test
+    } else {
+        ScopeKind::Fn
+    }
 }
+/// 検証時に実行するコマンドと適用条件。
+
 /// 検証時に実行するコマンドと適用条件。
 #[derive(Serialize, Deserialize, Clone, Debug)]
 struct Check {
@@ -608,6 +718,17 @@ struct Check {
     command: Vec<String>,
 }
 
+impl Check {
+    /// 必須検査とファイル範囲に一致する検査を選ぶ。
+    fn matches(&self, c: &ClauseState) -> bool {
+        self.targets.is_empty()
+            || c.criteria_checks.contains(&self.id)
+            || self
+                .targets
+                .iter()
+                .any(|t| c.scopes.iter().any(|s| t.same_or_overlapping_file(s)))
+    }
+}
 /// 保存するプロジェクトの論理状態。
 #[derive(Serialize, Deserialize, Default)]
 struct State {
@@ -624,9 +745,10 @@ struct State {
     history: Vec<BaseEntry>,
     /// 作業単位の識別子と状態の対応表。
     clauses: BTreeMap<String, ClauseState>,
-    /// 小文字のパスをキーにした保護設定。
+    /// 正規化したキーに対応する秘匿設定。
     #[serde(default)]
-    tests: BTreeMap<String, TestRule>,
+    pub(crate) hides: BTreeMap<String, HideRule>,
+
     /// 検査識別子と実行条件の対応表。
     checks: BTreeMap<String, Check>,
 }
@@ -705,14 +827,7 @@ fn fresh<'a>(ids: impl Iterator<Item = &'a String>) -> String {
         }
     }
 }
-/// ファイル全体を表す範囲を作る。
-fn whole(file: &str) -> Scope {
-    Scope {
-        file: file.into(),
-        symbol: None,
-        kind: ScopeKind::File,
-    }
-}
+
 /// 管理領域に必要なディレクトリ名。
 const DIRS: [&str; 5] = ["clauses", "drafts", "hubs", "trees", "objects"];
 /// Base、各 Hub、検査設定を管理し、状態の更新を排他制御する。
@@ -896,17 +1011,9 @@ impl Core {
         s.validate_base(&self.base, &self.objects)
     }
 
-    /// 予約対象の妥当性と保護テストや同一作業内の競合を確認する。
+    /// 予約対象の妥当性と同一作業内の競合を確認する。
     fn validate_scopes(&self, scopes: &[Scope]) -> Result<()> {
         for (i, s) in scopes.iter().enumerate() {
-            ensure!(
-                !self
-                    .state
-                    .tests
-                    .values()
-                    .any(|rule| whole(&rule.path).conflicts(s) && !s.allows_protected_test()),
-                "protected test"
-            );
             self.validate(s)?;
             ensure!(
                 !scopes[..i].iter().any(|o| o.conflicts(s)),
@@ -972,69 +1079,94 @@ impl Core {
         Ok((merged, changes))
     }
 
-    /// 編集を許可されたテストを除き、開始時に存在する秘匿パスを集める。
-    fn hidden_paths(&self, clause: &ClauseState, start: &Tree) -> BTreeSet<String> {
-        Self::hidden_for(&self.state.tests, clause, start)
+    /// パスを秘匿している最初のキーを返す。
+    fn is_path_hidden<'a>(hides: &'a BTreeMap<String, HideRule>, path: &str) -> Option<&'a str> {
+        hides
+            .values()
+            .find(|r| r.hidden && r.paths.iter().any(|rp| scope::path_matches_dir(rp, path)))
+            .map(|r| r.key.as_str())
     }
-    /// 指定時点の保護設定から秘匿パスを判定する。
-    fn hidden_for(
-        tests: &BTreeMap<String, TestRule>,
-        clause: &ClauseState,
-        start: &Tree,
-    ) -> BTreeSet<String> {
+    /// 開始版から物理的に取り除くファイルを列挙する。
+    fn hidden_for(hides: &BTreeMap<String, HideRule>, start: &Tree) -> BTreeSet<String> {
         start
             .keys()
-            .filter(|p| {
-                tests
-                    .values()
-                    .any(|rule| rule.hidden && rule_matches(rule, p))
-                    && !clause
-                        .scopes
-                        .iter()
-                        .any(|s| s.kind == ScopeKind::Test && s.matches_file(p))
-            })
+            .filter(|p| Self::is_path_hidden(hides, p).is_some())
             .cloned()
             .collect()
     }
+    /// 新規ファイルも含め秘匿先への書き込みを拒否する。
+    fn require_visible(&self, p: &str) -> Result<()> {
+        if let Some(key) = Self::is_path_hidden(&self.state.hides, p) {
+            anyhow::bail!("hidden path ({key}): {p}")
+        }
+        Ok(())
+    }
+    /// 予約先自体が秘匿中なら作業開始を拒否する。
+    fn visible_scopes(&self, scopes: &[Scope]) -> Result<()> {
+        for s in scopes {
+            if let Some(key) = Self::is_path_hidden(&self.state.hides, s.file.trim_end_matches('/'))
+            {
+                anyhow::bail!("scope {s} is hidden by key '{key}'; run `yhub unhide {key}` first")
+            }
+        }
+        Ok(())
+    }
+
     /// 秘匿したファイルの再作成を拒否し、論理上の開始内容を補完する。
     fn scan_work(&self, id: &str, start: &Tree, save: bool) -> Result<Tree> {
-        let mut current = self
-            .objects
-            .scan(&self.work(id), save, &self.ignore, start)?;
-        for p in self.hidden_paths(self.clause(id)?, start) {
-            ensure!(!current.contains_key(&p), "outside scope: {p}");
+        let mut current = self.objects.scan_with(&self.work(id), save, |p, dir| {
+            // 秘匿先では通常は無視するファイルも検査する。
+            if dir && Self::is_path_hidden(&self.state.hides, p).is_some() {
+                return Ok(false);
+            }
+            if !dir {
+                self.require_visible(p)?
+            }
+            Ok(self.ignore.excluded(p, dir, start))
+        })?;
+        for p in Self::hidden_for(&self.state.hides, start) {
             current.insert(p.clone(), start[&p].clone());
         }
         Ok(current)
     }
     /// 全作業の変更有無を先に検査し、表示状態が変わるファイルだけを同期する。
-    fn save_tests(&mut self, old: BTreeMap<String, TestRule>) -> Result<()> {
+    fn save_hides(&mut self, old: BTreeMap<String, HideRule>) -> Result<()> {
         let mut changes = Vec::new();
         for (id, c) in &self.state.clauses {
             if !matches!(c.status, Active { .. }) {
                 continue;
             }
             let start = self.start(id)?;
-            let after = self.hidden_paths(c, &start);
-            let before = Self::hidden_for(&old, c, &start);
-            if before == after {
-                continue;
-            }
+            let after = Self::hidden_for(&self.state.hides, &start);
+            let before = Self::hidden_for(&old, &start);
             let work = self.work(id);
-            let disk = self.objects.scan(&work, false, &self.ignore, &start)?;
+
+            let disk = self.objects.scan_with(&work, false, |p, dir| {
+                if Self::is_path_hidden(&self.state.hides, p).is_some()
+                    && Self::is_path_hidden(&old, p).is_none()
+                {
+                    ensure!(
+                        dir || start.contains_key(p),
+                        "modified file in hub {id}: {p}"
+                    );
+                    return Ok(false);
+                }
+                Ok(self.ignore.excluded(p, dir, &start))
+            })?;
             for p in before.symmetric_difference(&after) {
                 let hide = after.contains(p);
                 if hide {
-                    ensure!(disk.get(p) == Some(&start[p]), "modified test: {p}");
+                    ensure!(
+                        disk.get(p) == Some(&start[p]),
+                        "modified file in hub {id}: {p}"
+                    );
                 } else {
                     ensure!(!disk.contains_key(p), "outside scope: {p}");
                 }
                 changes.push((work.clone(), p.clone(), start[p].clone(), hide));
             }
         }
-        if !old.keys().eq(self.state.tests.keys()) {
-            self.invalidate()
-        }
+
         let mut done = 0;
         let result = (|| {
             for (work, p, blob, hide) in &changes {
@@ -1157,6 +1289,7 @@ impl Core {
                 if current.get(file) == next.get(file) {
                     continue;
                 }
+                self.require_visible(file)?;
                 let path = work.join(file);
                 if current.contains_key(file) {
                     let saved = backup.path().join(file);
@@ -1333,107 +1466,115 @@ impl Core {
         Ok(())
     }
 
-    /// 登録パスと現在の表示状態を出力する。
-    fn print_test(rule: &TestRule) {
-        println!(
-            "{} {}",
-            rule.path,
-            if rule.hidden { "hidden" } else { "visible" }
+    /// 登録パスを正規化し、将来追加できないパスを除く。
+    fn norm_hide_path(&self, raw: &str) -> Result<String> {
+        let path = raw.trim_end_matches('/');
+        files::valid_path(path)?;
+        ensure!(
+            !self.ignore.excluded(path, true, &self.base),
+            "ignored path: {path}"
         );
+        ensure!(
+            !self.base.keys().any(|f| path
+                .to_lowercase()
+                .starts_with(&format!("{}/", f.to_lowercase()))),
+            "file exists at directory path"
+        );
+        Ok(path.into())
     }
-    /// 指定したテストまたは登録済み全件の表示状態を切り替える。
-    fn visibility(&mut self, paths: Vec<String>, hidden: bool) -> Result<()> {
-        if paths.is_empty() {
-            for rule in self.state.tests.values_mut() {
-                rule.hidden = hidden;
-            }
-        } else {
-            for path in paths {
-                self.state
-                    .tests
-                    .get_mut(&norm_test_path(&path)?.to_lowercase())
-                    .context("unknown test")?
-                    .hidden = hidden;
-            }
-        }
-        Ok(())
+    /// 現在のBaseに一致するファイルを添える。
+    fn hide_row(&self, r: &HideRule) -> Value {
+        let files: Vec<_> = self
+            .base
+            .keys()
+            .filter(|p| r.paths.iter().any(|rp| scope::path_matches_dir(rp, p)))
+            .collect();
+        json!({"key":r.key,"paths":r.paths,"hidden":r.hidden,"files":files})
     }
-    /// テスト保護の変更を稼働中の全作業に反映する。
-    fn tests_cmd(&mut self, cmd: TestCmd) -> Result<()> {
-        use TestCmd::*;
-        let old = self.state.tests.clone();
+    /// 秘匿ルールの照会と作業コピーへの反映を行う。
+    fn hide(&mut self, cmd: HideCmd, hidden: bool) -> Result<()> {
+        use HideCmd::*;
+        let old = self.state.hides.clone();
+        let delete = matches!(cmd, Delete { .. });
         match cmd {
-            List => {
-                if self.json {
-                    return output(old.values().collect::<Vec<_>>());
-                }
-                for rule in old.values() {
-                    Self::print_test(rule)
-                }
-                return Ok(());
-            }
-            Show { path } => {
-                let rule = old
-                    .get(&norm_test_path(&path)?.to_lowercase())
-                    .context("unknown test")?;
-                let files: Vec<_> = self.base.keys().filter(|p| rule_matches(rule, p)).collect();
-                if self.json {
-                    return output(json!({"path":rule.path,"hidden":rule.hidden,"files":files}));
-                }
-                Self::print_test(rule);
-                for file in files {
-                    println!("{file}")
-                }
-                return Ok(());
-            }
-            Create { paths, hidden } => {
+            Set { key, paths, hidden } => {
+                let key = valid_hide_key(&key)?;
+                let mut seen = BTreeSet::new();
+                let mut normalized = vec![];
                 for raw in paths {
-                    let path = norm_test_path(&raw)?;
-                    let key = path.to_lowercase();
-                    ensure!(
-                        !self.state.tests.contains_key(&key),
-                        "test already registered"
-                    );
-                    ensure!(
-                        !self.ignore.excluded(&path, true, &self.base),
-                        "ignored path: {path}"
-                    );
-                    ensure!(
-                        !self
-                            .base
-                            .keys()
-                            .any(|file| key.starts_with(&format!("{}/", file.to_lowercase()))),
-                        "file exists at directory path"
-                    );
-                    let protected = whole(&path);
-                    ensure!(
-                        !self
-                            .state
-                            .clauses
-                            .values()
-                            .any(|c| !matches!(c.status, Merged { .. })
-                                && c.scopes
-                                    .iter()
-                                    .any(|s| !s.allows_protected_test() && protected.conflicts(s))),
-                        "test already writable"
-                    );
-                    self.state.tests.insert(key, TestRule { path, hidden });
+                    let path = self.norm_hide_path(&raw)?;
+                    if seen.insert(path.to_lowercase()) {
+                        normalized.push(path)
+                    }
                 }
+                ensure!(!normalized.is_empty(), "missing paths");
+                let hidden = hidden || old.get(&key).is_some_and(|r| r.hidden);
+                self.state.hides.insert(
+                    key.clone(),
+                    HideRule {
+                        key,
+                        paths: normalized,
+                        hidden,
+                    },
+                );
             }
-            Update { path, hidden } => self.visibility(vec![path], hidden)?,
-            Hide { paths } => self.visibility(paths, true)?,
-            Unhide { paths } => self.visibility(paths, false)?,
-            Delete { paths } => {
-                for path in paths {
-                    self.state
-                        .tests
-                        .remove(&norm_test_path(&path)?.to_lowercase())
-                        .context("unknown test")?;
+            List | Show { .. } => {
+                let single = matches!(cmd, Show { .. });
+                let rules = if let Show { key } = cmd {
+                    let key = valid_hide_key(&key)?;
+                    vec![
+                        old.get(&key)
+                            .with_context(|| format!("unknown hide key: {key}"))?,
+                    ]
+                } else {
+                    old.values().collect()
+                };
+                if self.json {
+                    if single {
+                        return output(self.hide_row(rules[0]));
+                    }
+                    return output(rules.iter().map(|r| self.hide_row(r)).collect::<Vec<_>>());
+                }
+                for r in rules {
+                    println!(
+                        "{} {} {}",
+                        r.key,
+                        if r.hidden { "hidden" } else { "visible" },
+                        r.paths.join(" ")
+                    );
+                    if single {
+                        for p in self.hide_row(r)["files"].as_array().unwrap() {
+                            println!("{}", p.as_str().unwrap())
+                        }
+                    }
+                }
+                return Ok(());
+            }
+            Delete { keys } | Keys(keys) => {
+                let keys = if !delete && keys.is_empty() {
+                    old.keys().cloned().collect()
+                } else {
+                    keys
+                };
+                for raw in keys {
+                    ensure!(!raw.starts_with('-'), "unknown option: {raw}");
+                    let key = valid_hide_key(&raw)?;
+                    let rule = self
+                        .state
+                        .hides
+                        .get_mut(&key)
+                        .with_context(|| format!("unknown hide key: {key}"))?;
+                    if delete {
+                        self.state.hides.remove(&key);
+                    } else {
+                        rule.hidden = hidden
+                    }
                 }
             }
         }
-        self.save_tests(old)
+        self.save_hides(old)
     }
+
     /// 検査の適用条件と実行内容を一行で表示する。
     fn print_check(c: &Check) {
         let targets = if c.targets.is_empty() {
@@ -1574,6 +1715,7 @@ impl Core {
         let c = self.clause(id)?;
         ensure!(matches!(c.status, Stack), "not stacked");
         self.ready(&c.depends)?;
+        self.visible_scopes(&c.scopes)?;
         self.validate_scopes(&c.scopes)?;
         if let Some(other) = self.conflict(id, &c.scopes) {
             anyhow::bail!("scope reserved by {other}")
@@ -1582,7 +1724,7 @@ impl Core {
         ensure!(!path.try_exists()?, "existing work directory");
         let tmp = self.temp_hub()?;
         let mut visible = self.base.clone();
-        for p in self.hidden_paths(c, &self.base) {
+        for p in Self::hidden_for(&self.state.hides, &self.base) {
             visible.remove(&p);
         }
         self.checkout(tmp.path(), &visible)?;
@@ -1745,6 +1887,7 @@ impl Core {
             ensure!(!matches!(status, Merged { .. }), "already merged");
             let scopes = self.parse_scopes(args)?;
             if matches!(status, Active { .. }) {
+                self.visible_scopes(&scopes)?;
                 let blocked = self.conflict(id, &scopes).is_some();
                 self.stack(id, false, Some(scopes))?;
                 if blocked {
@@ -2104,7 +2247,6 @@ impl Core {
             &c.scopes,
             &c.depends,
             &c.criteria_checks,
-            self.state.tests.keys().collect::<Vec<_>>(),
             &self.state.checks,
             &self.ignore.patterns,
             tree,
@@ -2138,9 +2280,20 @@ impl Core {
         }
         Ok(())
     }
-    /// 最新版、作業開始版、検証候補、外部検査、退避内容から参照されないデータを回収する。
+    /// 版履歴、作業開始版、検証候補、退避内容から参照されないデータを回収する。
     fn gc(&self) -> Result<()> {
         let mut trees = BTreeSet::from([self.state.base.clone()]);
+        for entry in &self.state.history {
+            // 以前のバージョンで回収済みの版は参照できない。
+            if self
+                .trees
+                .0
+                .join(format!("{}.json", entry.tree))
+                .try_exists()?
+            {
+                trees.insert(entry.tree.clone());
+            }
+        }
         for c in self.state.clauses.values() {
             if let Active {
                 start, verifying, ..
@@ -2278,17 +2431,9 @@ impl Core {
                 let src = self
                     .objects
                     .text(self.base.get(&file).context("unknown file")?)?;
-                let kind = if self
-                    .state
-                    .tests
-                    .values()
-                    .any(|rule| rule_matches(rule, &file))
-                {
-                    ScopeKind::Test
-                } else {
-                    ScopeKind::Fn
-                };
+                let kind = function_kind(&file);
                 let functions = scope::bodies(&file, &src)?;
+
                 if self.json {
                     return output(
                         functions
@@ -2394,7 +2539,12 @@ impl Core {
                 }
             }
             Diff { clause_id } => self.diff(&self.candidate(&resolve(clause_id)?)?)?,
-            Verify { clause_id } => verify(self, &resolve(clause_id)?)?,
+            Verify { clause_id } => {
+                let result = verify(self, &resolve(clause_id)?)?;
+                if !result.is_null() {
+                    output(result)?
+                }
+            }
             Merge { clause_id, accept } => {
                 let id = resolve(clause_id)?;
                 self.merge(&id, &accept)?;
@@ -2456,10 +2606,10 @@ fn run_checks(
         if json {
             let mut row = json!(check);
             row["passed"] = json!(passed);
-            if !passed {
-                row["stdout"] = json!(stdout);
-                row["stderr"] = json!(String::from_utf8_lossy(&result.stderr));
-            }
+            row["ok"] = json!(passed);
+            row["code"] = json!(result.status.code());
+            row["stdout"] = json!(stdout);
+            row["stderr"] = json!(String::from_utf8_lossy(&result.stderr));
             results.push(row);
         } else {
             println!("{label} {} ({})", check.id, check.command[0]);
@@ -2479,7 +2629,7 @@ fn run_checks(
     Ok(())
 }
 /// 適用される検査に合格した候補の承認チケットを保存する。
-fn verify(mut core: Core, n: &str) -> Result<()> {
+fn verify(mut core: Core, n: &str) -> Result<Value> {
     let tree = core.candidate(n)?;
     ensure!(tree != core.base, "no changes");
     let hub = core.clause(n)?;
@@ -2488,14 +2638,7 @@ fn verify(mut core: Core, n: &str) -> Result<()> {
     for id in &hub.criteria_checks {
         ensure!(checks.contains_key(id), "unknown check: {id}")
     }
-    checks.retain(|id, check| {
-        check.targets.is_empty()
-            || hub.criteria_checks.contains(id)
-            || check
-                .targets
-                .iter()
-                .any(|t| hub.scopes.iter().any(|s| t.same_or_overlapping_file(s)))
-    });
+    checks.retain(|_, check| check.matches(hub));
     let key = core.trees.put(&tree)?;
     let ticket = core.ticket(n, &key)?;
     let Active {
@@ -2554,13 +2697,13 @@ fn verify(mut core: Core, n: &str) -> Result<()> {
     }
     core.save()?;
     if json {
-        return output(
+        return Ok(
             json!({"ok":true,"ticket":ticket,"checks":results,"changes":core.changes(&tree)}),
         );
     }
     core.diff(&tree)?;
     println!("--accept {ticket}");
-    Ok(())
+    Ok(Value::Null)
 }
 /// 相対パスの親が空なら現在地として実パスを取得する。
 fn parent_dir(path: &Path) -> Result<PathBuf> {
@@ -2876,17 +3019,22 @@ pub fn run() -> Result<()> {
 
 /// 解析済みの操作を実行し、変更だけの操作には成功応答を付ける。
 fn execute(Cli { home, action, json }: Cli) -> Result<()> {
+    if let Action::Web(args) = action {
+        let initial = resolve_home(home, &std::env::current_dir()?)
+            .ok()
+            .map(|v| v.0);
+        return web::handle_cmd(args, initial, json);
+    }
     let acknowledge = json
         && matches!(
             &action,
             Action::Gc
-                | Action::Test(
-                    TestCmd::Create { .. }
-                        | TestCmd::Update { .. }
-                        | TestCmd::Hide { .. }
-                        | TestCmd::Unhide { .. }
-                        | TestCmd::Delete { .. }
-                )
+                | Action::Unhide { .. }
+                | Action::Hide(HideArgs {
+                    cmd: None
+                        | Some(HideCmd::Keys(_) | HideCmd::Set { .. } | HideCmd::Delete { .. }),
+                    ..
+                })
                 | Action::Check(CheckCmd::Update { .. } | CheckCmd::Delete { .. })
                 | Action::Finding(FindingCmd::Update { .. } | FindingCmd::Delete { .. })
                 | Action::Clause(
@@ -2944,7 +3092,11 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
         }
         Action::Gc => core.gc(),
         Action::Base(cmd) => core.base_cmd(cmd),
-        Action::Test(cmd) => core.tests_cmd(cmd),
+        Action::Hide(args) => core.hide(args.cmd.unwrap_or(HideCmd::Keys(vec![])), true),
+        Action::Unhide { all, keys } => {
+            core.hide(HideCmd::Keys(if all { vec![] } else { keys }), false)
+        }
+        Action::Web(_) => unreachable!(),
         Action::Check(cmd) => core.checks_cmd(cmd),
         Action::Clause(cmd) => core.clauses_cmd(cmd),
         Action::Hub(cmd) => core.hubs_cmd(cmd, inferred),
@@ -2955,3 +3107,5 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
     }
     Ok(())
 }
+#[path = "web.rs"]
+pub mod web;

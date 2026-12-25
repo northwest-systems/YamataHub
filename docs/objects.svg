@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 584" width="1060" height="584" role="img" aria-labelledby="diagram-title diagram-desc">
-  <title id="diagram-title">yhub のグローバル登録と Core 保存領域の構造</title>
-  <desc id="diagram-desc">グローバルの projects.json が元の Base フォルダと Core 保存先を対応付ける。Core は軽量な state.json で Base 履歴・元フォルダ source・5区分スコープ付き Clause（フォルダ一括・depends・criteria_checks 含む）・Tests（path / hidden）・Checks（targets / expect / command）を一括確定し、clauses/*.toml、drafts/*.json、findings/*.toml、hubs/&lt;ID&gt;/、および不変の trees/&lt;SHA-256&gt;.json と objects/&lt;SHA-256&gt; に分離する。</desc>
+  <title id="diagram-title">yhub / yhub web のグローバル登録と Core 保存領域の構造</title>
+  <desc id="diagram-desc">グローバルの projects.json が元の Base フォルダと Core 保存先を対応付ける。CLI と yhub web は同じ Core を共有し、軽量な state.json で Base 履歴・元フォルダ source・5区分スコープ付き Clause（フォルダ一括・depends・criteria_checks 含む）・Hides（key / paths / hidden）・Checks（targets / expect / command）を一括確定し、clauses/*.toml、drafts/*.json、findings/*.toml、hubs/&lt;ID&gt;/、および不変の trees/&lt;SHA-256&gt;.json と objects/&lt;SHA-256&gt; に分離する。</desc>
   <style>
     text { font-family: "Noto Sans CJK JP", "Hiragino Sans", Meiryo, sans-serif; font-size: 16px; fill: #233949 }
     .label { font-weight: bold; font-size: 20px }
@@ -13,8 +13,8 @@
   </style>
   <rect width="1060" height="584" rx="16" fill="#eff4f7"/>
   <rect x="20" y="18" width="1020" height="64" rx="10" fill="#152f44"/>
-  <text x="42" y="56" class="label white">Core (yhub [--json])</text>
-  <text x="275" y="56" class="white">プロジェクト別保存領域（Base フォルダ・Hub から自動解決）</text>
+  <text x="42" y="56" class="label white">Core (yhub / yhub web)</text>
+  <text x="315" y="56" class="white">CLI とブラウザ UI が共有するプロジェクト別保存領域</text>
   <text x="1016" y="45" text-anchor="end" class="pale">projects.json → homes/&lt;name&gt;-&lt;ID&gt;/</text>
   <text x="1016" y="68" text-anchor="end" class="pale">または --home &lt;保存先&gt;</text>
 
@@ -36,9 +36,9 @@
   <text x="620" y="290" text-anchor="end" class="code">start / verifying</text>
 
   <rect x="38" y="314" width="294" height="66" rx="8" fill="#fdf2e9"/>
-  <text x="54" y="341" class="label">Tests</text>
-  <text x="135" y="341" class="sub">テスト保護・秘匿</text>
-  <text x="54" y="367" class="code">path / hidden</text>
+  <text x="54" y="341" class="label">Hides</text>
+  <text x="135" y="341" class="sub">キー指定の秘匿管理</text>
+  <text x="54" y="367" class="code">key / paths / hidden</text>
 
   <rect x="344" y="314" width="294" height="66" rx="8" fill="#f2f1fa"/>
   <text x="360" y="341" class="label">Checks</text>
@@ -67,7 +67,7 @@
   <text x="518" y="444" class="label">Hubs</text>
   <text x="518" y="472" class="code">hubs/&lt;ID&gt;/</text>
   <text x="518" y="504" class="sub">active 作業コピー</text>
-  <text x="518" y="532" class="code">秘匿テスト除外</text>
+  <text x="518" y="532" class="code">hide パス非出力</text>
 
   <rect x="720" y="98" width="320" height="254" rx="10" fill="#fff" stroke="#cedce4"/>
   <text x="742" y="133" class="label">Trees（不変の目次）</text>

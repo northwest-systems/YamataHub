@@ -2,8 +2,8 @@ use std::{fs, path::Path};
 use tempfile::tempdir;
 use yamatahub::spec::{IntentDoc, SpecStore};
 
-const CLAUSE: &str = r#"id = "C-001"
-intent_id = "I-001"
+const CLAUSE: &str = r#"id = "Clause-001"
+intent_id = "Intent-001"
 area = "spec"
 source_anchor = "request"
 origin = "assumption"
@@ -19,21 +19,21 @@ protected_inputs = ["Cargo.toml"]
 min_executed_tests = 1
 timeout_secs = 60
 "#;
-const CLAUSE_PATH: &str = ".yamata/clauses/C-001.toml";
+const CLAUSE_PATH: &str = ".yamata/clauses/Clause-001.toml";
 const CHECK_PATH: &str = ".yamata/checks/test.toml";
 
 // 読み込み試験用のプロジェクトに意図、条項、検査の仕様を書き込む。
 fn write_spec(root: &Path) -> IntentDoc {
     SpecStore::init(root, "Example").unwrap();
     let intent = IntentDoc {
-        id: "I-001".into(),
+        id: "Intent-001".into(),
         rev: 1,
         actor: "author".into(),
         created_at: "2026-12-13T00:00:00Z".into(),
         raw_text: "\nPreserve this request.\r\n".into(),
     };
     fs::write(
-        root.join(".yamata/intents/I-001.md"),
+        root.join(".yamata/intents/Intent-001.md"),
         intent.to_markdown().unwrap(),
     )
     .unwrap();
@@ -48,10 +48,10 @@ fn init_and_roundtrip_valid_spec() {
     let repo = tempdir().unwrap();
     let intent = write_spec(repo.path());
     let snapshot = SpecStore::load(repo.path()).unwrap();
-    let loaded = &snapshot.intents["I-001"];
+    let loaded = &snapshot.intents["Intent-001"];
     assert_eq!(snapshot.project.name, "Example");
     assert_eq!(loaded.to_markdown().unwrap(), intent.to_markdown().unwrap());
-    let clause = &snapshot.clauses["C-001"];
+    let clause = &snapshot.clauses["Clause-001"];
     assert!(clause.requires_human_review());
     assert!(clause.supersedes.is_empty());
     assert_eq!(clause.expected.examples[0].expected, "a");
@@ -94,8 +94,8 @@ fn fail_close_on_corrupt_toml_or_dangling_refs_or_windows_reserved_id() {
         "id = [".into(),
         format!("<<<<<<< HEAD\n{CLAUSE}=======\n{CLAUSE}>>>>>>> edit\n"),
         CLAUSE.replace("\"test\"", "\"missing\""),
-        CLAUSE.replace("\"I-001\"", "\"I-999\""),
-        CLAUSE.replace("\"C-001\"", "\"C-002\""),
+        CLAUSE.replace("\"Intent-001\"", "\"Intent-999\""),
+        CLAUSE.replace("\"Clause-001\"", "\"Clause-002\""),
     ] {
         fs::write(repo.path().join(CLAUSE_PATH), &broken).unwrap();
         assert!(SpecStore::load(repo.path()).is_err(), "{broken}");
@@ -118,7 +118,7 @@ fn fail_close_on_corrupt_toml_or_dangling_refs_or_windows_reserved_id() {
     assert!(SpecStore::load(repo.path()).is_err());
     fs::write(repo.path().join(CHECK_PATH), CHECK).unwrap();
     fs::write(
-        repo.path().join(".yamata/intents/I-001.md"),
+        repo.path().join(".yamata/intents/Intent-001.md"),
         "+++\nid = [\n+++\n",
     )
     .unwrap();
