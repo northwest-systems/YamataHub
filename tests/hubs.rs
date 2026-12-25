@@ -1789,3 +1789,130 @@ fn web_daemon_lifecycle() {
         );
     }
 }
+
+/// 稼働確認が二度タイムアウトしても、保存したトークンで停止できる。
+#[test]
+fn web_slow_probe_retains_record() {
+    use std::io::{BufRead, BufReader, Write};
+    let p = Project::new();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let path = p.root.path().join("global/web.json");
+    let runtime = fs::File::create(path.with_file_name("web.running.lock")).unwrap();
+    runtime.lock().unwrap();
+    let record = serde_json::json!({"runtime_lock":true,"addr":addr,"pid":42,"url":format!("http://{addr}/"),
+        "token":"test-token","read_only":false})
+    .to_string();
+    fs::write(&path, &record).unwrap();
+    let file = path.clone();
+    let server = std::thread::spawn(move || {
+        let _runtime = runtime;
+        let mut stalled = Vec::new();
+        for i in 0..4 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let lines: Vec<_> = BufReader::new(&stream)
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|s| !s.is_empty())
+                .collect();
+            assert!(lines.iter().any(|s| s == "X-Yhub-Token: test-token"));
+            if i < 2 {
+                stalled.push(stream);
+                continue;
+            }
+            if i == 3 {
+                assert!(lines[0].starts_with("POST /api/shutdown "));
+                fs::remove_file(&file).unwrap();
+            }
+            write!(stream, "HTTP/1.1 200 OK\r\n\r\n{{\"ok\":true,\"pid\":42}}").unwrap();
+        }
+    });
+    p.reject(&["web", "status"], "status unknown");
+    assert_eq!(fs::read_to_string(path).unwrap(), record);
+    p.ok(&["web", "stop"]);
+    server.join().unwrap();
+
+    // 同じポートを別プロセスが使用中でも、稼働ロックが解放済みなら接続しない。
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut stale: serde_json::Value = serde_json::from_str(&record).unwrap();
+    stale["addr"] = serde_json::json!(other.local_addr().unwrap());
+    fs::write(p.root.path().join("global/web.json"), stale.to_string()).unwrap();
+    assert_eq!(p.ok(&["web", "status"]), "stopped");
+    other.set_nonblocking(true).unwrap();
+    assert_eq!(
+        other.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
+/// 検査コマンド自身が停止を要求しても、検証結果を保存してから終了する。
+#[test]
+fn web_stop_during_verify() {
+    use std::{
+        io::{Read, Write},
+        net::TcpStream,
+        time::{Duration, Instant},
+    };
+    let p = Project::new();
+    let id = p.create("new.txt");
+    let work = p.activate(&id);
+    fs::write(work.join("new.txt"), "candidate").unwrap();
+    let record = p.root.path().join("global/web.json");
+    let script = r#"import http.client,json,pathlib,sys,time
+r=json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+c=http.client.HTTPConnection(r['addr'],timeout=5)
+c.request('POST','/api/shutdown',headers={'X-Yhub-Client':'1','X-Yhub-Token':r['token']})
+assert c.getresponse().status==200
+time.sleep(0.25)
+"#;
+    p.ok(&[
+        "check",
+        "create",
+        "--target",
+        "new.txt",
+        "--",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
+        "-c",
+        script,
+        record.to_str().unwrap(),
+        "test_a.py",
+    ]);
+    let start = ["web", "-d", "--port", "0", "--no-open"];
+    p.ok(&start);
+    let rec: serde_json::Value = serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+    let addr = rec["addr"].as_str().unwrap();
+    let mut stream = TcpStream::connect(addr).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let body = serde_json::json!({"action":"hub_verify","id":id}).to_string();
+    write!(stream,"POST /api/action HTTP/1.1\r\nHost: {addr}\r\nX-Yhub-Client: 1\r\nContent-Length: {}\r\n\r\n{body}",body.len()).unwrap();
+    // 終了時の HTTP 応答よりも、再起動後の永続状態を検証する。
+    let _ = stream.read_to_end(&mut Vec::new());
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while record.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if record.exists() {
+        let _ = p.run(&["web", "stop"]);
+        panic!("shutdown failed");
+    }
+    p.ok(&start);
+    p.ok(&["web", "stop"]);
+    let state: serde_json::Value =
+        serde_json::from_slice(&fs::read(p.root.path().join("home/state.json")).unwrap()).unwrap();
+    let status = &state["clauses"][&id]["status"];
+    assert!(status["verifying"].is_null());
+    p.ok(&[
+        "hub",
+        "merge",
+        &id,
+        "--accept",
+        status["verified"].as_str().unwrap(),
+    ]);
+    assert_eq!(fs::read(p.export().join("new.txt")).unwrap(), b"candidate");
+}

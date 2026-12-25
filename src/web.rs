@@ -5,7 +5,7 @@ use std::{
     net::{IpAddr, SocketAddr, TcpListener, TcpStream},
     process::Stdio,
     sync::{
-        Arc,
+        Arc, RwLock,
         atomic::{AtomicBool, Ordering},
     },
     time::Duration,
@@ -16,6 +16,9 @@ use std::{
 struct DaemonRecord {
     /// サーバープロセスの識別子。
     pid: u32,
+    /// 旧版は稼働中のロックを持たないため疎通確認で判定する。
+    #[serde(default)]
+    runtime_lock: bool,
     /// 待受中のソケットアドレス。
     addr: String,
     /// ブラウザで開く待受 URL。
@@ -98,49 +101,83 @@ fn run_foreground(
     serve_on(listener, initial, ro, Arc::new(AtomicBool::new(false)))
 }
 
+/// CLI 同士の排他とは別に、子プロセスが起動から後片付けまで保持する。
+fn try_runtime_lock(dir: &Path) -> Result<Option<fs::File>> {
+    let file = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("web.running.lock"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(fs::TryLockError::WouldBlock) => Ok(None),
+        Err(fs::TryLockError::Error(e)) => Err(e.into()),
+    }
+}
+
 /// 管理ロックの保持中に稼働を確認し、破損した記録や停止済みの記録を取り除く。
 fn active_record(dir: &Path) -> Result<Option<DaemonRecord>> {
     let path = dir.join("web.json");
+    let occupied = try_runtime_lock(dir)?.is_none();
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if !occupied && e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
     };
     if let Ok(rec) = serde_json::from_slice::<DaemonRecord>(&bytes)
-        && probe_daemon(&rec)
+        && (occupied || !rec.runtime_lock)
+        && let Ok(sock) = rec.addr.parse::<SocketAddr>()
+        && sock.ip().is_loopback()
     {
-        return Ok(Some(rec));
+        // 一度でも通信が不確実なら、後続の接続拒否だけで記録を捨てない。
+        let mut failure = None;
+        for attempt in 0..2 {
+            if attempt != 0 {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            match probe_daemon(&rec, sock) {
+                Ok(true) => return Ok(Some(rec)),
+                Ok(false) => (),
+                Err(e) => failure = Some(e),
+            }
+        }
+        if let Some(e) = failure {
+            return Err(e.context("web daemon status unknown; retained web.json"));
+        }
     }
+    ensure!(
+        !occupied,
+        "web daemon busy or record damaged; retained web.json"
+    );
     fs::remove_file(path)?;
     Ok(None)
 }
 
-/// 記録されたアドレスとトークンで稼働中のデーモンに疎通確認する。
-fn probe_daemon(rec: &DaemonRecord) -> bool {
-    let Ok(sock) = rec.addr.parse::<SocketAddr>() else {
-        return false;
+/// 接続拒否だけを停止の根拠に使い、接続後の異常はすべて状態不明とする。
+fn probe_daemon(rec: &DaemonRecord, sock: SocketAddr) -> Result<bool> {
+    let mut stream = match TcpStream::connect_timeout(&sock, Duration::from_millis(300)) {
+        Ok(stream) => stream,
+        Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => return Ok(false),
+        Err(e) => return Err(e.into()),
     };
-    if !sock.ip().is_loopback() {
-        return false;
-    }
-    let Ok(mut stream) = TcpStream::connect_timeout(&sock, Duration::from_millis(300)) else {
-        return false;
-    };
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
-    if write!(
+    stream.set_read_timeout(Some(Duration::from_millis(500)))?;
+    stream.set_write_timeout(Some(Duration::from_millis(500)))?;
+    write!(
         stream,
         "GET /api/daemon HTTP/1.1\r\nHost: {}\r\nX-Yhub-Token: {}\r\nConnection: close\r\n\r\n",
         rec.addr, rec.token
-    )
-    .is_err()
-    {
-        return false;
-    }
+    )?;
     let mut resp = String::new();
-    stream.read_to_string(&mut resp).is_ok()
-        && resp.starts_with("HTTP/1.1 200")
-        && resp.contains("\"ok\":true")
+    stream.take(8192).read_to_string(&mut resp)?;
+    let (headers, body) = resp
+        .split_once("\r\n\r\n")
+        .context("invalid daemon response")?;
+    let value: Value = serde_json::from_str(body)?;
+    ensure!(
+        headers.starts_with("HTTP/1.1 200 ") && value["ok"] == true && value["pid"] == rec.pid,
+        "unexpected daemon response"
+    );
+    Ok(true)
 }
 
 /// デーモン管理用の排他ロックを取得したディレクトリを返す。
@@ -265,25 +302,27 @@ fn run_daemon_child(
     token: String,
     ready: &Path,
 ) -> Result<()> {
-    let setup = (|| -> Result<(PathBuf, TcpListener, DaemonRecord)> {
+    let setup = (|| -> Result<(PathBuf, TcpListener, DaemonRecord, fs::File)> {
         let dir = global_dir()?;
         fs::create_dir_all(&dir)?;
+        let runtime = try_runtime_lock(&dir)?.context("web daemon already running")?;
         let ip = parse_loopback(host)?;
         let listener = TcpListener::bind((ip, port))?;
         let addr = listener.local_addr()?.to_string();
         let url = format!("http://{addr}/");
         let rec = DaemonRecord {
             pid: std::process::id(),
+            runtime_lock: true,
             addr,
             url,
             token: token.clone(),
             read_only: ro,
         };
         files::atomic(&dir.join("web.json"), &serde_json::to_vec(&rec)?)?;
-        Ok((dir, listener, rec))
+        Ok((dir, listener, rec, runtime))
     })();
     match setup {
-        Ok((dir, listener, rec)) => {
+        Ok((dir, listener, rec, _runtime)) => {
             let _ = files::atomic(
                 ready,
                 &serde_json::to_vec(&json!({"ok": true, "pid": rec.pid, "url": rec.url}))?,
@@ -335,15 +374,16 @@ fn stop_daemon(json: bool) -> Result<()> {
     );
     // 子プロセスが待受を閉じてから記録を消すまで次の起動を待たせる。
     let path = dir.join("web.json");
-    for _ in 0..120 {
-        if !path.try_exists()? {
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while std::time::Instant::now() < deadline {
+        if !path.try_exists()? && try_runtime_lock(&dir)?.is_some() {
             break;
         }
         std::thread::sleep(Duration::from_millis(25));
     }
     ensure!(
-        !path.try_exists()?,
-        "timed out waiting for web daemon to stop"
+        !path.try_exists()? && try_runtime_lock(&dir)?.is_some(),
+        "web daemon still stopping; pending actions may still be running"
     );
     if json {
         return output(json!({"ok": true, "stopped": true, "pid": rec.pid, "url": rec.url}));
@@ -400,23 +440,35 @@ fn serve_inner(
         "web server binds to loopback only"
     );
     listener.set_nonblocking(true)?;
-    while !stop.load(Ordering::Acquire) {
+    let actions = Arc::new(RwLock::new(()));
+    let result = loop {
+        if stop.load(Ordering::Acquire) {
+            break Ok(());
+        }
         match listener.accept() {
             Ok((mut stream, _)) => {
                 let initial = initial_home.clone();
                 let stop_req = stop.clone();
+                let actions = actions.clone();
                 let token = daemon_token.clone();
                 std::thread::spawn(move || {
                     let mut shutdown = false;
-                    let (status, body) =
-                        route(&stream, initial, ro, &mut shutdown, token.as_deref())
-                            .unwrap_or_else(|e| {
-                                let value = e
-                                    .downcast_ref::<Value>()
-                                    .cloned()
-                                    .unwrap_or_else(|| json!({"ok":false,"error":e.to_string()}));
-                                ("400 Bad Request", value.to_string())
-                            });
+                    let (status, body) = route(
+                        &stream,
+                        initial,
+                        ro,
+                        &mut shutdown,
+                        token.as_deref(),
+                        &actions,
+                        &stop_req,
+                    )
+                    .unwrap_or_else(|e| {
+                        let value = e
+                            .downcast_ref::<Value>()
+                            .cloned()
+                            .unwrap_or_else(|| json!({"ok":false,"error":e.to_string()}));
+                        ("400 Bad Request", value.to_string())
+                    });
                     let mime = if body.starts_with('<') {
                         "text/html; charset=utf-8"
                     } else {
@@ -437,10 +489,14 @@ fn serve_inner(
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(15))
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => break Err(e.into()),
         }
-    }
-    Ok(())
+    };
+    // 更新処理が終了するまで子プロセスと稼働ロックを維持する。
+    drop(listener);
+    stop.store(true, Ordering::Release);
+    drop(actions.write().unwrap_or_else(|e| e.into_inner()));
+    result
 }
 /// クエリの符号化を復元する。
 fn decode(s: &str) -> Result<String> {
@@ -468,6 +524,8 @@ fn route(
     ro: bool,
     shutdown: &mut bool,
     daemon_token: Option<&str>,
+    actions: &RwLock<()>,
+    stop: &AtomicBool,
 ) -> Result<(&'static str, String)> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     let mut input = BufReader::new(stream.take(8 * 1024 * 1024));
@@ -550,6 +608,14 @@ fn route(
             let mut bytes = vec![0; length];
             input.read_exact(&mut bytes)?;
             let v: Value = serde_json::from_slice(&bytes)?;
+            // 本文の受信待ちや応答の送信待ちは終了を妨げない。
+            let _active = actions.read().unwrap_or_else(|e| e.into_inner());
+            if stop.load(Ordering::Acquire) {
+                return Ok((
+                    "503 Service Unavailable",
+                    json!({"ok":false,"error":"stopping"}).to_string(),
+                ));
+            }
             let (home, result) = action(&v, initial)?;
             json!({"ok":true,"result":result,"state":snapshot(Some(home),ro)?})
         }

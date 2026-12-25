@@ -4,9 +4,11 @@ on:
     tags:
       - 'v*.*.*'
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
 jobs:
-  release:
+  build:
     strategy:
       fail-fast: false
       matrix:
@@ -48,10 +50,36 @@ jobs:
         shell: pwsh
         run: |
           Compress-Archive -Path "target/${{ matrix.target }}/release/yhub.exe" -DestinationPath "${{ matrix.asset }}" -Force
-      - name: Upload asset to GitHub Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: yhub-*
+          path: dist
+          merge-multiple: true
+      - name: Publish all platforms together
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --clobber
+          assets=(dist/yhub-linux-x86_64.tar.gz dist/yhub-macos-arm64.tar.gz dist/yhub-windows-x86_64.zip)
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          if gh release view "$GITHUB_REF_NAME" >/dev/null; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" --verify-tag --generate-notes
+          fi
