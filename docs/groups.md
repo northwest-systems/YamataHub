@@ -2,7 +2,7 @@
 
 Group は複数の Clause をまとめてレビューし、Base に一度で反映する単位です。未所属の Clause では引き続き `hub merge` を使えます。
 
-Group 対応版の `yhub` を PATH に置いて実行します。各例は一時フォルダに新しいプロジェクトを登録します。既存のプロジェクトには書き込みません。
+[PowerShell 版](#powershell-版) と [Bash 版](#bash-版) のどちらかを選んでください。Group 対応版の `yhub` を PATH に置いて実行します。各例は一時フォルダに新しいプロジェクトを登録します。既存のプロジェクトには書き込みません。
 
 どちらも同じ関数を 2 件の Clause で編集します。`#` を含む Scope は全体を二重引用符で囲みます。`hub integrate` は作業コピーを回収して Group 内の版を進めます。Base が変わるのは `group merge` のときです。
 
@@ -70,6 +70,73 @@ try {
 } finally {
     Pop-Location
 }
+```
+
+## Bash 版
+
+Bash と Python 3 が必要です。Python 3 は検証結果の JSON から承認チケットを取り出すために使います。次のブロックは同じ Bash セッションで順に実行します。
+
+```bash
+verification_ticket() {
+    python3 -c '
+import json, sys
+result = json.load(sys.stdin)
+if not result.get("ok") or not result.get("ticket"):
+    sys.exit("検証に失敗しました")
+print(result.get("checks", []), file=sys.stderr)
+print(result["ticket"])
+'
+}
+
+demo_root=$(mktemp -d)
+(
+    set -euo pipefail
+    cd "${demo_root:?}"
+    mkdir src
+    printf '%s\n' 'def subtotal(quantity): return quantity' > src/cart.py
+    yhub init
+    group_id=$(yhub group create "数量の計算" --description "数量を 0 から 100 の範囲に制限")
+
+    # 1 件目で負数をゼロにする
+    negative_quantity_clause_id=$(yhub clause create "負数をゼロにする" "fn:src/cart.py#subtotal" --group "$group_id")
+    clause_workspace=$(yhub hub create "$negative_quantity_clause_id")
+    printf '%s\n' 'def subtotal(quantity): return max(0, quantity)' > "$clause_workspace/src/cart.py"
+    yhub hub diff "$negative_quantity_clause_id"
+    clause_ticket=$(yhub hub verify "$negative_quantity_clause_id" --json | verification_ticket)
+    yhub hub integrate "$negative_quantity_clause_id" --accept "$clause_ticket"
+
+    # 2 件目で同じ関数に上限を追加する
+    quantity_limit_clause_id=$(yhub clause create "上限を 100 にする" "fn:src/cart.py#subtotal" --group "$group_id" --depends "$negative_quantity_clause_id")
+    clause_workspace=$(yhub hub create "$quantity_limit_clause_id")
+    printf '%s\n' 'def subtotal(quantity): return min(100, max(0, quantity))' > "$clause_workspace/src/cart.py"
+    yhub hub diff "$quantity_limit_clause_id"
+    clause_ticket=$(yhub hub verify "$quantity_limit_clause_id" --json | verification_ticket)
+    yhub hub integrate "$quantity_limit_clause_id" --accept "$clause_ticket"
+
+    yhub group diff "$group_id" --clause "$quantity_limit_clause_id"
+    yhub group diff "$group_id"
+    yhub group comment "$group_id" "負数と上限の境界値を確認"
+    yhub group export "$group_id" "./preview"
+    yhub group verify "$group_id" --json | verification_ticket > group-ticket
+    printf '%s\n' "$group_id" > group-id
+    cat ./preview/src/cart.py
+)
+```
+
+差分と検査結果を確認してから、一時プロジェクトの Base に取り込みます。
+
+```bash
+(
+    set -euo pipefail
+    cd "${demo_root:?}"
+    group_id=$(<group-id)
+    group_ticket=$(<group-ticket)
+    yhub group approve "$group_id" --accept "$group_ticket"
+    yhub group merge "$group_id"
+    yhub scope history "fn:src/cart.py#subtotal"
+    yhub scope diff "fn:src/cart.py#subtotal" 2
+    yhub scope history "comment:src/cart.py"
+)
 ```
 
 ## 結果の確認
