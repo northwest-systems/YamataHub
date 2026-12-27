@@ -1043,14 +1043,17 @@ impl Core {
     }
     // 編集対象の指定を検査し、関数指定の場合は Base にその関数があることを確認する。
     fn validate(&self, s: &Scope) -> Result<()> {
+        self.validate_in(s, &self.base)
+    }
+    fn validate_in(&self, s: &Scope, tree: &Tree) -> Result<()> {
         ensure!(
             !self
                 .ignore
-                .excluded(s.file.trim_end_matches('/'), s.is_dir(), &self.base),
+                .excluded(s.file.trim_end_matches('/'), s.is_dir(), tree),
             "ignored path: {}",
             s.file
         );
-        s.validate_base(&self.base, &self.objects)
+        s.validate_base(tree, &self.objects)
     }
 
     /// 予約対象の妥当性と同一作業内の競合を確認する。

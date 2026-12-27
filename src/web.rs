@@ -703,6 +703,15 @@ impl Core {
     /// 開始前の制約と版ごとの差分を作業単位に添える。
     fn review(&self, id: &str, c: &ClauseState) -> Result<Value> {
         let mut row = self.clause_json(id)?;
+        let group = self.group_of(id).map(|key| &self.state.groups[key]);
+        let working = group
+            .filter(|g| g.merged.is_none())
+            .map(|g| self.trees.get(g.head()))
+            .transpose()?;
+        let source = working.as_ref().unwrap_or(&self.base);
+        if let Merged { revision } = c.status {
+            row["revision"] = json!(revision);
+        }
         if !matches!(c.status, Active { .. }) {
             row["pending"] = json!(false);
             row["verified"] = Value::Null;
@@ -721,7 +730,7 @@ impl Core {
             .map(|check| &check.id)
             .collect();
         for s in &c.scopes {
-            for (p, b) in &self.base {
+            for (p, b) in source {
                 if !s.matches_file(p) {
                     continue;
                 }
@@ -744,6 +753,13 @@ impl Core {
         }
         let pair = match &c.status {
             Stack => {
+                if let Some(g) = group {
+                    for dep in &g.depends {
+                        if self.group(dep)?.merged.is_none() {
+                            blockers.push(format!("Group待ち: {dep}"));
+                        }
+                    }
+                }
                 for dep in &c.depends {
                     if self.ready(id, std::slice::from_ref(dep)).is_err() {
                         blockers.push(format!("前提待ち: {dep}"))
@@ -758,7 +774,7 @@ impl Core {
                     if let Some(other) = self.conflict(id, std::slice::from_ref(s)) {
                         blockers.push(format!("スコープ競合: {s} ({other})"))
                     }
-                    if let Err(e) = self.validate(s) {
+                    if let Err(e) = self.validate_in(s, source) {
                         blockers.push(format!("予約不可: {s} ({e})"))
                     }
                 }
@@ -855,7 +871,7 @@ impl Core {
     fn snapshot(&self) -> Result<Value> {
         let state = &self.state;
         let mut functions = BTreeMap::new();
-        for (p, b) in &self.base {
+        for (p, b) in source {
             if let Ok(map) = self.objects.text(b).and_then(|s| scope::bodies(p, &s)) {
                 functions.insert(
                     p,
