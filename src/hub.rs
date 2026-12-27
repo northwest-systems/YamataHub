@@ -41,6 +41,9 @@ use files::{Blob, Trees};
 /// 操作を選択するサブコマンド。
 #[derive(Subcommand)]
 enum Action {
+    /// 編集範囲の履歴を表示する。
+    #[command(subcommand)]
+    Scope(revisions::ScopeCmd),
     /// 複数のClauseをまとめてレビューする。
     #[command(subcommand)]
     Group(groups::GroupCmd),
@@ -3159,6 +3162,7 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
     let mut core = Core::load(home, lock, state)?;
     core.json = json;
     match action {
+        Action::Scope(cmd) => core.scope_cmd(cmd),
         Action::Group(cmd) => core.group_cmd(cmd),
         Action::Finding(cmd) => core.findings_cmd(cmd, inferred),
         Action::Init { .. } | Action::Env { .. } => unreachable!(),
