@@ -972,7 +972,7 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
     match name.as_str() {
         "clause_create" => {
             ensure!(!scopes()?.is_empty(), "missing scopes");
-            result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new())?})
+            result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new(),v["group"].as_str().map(str::to_owned))?})
         }
         "clause_update" => {
             let clause_id = id()?;

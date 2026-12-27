@@ -435,6 +435,8 @@ enum ClauseCmd {
     Create {
         /// 作業内容を表すタイトル。
         title: String,
+        #[arg(long)]
+        group: Option<String>,
         /// 編集対象のファイルまたは関数の一覧。
         #[arg(required = true)]
         targets: Vec<String>,
@@ -919,7 +921,7 @@ impl Core {
         } = &c.status
         {
             row["path"] = json!(self.work(id));
-            row["pending"] = json!(start != &self.state.base);
+            row["pending"] = json!(start != self.working_key(id));
             row["start"] = json!(start);
             row["verified"] = json!(verified);
         }
@@ -1736,6 +1738,12 @@ impl Core {
     }
     /// 待機中の作業に最新のBaseと新しい作業識別子を割り当てる。
     fn activate(&mut self, id: &str) -> Result<()> {
+        self.select_group(id)?;
+        if let Some(key) = self.group_of(id) {
+            for dep in &self.group(key)?.depends {
+                ensure!(self.group(dep)?.merged.is_some(), "blocked by group {dep}");
+            }
+        }
         let c = self.clause(id)?;
         ensure!(matches!(c.status, Stack), "not stacked");
         self.ready(&c.depends)?;
@@ -1755,7 +1763,7 @@ impl Core {
         fs::rename(tmp.path(), &path)?;
         self.state.clauses.get_mut(id).unwrap().status = Active {
             session_id: Uuid::new_v4().to_string(),
-            start: self.state.base.clone(),
+            start: self.working_key(id).to_owned(),
             verified: None,
             verifying: None,
         };
@@ -1884,7 +1892,7 @@ impl Core {
             if paths && let Active { start, .. } = &c.status {
                 print!(
                     " pending={} {}",
-                    start != &self.state.base,
+                    start != self.working_key(&id),
                     self.work(id).display()
                 );
             }
@@ -1902,6 +1910,7 @@ impl Core {
     }
     /// タイトルを更新し、稼働中の範囲変更では変更を退避して予約を取り直す。
     fn update(&mut self, id: &str, title: Option<String>, args: Vec<String>) -> Result<()> {
+        self.select_group(id)?;
         let status = self.clause(id)?.status.clone();
         ensure!(
             title.as_ref().is_none_or(|t| !t.trim().is_empty()),
@@ -2071,6 +2080,7 @@ impl Core {
                     targets,
                     Requirements::default(),
                     d.body.clone(),
+                    None,
                 )?;
                 d.promoted_clause = Some(id.clone());
                 d.status = FindingStatus::Accepted;
@@ -2115,7 +2125,13 @@ impl Core {
         targets: Vec<String>,
         r: Requirements,
         body: String,
+        group: Option<String>,
     ) -> Result<String> {
+        if let Some(key) = &group {
+            let g = self.group(key)?;
+            ensure!(g.merged.is_none(), "already merged");
+            self.base = self.trees.get(g.head())?;
+        }
         ensure!(!title.trim().is_empty(), "empty title");
         let scopes = self.parse_scopes(targets)?;
         let id = fresh(
@@ -2139,6 +2155,11 @@ impl Core {
             criteria: r.criteria,
             comments,
         })?;
+        if let Some(key) = group {
+            let g = self.state.groups.get_mut(&key).unwrap();
+            g.members.push(id.clone());
+            g.verified = None;
+        }
         self.state.clauses.insert(
             id.clone(),
             ClauseState {
@@ -2172,8 +2193,9 @@ impl Core {
                 title,
                 targets,
                 requirements,
+                group,
             } => {
-                let id = self.create_clause(title, targets, requirements, String::new())?;
+                let id = self.create_clause(title, targets, requirements, String::new(), group)?;
                 self.print_id(&id);
             }
             List { status } => self.list(status.as_deref(), false)?,
@@ -2511,7 +2533,7 @@ impl Core {
                             "{id} {} {} pending={} {}",
                             self.work(id).display(),
                             labels(c),
-                            start != &self.state.base,
+                            start != self.working_key(&id),
                             self.doc(id)?.title
                         );
                     }
@@ -2532,7 +2554,7 @@ impl Core {
                 println!(
                     "{id} {} start={start} pending={} verified={} {} {}",
                     self.work(&id).display(),
-                    start != &self.state.base,
+                    start != self.working_key(&id),
                     verified.as_deref().unwrap_or("none"),
                     labels(c),
                     self.doc(&id)?.title
@@ -2571,7 +2593,11 @@ impl Core {
                     return output(row);
                 }
             }
-            Diff { clause_id } => self.diff(&self.candidate(&resolve(clause_id)?)?)?,
+            Diff { clause_id } => {
+                let id = resolve(clause_id)?;
+                self.select_group(&id)?;
+                self.diff(&self.candidate(&id)?)?
+            }
             Verify { clause_id } => {
                 let result = verify(self, &resolve(clause_id)?)?;
                 if !result.is_null() {
@@ -2663,6 +2689,7 @@ fn run_checks(
 }
 /// 適用される検査に合格した候補の承認チケットを保存する。
 fn verify(mut core: Core, n: &str) -> Result<Value> {
+    core.select_group(n)?;
     let tree = core.candidate(n)?;
     ensure!(tree != core.base, "no changes");
     let hub = core.clause(n)?;
@@ -2720,6 +2747,7 @@ fn verify(mut core: Core, n: &str) -> Result<Value> {
         return Err(error);
     }
     let mut core = Core::load(home, lock, state)?;
+    core.select_group(n)?;
     let current = core.candidate(n)?;
     ensure!(
         core.ticket(n, &files::digest(&serde_json::to_vec(&current)?))? == ticket,

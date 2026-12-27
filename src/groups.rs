@@ -26,6 +26,21 @@ pub(super) enum GroupCmd {
 }
 
 impl Core {
+    /// 永続化するBaseを動かさず、コマンド内の投影先だけを切り替える。
+    pub(super) fn select_group(&mut self, id: &str) -> Result<()> {
+        if let Some(key) = self.group_of(id) {
+            let g = self.group(key)?;
+            if g.merged.is_none() {
+                self.base = self.trees.get(g.head())?;
+            }
+        }
+        Ok(())
+    }
+    pub(super) fn working_key(&self, id: &str) -> &str {
+        self.group_of(id)
+            .map(|k| self.state.groups[k].head())
+            .unwrap_or(&self.state.base)
+    }
     pub(super) fn group_of(&self, id: &str) -> Option<&str> {
         self.state
             .groups
@@ -33,7 +48,7 @@ impl Core {
             .find(|(_, g)| g.members.iter().any(|m| m == id))
             .map(|(key, _)| key.as_str())
     }
-    fn group(&self, key: &str) -> Result<&ReviewGroup> {
+    pub(super) fn group(&self, key: &str) -> Result<&ReviewGroup> {
         self.state.groups.get(key).context("unknown group")
     }
     pub(super) fn group_cmd(mut self, cmd: GroupCmd) -> Result<()> {
