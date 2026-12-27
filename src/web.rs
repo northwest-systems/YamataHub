@@ -915,7 +915,7 @@ impl Core {
                 ));
             }
             rows[id] = json!({"title":g.title,"description":g.description,"comments":g.comments,"members":g.members,"depends":g.depends,"merged":g.merged,
-          "steps":g.steps.len(),"verified":g.verified,"stale":g.anchor!=self.state.base,"diffs":diffs});
+          "closed":g.closed,"approved":g.approved,"steps":g.steps.len(),"verified":g.verified,"stale":g.anchor!=self.state.base,"diffs":diffs});
         }
         Ok(rows)
     }
@@ -1048,6 +1048,8 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             result = core.verify_group(&id()?)?;
         }
         "group_merge" => core.merge_group(&id()?, &required("accept")?)?,
+        "group_close" => core.group_cmd(groups::GroupCmd::Close { group: id()? })?,
+        "group_reopen" => core.group_cmd(groups::GroupCmd::Reopen { group: id()? })?,
         "group_rebase" => core.group_cmd(groups::GroupCmd::Rebase { group: id()? })?,
         "group_comment" => core.group_cmd(groups::GroupCmd::Comment {
             group: id()?,

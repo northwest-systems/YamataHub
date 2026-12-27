@@ -777,6 +777,8 @@ struct State {
 #[derive(Serialize, Deserialize, Clone)]
 struct ReviewGroup {
     #[serde(default)]
+    closed: bool,
+    #[serde(default)]
     approved: bool,
     #[serde(default)]
     description: String,
@@ -1766,6 +1768,7 @@ impl Core {
     fn activate(&mut self, id: &str) -> Result<()> {
         self.select_group(id)?;
         if let Some(key) = self.group_of(id) {
+            ensure!(!self.group(key)?.closed, "group closed");
             for dep in &self.group(key)?.depends {
                 ensure!(self.group(dep)?.merged.is_some(), "blocked by group {dep}");
             }
@@ -2157,6 +2160,7 @@ impl Core {
     ) -> Result<String> {
         if let Some(key) = &group {
             let g = self.group(key)?;
+            ensure!(!g.closed, "group closed");
             ensure!(g.merged.is_none(), "already merged");
             self.base = self.trees.get(g.head())?;
         }

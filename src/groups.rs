@@ -3,6 +3,12 @@ use super::*;
 
 #[derive(Subcommand)]
 pub(super) enum GroupCmd {
+    Close {
+        group: String,
+    },
+    Reopen {
+        group: String,
+    },
     Comment {
         group: String,
         body: String,
@@ -91,6 +97,7 @@ impl Core {
     /// 検査中にロックを解放するため、再取得後にも同じ入力であることを確認する。
     fn group_ticket(&self, key: &str) -> Result<String> {
         let g = self.group(key)?;
+        ensure!(!g.closed, "group closed");
         ensure!(g.merged.is_none(), "already merged");
         ensure!(
             g.anchor == self.state.base,
@@ -223,6 +230,23 @@ impl Core {
     pub(super) fn group_cmd(mut self, cmd: GroupCmd) -> Result<()> {
         use GroupCmd::*;
         let key = match cmd {
+            Close { group } => {
+                let g = self.group(&group)?;
+                ensure!(g.merged.is_none(), "already merged");
+                for id in &g.members {
+                    ensure!(
+                        !matches!(self.clause(id)?.status, Active { .. }),
+                        "stack or integrate {id} first"
+                    );
+                }
+                self.state.groups.get_mut(&group).unwrap().closed = true;
+                group
+            }
+            Reopen { group } => {
+                ensure!(self.group(&group)?.closed, "group is not closed");
+                self.state.groups.get_mut(&group).unwrap().closed = false;
+                group
+            }
             Approve { group, accept } => {
                 ensure!(
                     self.group(&group)?.verified.as_ref() == Some(&accept)
@@ -259,6 +283,7 @@ impl Core {
             }
             Rebase { group } => {
                 let mut g = self.group(&group)?.clone();
+                ensure!(!g.closed, "group closed");
                 ensure!(g.merged.is_none(), "already merged");
                 for id in &g.members {
                     ensure!(
@@ -302,6 +327,7 @@ impl Core {
                 self.state.groups.insert(
                     id.clone(),
                     ReviewGroup {
+                        closed: false,
                         description,
                         approved: false,
                         comments: vec![],
@@ -321,6 +347,7 @@ impl Core {
             List => return output(&self.state.groups),
             Show { group } => return output(self.group(&group)?),
             Add { group, clauses } => {
+                ensure!(!self.group(&group)?.closed, "group closed");
                 ensure!(self.group(&group)?.merged.is_none(), "group already merged");
                 for id in clauses {
                     ensure!(self.group_of(&id).is_none(), "already grouped: {id}");
@@ -333,6 +360,7 @@ impl Core {
                 group
             }
             Remove { group, clause } => {
+                ensure!(!self.group(&group)?.closed, "group closed");
                 ensure!(self.group_of(&clause) == Some(&group), "not a member");
                 ensure!(
                     matches!(self.clause(&clause)?.status, Stack),

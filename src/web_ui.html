@@ -1957,7 +1957,7 @@
         return controls + items(groups, ([id, g]) => {
           const members = g.members.map((key) => rows.find((c) => c.id === key)).filter(Boolean)
           return '<details open><summary style="padding:10px 0;cursor:pointer">' +
-            esc(g.title) + '　' + badge(g.merged ? 'rev ' + g.merged : g.steps + '/' + g.members.length) +
+            esc(g.title) + '　' + badge(g.closed ? '終了' : g.merged ? 'rev ' + g.merged : g.steps + '/' + g.members.length) +
             '</summary>' + btn('レビュー ' + id, () => groupReview(id, g), 'soft') +
             items(members, row) + '</details>'
         }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((c) => !c.group), row)
@@ -1970,13 +1970,14 @@
           items(g.comments, (c) => '<p>' + esc(c.body) + '</p>') +
           btn('＋ コメント', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
           '<p>前提 ' + esc(g.depends.join(', ') || 'なし') + '</p>' +
-          (g.merged ? badge('rev ' + g.merged) :
+          (g.closed ? change('再開', 'group_reopen', {id}) : g.merged ? badge('rev ' + g.merged) :
             '<div class="bar">' +
             (g.stale ? change('Rebase', 'group_rebase', {id}) :
               change('Verify Group', 'group_verify', {id}, 'soft', !g.steps || g.steps !== g.members.length)) +
             btn('Merge Group', () => {
               if (confirm(g.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:g.verified})
             }, 'solid', state.read_only || !g.verified || g.stale) +
+            change('閉じる', 'group_close', {id}) +
             btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
             '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
           '<p>統合差分　' + g.steps + ' / ' + g.members.length + '</p>' +
