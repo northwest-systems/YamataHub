@@ -390,6 +390,31 @@ fn group_close_preserves_review() {
     p.activate(&id);
     p.reject(&["group", "close", &g], "stack or integrate");
 }
+/// 関数外のコメントを動かしても、同じ内容ならコメントの版を増やさない。
+#[test]
+fn group_comment_scope_history() {
+    let p = Project::new();
+    let g = p.ok(&["group", "create", "comments"]);
+    for body in [
+        format!("# note\n{SRC}"),
+        format!("{SRC}# note\n"),
+        format!("{SRC}# revised\n"),
+    ] {
+        let id = p.ok(&["clause", "create", "note", "file:app.py", "--group", &g]);
+        fs::write(p.activate(&id).join("app.py"), body).unwrap();
+        p.ok(&["hub", "integrate", &id, "--accept", &p.ticket(&id)]);
+    }
+    for (scope, rev) in [
+        ("file:app.py", 3),
+        ("fn:app.py#a", 0),
+        ("comment:app.py", 2),
+    ] {
+        assert_eq!(
+            p.json(&["scope", "history", scope, "--group", &g])["revision"],
+            rev
+        );
+    }
+}
 /// 同一ファイルの片方の関数だけを二度変更し、Baseへの反映回数と区別する。
 #[test]
 fn group_atomic_scope_history() {
