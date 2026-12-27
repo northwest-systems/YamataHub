@@ -225,6 +225,53 @@ struct Project {
     /// 元フォルダと Core の保存先をまとめて保持する一時ディレクトリ。
     root: tempfile::TempDir,
 }
+/// 同一ファイルの片方の関数だけを二度変更し、Baseへの反映回数と区別する。
+#[test]
+fn group_atomic_scope_history() {
+    let p = Project::new();
+    let g = p.ok(&["group", "create", "parser"]);
+    let mut prior = String::new();
+    for n in [2, 3] {
+        let mut args = vec!["clause", "create", "edit", "fn:app.py#a", "--group", &g];
+        if n == 3 {
+            args.extend(["--depends", prior.as_str()]);
+        }
+        let id = p.ok(&args);
+        let path = p.activate(&id).join("app.py");
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains(&format!("return {}", n - 1))
+        );
+        fs::write(path, SRC.replace("return 1", &format!("return {n}"))).unwrap();
+        let ticket = p.ticket(&id);
+        p.reject(&["hub", "merge", &id, "--accept", &ticket], "integrate");
+        p.ok(&["hub", "integrate", &id, "--accept", &ticket]);
+        p.ok(&["gc"]);
+        prior = id;
+    }
+    assert_eq!(p.json(&["base", "show"])["revision"], 0);
+    assert_eq!(
+        p.json(&["scope", "history", "fn:app.py#a", "--group", &g])["revision"],
+        2
+    );
+    let ticket = p.json(&["group", "verify", &g]);
+    p.reject(&["group", "merge", &g, "--accept", "stale"], "verify");
+    p.ok(&[
+        "group",
+        "merge",
+        &g,
+        "--accept",
+        ticket["ticket"].as_str().unwrap(),
+    ]);
+    assert_eq!(p.json(&["base", "show"])["revision"], 1);
+    assert_eq!(p.json(&["scope", "history", "fn:app.py#a"])["revision"], 2);
+    assert_eq!(p.json(&["scope", "history", "fn:app.py#b"])["revision"], 0);
+    assert_eq!(
+        fs::read_to_string(p.export().join("app.py")).unwrap(),
+        SRC.replace("return 1", "return 3")
+    );
+}
 impl Project {
     // 二つの関数とそれぞれのテストを含む一時プロジェクトを初期化する。
     fn new() -> Self {
