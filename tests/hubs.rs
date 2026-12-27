@@ -225,6 +225,51 @@ struct Project {
     /// 元フォルダと Core の保存先をまとめて保持する一時ディレクトリ。
     root: tempfile::TempDir,
 }
+/// 先行する別の変更を残し、衝突時には統合済みツリーも変更しない。
+#[test]
+fn group_rebase_checks_function_boundary() {
+    for conflict in [false, true] {
+        let p = Project::new();
+        let g = p.ok(&["group", "create", "one"]);
+        let id = p.create("app.py#a");
+        p.ok(&["group", "add", &g, &id]);
+        let path = p.activate(&id);
+        fs::write(path.join("app.py"), SRC.replace("return 1", "return 3")).unwrap();
+        p.ok(&["hub", "integrate", &id, "--accept", &p.ticket(&id)]);
+        let old = p.json(&["group", "verify", &g]);
+        let (other, dir) = p.open(if conflict { "a" } else { "b" });
+        let change = if conflict {
+            SRC.replace("return 1", "return 7")
+        } else {
+            SRC.replace("* 2", "* 4")
+        };
+        fs::write(dir.join("app.py"), change).unwrap();
+        p.ok(&["hub", "merge", &other, "--accept", &p.ticket(&other)]);
+        p.reject(
+            &[
+                "group",
+                "merge",
+                &g,
+                "--accept",
+                old["ticket"].as_str().unwrap(),
+            ],
+            "verify",
+        );
+        let saved = p.json(&["group", "show", &g]);
+        if conflict {
+            assert!(!p.run(&["group", "rebase", &g]).status.success());
+            assert_eq!(p.json(&["group", "show", &g]), saved);
+        } else {
+            p.ok(&["group", "rebase", &g]);
+            let export = p.root.path().join("preview");
+            p.ok(&["group", "export", &g, export.to_str().unwrap()]);
+            assert_eq!(
+                fs::read_to_string(export.join("app.py")).unwrap(),
+                SRC.replace("* 2", "* 4").replace("return 1", "return 3")
+            );
+        }
+    }
+}
 /// 同一ファイルの片方の関数だけを二度変更し、Baseへの反映回数と区別する。
 #[test]
 fn group_atomic_scope_history() {
