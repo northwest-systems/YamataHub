@@ -271,9 +271,10 @@
         --default-left: 288px;
         --default-right: 332px;
         --splitter-size: 10px;
+        --minimum-center: 300px;
         grid-template-columns:
           var(--left-width, var(--default-left)) var(--splitter-size)
-          minmax(300px, 1fr)
+          minmax(var(--minimum-center), 1fr)
           var(--splitter-size) var(--right-width, var(--default-right));
         overflow-x: auto;
         padding: 10px;
@@ -2138,7 +2139,8 @@
         const styles = getComputedStyle(workspace)
         const available = workspace.clientWidth - parseFloat(styles.paddingLeft) -
           parseFloat(styles.paddingRight) - 2 * parseFloat(styles.getPropertyValue('--splitter-size'))
-        const freeSpace = Math.max(0, available - 300 - minimumWidths.left - minimumWidths.right)
+        const minimumCenter = parseFloat(styles.getPropertyValue('--minimum-center'))
+        const freeSpace = Math.max(0, available - minimumCenter - minimumWidths.left - minimumWidths.right)
         const extraWidth = (side) => (requestedWidths[side] ??
           parseFloat(styles.getPropertyValue('--default-' + side))) - minimumWidths[side]
         const leftExtra = extraWidth('left')
@@ -2169,6 +2171,15 @@
 
         function setWidth(width) {
           const maximum = Number(splitter.getAttribute('aria-valuemax'))
+          if (width !== null) {
+            // 画面縮小で希望幅と実幅が異なる場合、反対側は現在の実幅を起点にする。
+            const opposite = side === 'left' ? 'right' : 'left'
+            const otherSplitter = splitter.parentElement.querySelector('[data-side="' + opposite + '"]')
+            const displayedWidth = Number(otherSplitter.getAttribute('aria-valuenow'))
+            const preferredWidth = requestedWidths[opposite] ??
+              parseFloat(getComputedStyle(splitter.parentElement).getPropertyValue('--default-' + opposite))
+            if (displayedWidth !== preferredWidth) requestedWidths[opposite] = displayedWidth
+          }
           requestedWidths[side] = width === null ? null :
             Math.max(minimumWidths[side], Math.min(maximum, Math.round(width)))
           layoutPanes()
