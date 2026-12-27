@@ -920,7 +920,10 @@ impl Core {
         for h in &state.history {
             let title = match &h.clause {
                 Some(id) => self.doc(id)?.title,
-                None => "初期版".into(),
+                None => self.merged_group(h.revision).map_or_else(
+                    || "初期版".into(),
+                    |(key, g)| format!("Group {key} {}", g.title),
+                ),
             };
             history
                 .push(json!({"revision":h.revision,"tree":h.tree,"clause":h.clause,"title":title}));

@@ -3,6 +3,11 @@ use super::*;
 
 #[derive(Subcommand)]
 pub(super) enum GroupCmd {
+    Merge {
+        group: String,
+        #[arg(long)]
+        accept: String,
+    },
     Verify {
         group: String,
     },
@@ -42,6 +47,36 @@ pub(super) enum GroupCmd {
 }
 
 impl Core {
+    pub(super) fn merge_group(&mut self, key: &str, accept: &str) -> Result<()> {
+        ensure!(
+            self.group(key)?.verified.as_deref() == Some(accept)
+                && self.group_ticket(key)? == accept,
+            "verify group again"
+        );
+        let g = self.state.groups.get_mut(key).unwrap();
+        let revision = self.state.revision + 1;
+        let tree = g.head().to_string();
+        self.trees.get(&tree)?;
+        for id in &g.members {
+            self.state.clauses.get_mut(id).unwrap().status = Merged { revision };
+        }
+        g.merged = Some(revision);
+        self.state.base = tree.clone();
+        self.state.revision = revision;
+        self.state.history.push(BaseEntry {
+            revision,
+            tree,
+            clause: None,
+        });
+        self.invalidate();
+        self.save()
+    }
+    pub(super) fn merged_group(&self, revision: u64) -> Option<(&String, &ReviewGroup)> {
+        self.state
+            .groups
+            .iter()
+            .find(|(_, g)| g.merged == Some(revision))
+    }
     /// 検査中にロックを解放するため、再取得後にも同じ入力であることを確認する。
     fn group_ticket(&self, key: &str) -> Result<String> {
         let g = self.group(key)?;
@@ -176,6 +211,10 @@ impl Core {
     pub(super) fn group_cmd(mut self, cmd: GroupCmd) -> Result<()> {
         use GroupCmd::*;
         let key = match cmd {
+            Merge { group, accept } => {
+                self.merge_group(&group, &accept)?;
+                return output(json!({"ok":true,"revision":self.state.revision}));
+            }
             Verify { group } => return self.verify_group(&group),
             Diff { group, clause } => {
                 let g = self.group(&group)?;

@@ -2479,11 +2479,14 @@ impl Core {
                 let mut rows = vec![];
                 for e in &self.state.history {
                     let title = match &e.clause {
-                        None => "init".into(),
+                        None => self.merged_group(e.revision).map_or_else(
+                            || "init".into(),
+                            |(key, g)| format!("group {key} {}", g.title),
+                        ),
                         Some(id) => self.doc(id)?.title,
                     };
                     if self.json {
-                        rows.push(json!({"revision":e.revision,"tree":e.tree,"title":title,"clause":e.clause}));
+                        rows.push(json!({"revision":e.revision,"tree":e.tree,"title":title,"clause":e.clause,"group":self.merged_group(e.revision).map(|(id,_)|id)}));
                         continue;
                     }
                     println!(
