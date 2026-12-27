@@ -2128,6 +2128,39 @@
         }
       }
 
+      // 再描画をまたいで希望幅を保持し、狭い画面では余裕のある分だけ縮める。
+      const requestedWidths = { left: null, right: null }
+      const minimumWidths = { left: 240, right: 260 }
+
+      function layoutPanes() {
+        const workspace = $('#app > main')
+        if (!workspace) return
+        const styles = getComputedStyle(workspace)
+        const available = workspace.clientWidth - parseFloat(styles.paddingLeft) -
+          parseFloat(styles.paddingRight) - 2 * parseFloat(styles.getPropertyValue('--splitter-size'))
+        const freeSpace = Math.max(0, available - 300 - minimumWidths.left - minimumWidths.right)
+        const extraWidth = (side) => (requestedWidths[side] ??
+          parseFloat(styles.getPropertyValue('--default-' + side))) - minimumWidths[side]
+        const leftExtra = extraWidth('left')
+        const rightExtra = extraWidth('right')
+        const scale = Math.min(1, freeSpace / Math.max(1, leftExtra + rightExtra))
+        const widths = {
+          left: minimumWidths.left + Math.floor(leftExtra * scale),
+          right: minimumWidths.right + Math.floor(rightExtra * scale),
+        }
+        for (const splitter of workspace.querySelectorAll('.pane-splitter')) {
+          const side = splitter.dataset.side
+          const opposite = side === 'left' ? 'right' : 'left'
+          const maximum = minimumWidths[side] + freeSpace - (widths[opposite] - minimumWidths[opposite])
+          workspace.style.setProperty('--' + side + '-width', widths[side] + 'px')
+          splitter.setAttribute('aria-valuemin', minimumWidths[side])
+          splitter.setAttribute('aria-valuemax', maximum)
+          splitter.setAttribute('aria-valuenow', widths[side])
+          splitter.setAttribute('aria-valuetext', widths[side] + ' px')
+        }
+      }
+      window.addEventListener('resize', layoutPanes)
+
       function paneSplitter(side, label) {
         return '<div class="pane-splitter" role="separator" aria-orientation="vertical" ' +
           'tabindex="0" data-side="' + side + '" aria-label="' + label +
@@ -2281,6 +2314,7 @@
               btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
               change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>')
+        layoutPanes()
         $('#project').onchange = (e) => {
           if (e.target.value) load(e.target.value)
         }
