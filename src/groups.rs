@@ -60,38 +60,40 @@ impl State {
     pub(super) fn validate_groups(&self) -> Result<()> {
         let mut assigned = BTreeSet::new();
         let mut revisions = BTreeSet::new();
-        for (key, g) in &self.groups {
+        for (key, review_group) in &self.groups {
             valid_id(key)?;
-            for dep in &g.depends {
+            for dep in &review_group.depends {
                 ensure!(
                     self.groups.contains_key(dep) && dep != key,
                     "invalid group dependency"
                 );
             }
             let mut steps = BTreeSet::new();
-            for (id, _) in &g.steps {
+            for (id, _) in &review_group.steps {
                 ensure!(
-                    g.members.contains(id) && steps.insert(id),
+                    review_group.members.contains(id) && steps.insert(id),
                     "invalid group step"
                 );
             }
-            for id in &g.members {
+            for id in &review_group.members {
                 ensure!(assigned.insert(id), "duplicate group member");
-                let c = self.clauses.get(id).context("missing group member")?;
-                let valid = match c.status {
-                    Integrated => g.merged.is_none() && steps.contains(id),
-                    Merged { revision } => g.merged == Some(revision) && steps.contains(id),
-                    _ => g.merged.is_none() && !steps.contains(id),
+                let clause = self.clauses.get(id).context("missing group member")?;
+                let valid = match clause.status {
+                    Integrated => review_group.merged.is_none() && steps.contains(id),
+                    Merged { revision } => {
+                        review_group.merged == Some(revision) && steps.contains(id)
+                    }
+                    _ => review_group.merged.is_none() && !steps.contains(id),
                 };
                 ensure!(valid, "inconsistent group membership: {id}");
             }
-            if let Some(rev) = g.merged {
+            if let Some(rev) = review_group.merged {
                 ensure!(
                     rev > 0
                         && revisions.insert(rev)
                         && self.history.iter().any(|entry| entry.revision == rev
                             && entry.clause.is_none()
-                            && entry.tree == g.head()),
+                            && entry.tree == review_group.head()),
                     "invalid group revision"
                 );
             }
@@ -107,14 +109,14 @@ impl Core {
                 && self.group_ticket(key)? == accept,
             "verify group again"
         );
-        let g = self.state.groups.get_mut(key).unwrap();
+        let review_group = self.state.groups.get_mut(key).unwrap();
         let revision = self.state.revision + 1;
-        let tree = g.head().to_string();
+        let tree = review_group.head().to_string();
         self.trees.get(&tree)?;
-        for id in &g.members {
+        for id in &review_group.members {
             self.state.clauses.get_mut(id).unwrap().status = Merged { revision };
         }
-        g.merged = Some(revision);
+        review_group.merged = Some(revision);
         self.state.base = tree.clone();
         self.state.revision = revision;
         self.state.history.push(BaseEntry {
@@ -129,45 +131,46 @@ impl Core {
         self.state
             .groups
             .iter()
-            .find(|(_, g)| g.merged == Some(revision))
+            .find(|(_, review_group)| review_group.merged == Some(revision))
     }
     /// 検査中にロックを解放するため、再取得後にも同じ入力であることを確認する。
     fn group_ticket(&self, key: &str) -> Result<String> {
-        let g = self.group(key)?;
-        ensure!(!g.closed, "group closed");
-        ensure!(g.merged.is_none(), "already merged");
+        let review_group = self.group(key)?;
+        ensure!(!review_group.closed, "group closed");
+        ensure!(review_group.merged.is_none(), "already merged");
         ensure!(
-            g.anchor == self.state.base,
+            review_group.anchor == self.state.base,
             "group base changed; rebase first"
         );
         ensure!(
-            !g.steps.is_empty() && g.members.len() == g.steps.len(),
+            !review_group.steps.is_empty()
+                && review_group.members.len() == review_group.steps.len(),
             "integrate all members first"
         );
-        ensure!(g.head() != g.anchor, "no changes");
-        for dep in &g.depends {
+        ensure!(review_group.head() != review_group.anchor, "no changes");
+        for dep in &review_group.depends {
             ensure!(self.group(dep)?.merged.is_some(), "blocked by group {dep}");
         }
         let mut inputs = Vec::new();
-        for id in &g.members {
-            let c = self.clause(id)?;
-            ensure!(matches!(c.status, Integrated), "not integrated: {id}");
-            self.visible_scopes(&c.scopes)?;
-            self.ready(id, &c.depends)?;
-            for check in &c.criteria_checks {
+        for id in &review_group.members {
+            let clause = self.clause(id)?;
+            ensure!(matches!(clause.status, Integrated), "not integrated: {id}");
+            self.visible_scopes(&clause.scopes)?;
+            self.ready(id, &clause.depends)?;
+            for check in &clause.criteria_checks {
                 ensure!(
                     self.state.checks.contains_key(check),
                     "unknown check: {check}"
                 );
             }
-            inputs.push(c);
+            inputs.push(clause);
         }
         Ok(files::digest(&serde_json::to_vec(&(
             key,
             self.state.revision,
-            &g.anchor,
-            &g.steps,
-            &g.members,
+            &review_group.anchor,
+            &review_group.steps,
+            &review_group.members,
             inputs,
             &self.state.checks,
             &self.ignore.patterns,
@@ -176,11 +179,12 @@ impl Core {
     }
     pub(super) fn verify_group(mut self, key: &str) -> Result<Value> {
         let ticket = self.group_ticket(key)?;
-        let g = self.group(key)?;
-        let tree = self.trees.get(g.head())?;
+        let review_group = self.group(key)?;
+        let tree = self.trees.get(review_group.head())?;
         let mut checks = self.state.checks.clone();
         checks.retain(|_, check| {
-            g.members
+            review_group
+                .members
                 .iter()
                 .any(|id| check.matches(&self.state.clauses[id]))
         });
@@ -209,14 +213,14 @@ impl Core {
         let candidate = self.candidate(id)?;
         let tree = self.trees.put(&candidate)?;
         ensure!(
-            matches!(&self.clause(id)?.status,Active{verified:Some(v),..} if v==accept)
+            matches!(&self.clause(id)?.status,Active{verified:Some(verified_ticket),..} if verified_ticket==accept)
                 && self.ticket(id, &tree)? == accept,
             "verify again"
         );
-        let g = self.state.groups.get_mut(&key).unwrap();
-        g.steps.push((id.to_owned(), tree));
-        g.verified = None;
-        let revision = g.steps.len();
+        let review_group = self.state.groups.get_mut(&key).unwrap();
+        review_group.steps.push((id.to_owned(), tree));
+        review_group.verified = None;
+        let revision = review_group.steps.len();
         self.state.clauses.get_mut(id).unwrap().status = Integrated;
         self.save()?;
         if let Err(err) = fs::remove_dir_all(self.work(id)) {
@@ -229,9 +233,9 @@ impl Core {
     }
     /// 合成済みのGroupでも元のClauseだけの差分を返す。
     pub(super) fn step_pair(&self, id: &str) -> Result<(Tree, Tree)> {
-        let g = self.group(self.group_of(id).context("missing group")?)?;
-        let mut before = &g.anchor;
-        for (clause, after) in &g.steps {
+        let review_group = self.group(self.group_of(id).context("missing group")?)?;
+        let mut before = &review_group.anchor;
+        for (clause, after) in &review_group.steps {
             if clause == id {
                 return Ok((self.trees.get(before)?, self.trees.get(after)?));
             }
@@ -242,23 +246,23 @@ impl Core {
     /// 永続化するBaseを動かさず、コマンド内の投影先だけを切り替える。
     pub(super) fn select_group(&mut self, id: &str) -> Result<()> {
         if let Some(key) = self.group_of(id) {
-            let g = self.group(key)?;
-            if g.merged.is_none() {
-                self.base = self.trees.get(g.head())?;
+            let review_group = self.group(key)?;
+            if review_group.merged.is_none() {
+                self.base = self.trees.get(review_group.head())?;
             }
         }
         Ok(())
     }
     pub(super) fn working_key(&self, id: &str) -> &str {
         self.group_of(id)
-            .map(|k| self.state.groups[k].head())
+            .map(|group_key| self.state.groups[group_key].head())
             .unwrap_or(&self.state.base)
     }
     pub(super) fn group_of(&self, id: &str) -> Option<&str> {
         self.state
             .groups
             .iter()
-            .find(|(_, g)| g.members.iter().any(|m| m == id))
+            .find(|(_, review_group)| review_group.members.iter().any(|member_id| member_id == id))
             .map(|(key, _)| key.as_str())
     }
     pub(super) fn group(&self, key: &str) -> Result<&ReviewGroup> {
@@ -269,9 +273,9 @@ impl Core {
         let key = match cmd {
             /// 作業を保持したまま未マージのGroupを閉じる。
             Close { group } => {
-                let g = self.group(&group)?;
-                ensure!(g.merged.is_none(), "already merged");
-                for id in &g.members {
+                let review_group = self.group(&group)?;
+                ensure!(review_group.merged.is_none(), "already merged");
+                for id in &review_group.members {
                     ensure!(
                         !matches!(self.clause(id)?.status, Active { .. }),
                         "stack or integrate {id} first"
@@ -299,9 +303,14 @@ impl Core {
             }
             /// 承認済みのGroupをBaseへ反映する。--accept で同時承認も可能。
             Merge { group, accept } => {
-                let g = self.group(&group)?;
+                let review_group = self.group(&group)?;
                 let ticket = accept
-                    .or_else(|| g.approved.then(|| g.verified.clone()).flatten())
+                    .or_else(|| {
+                        review_group
+                            .approved
+                            .then(|| review_group.verified.clone())
+                            .flatten()
+                    })
                     .context("approve group first")?;
                 self.merge_group(&group, &ticket)?;
                 return output(json!({"ok":true,"revision":self.state.revision}));
@@ -310,12 +319,15 @@ impl Core {
             Verify { group } => return output(self.verify_group(&group)?),
             /// 統合差分または指定したClauseの差分を表示する。
             Diff { group, clause } => {
-                let g = self.group(&group)?;
+                let review_group = self.group(&group)?;
                 let (before, after) = if let Some(id) = clause {
-                    ensure!(g.members.contains(&id), "not a member");
+                    ensure!(review_group.members.contains(&id), "not a member");
                     self.step_pair(&id)?
                 } else {
-                    (self.trees.get(&g.anchor)?, self.trees.get(g.head())?)
+                    (
+                        self.trees.get(&review_group.anchor)?,
+                        self.trees.get(review_group.head())?,
+                    )
                 };
                 self.base = before;
                 return self.diff(&after);
@@ -326,31 +338,31 @@ impl Core {
                 return self.export(&dest);
             }
             Rebase { group } => {
-                let mut g = self.group(&group)?.clone();
-                ensure!(!g.closed, "group closed");
-                ensure!(g.merged.is_none(), "already merged");
-                for id in &g.members {
+                let mut review_group = self.group(&group)?.clone();
+                ensure!(!review_group.closed, "group closed");
+                ensure!(review_group.merged.is_none(), "already merged");
+                for id in &review_group.members {
                     ensure!(
                         !matches!(self.clause(id)?.status, Active { .. }),
                         "stack or integrate {id} first"
                     );
                 }
                 let mut tree = self.base.clone();
-                for (id, key) in &mut g.steps {
+                for (id, key) in &mut review_group.steps {
                     let (before, after) = self.step_pair(id)?;
                     tree = self.project(self.clause(id)?, &before, &after, &tree)?.0;
                     *key = self.trees.put(&tree)?;
                 }
-                g.anchor = self.state.base.clone();
-                self.state.groups.insert(group.clone(), g);
+                review_group.anchor = self.state.base.clone();
+                self.state.groups.insert(group.clone(), review_group);
                 group
             }
             /// Group全体へのレビューコメントを追加する。
             Comment { group, body } => {
                 ensure!(!body.trim().is_empty(), "empty comment");
-                let g = self.state.groups.get_mut(&group).context("unknown group")?;
-                let id = fresh(g.comments.iter().map(|c| &c.id));
-                g.comments.push(ClauseComment {
+                let review_group = self.state.groups.get_mut(&group).context("unknown group")?;
+                let id = fresh(review_group.comments.iter().map(|comment| &comment.id));
+                review_group.comments.push(ClauseComment {
                     id: id.clone(),
                     author: "user".into(),
                     body,
@@ -418,7 +430,7 @@ impl Core {
                     .get_mut(&group)
                     .unwrap()
                     .members
-                    .retain(|m| m != &clause);
+                    .retain(|member_id| member_id != &clause);
                 group
             }
         };
