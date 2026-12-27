@@ -1482,6 +1482,7 @@
         prefill = ''
         cli = current ? 'yhub clause show ' + current : 'yhub status'
         render(mode)
+        $('.yh-list-row.selected')?.scrollIntoView({ block: 'nearest' })
         if (reviewGroupId) groupReview(reviewGroupId, db.groups[reviewGroupId])
       }
 
@@ -1539,6 +1540,9 @@
           )
         const active = clause.status === 'active',
           stack = clause.status === 'stack'
+        // 前提待ちの作業はHubを作らず、最新の退避差分だけを表示する。
+        const savedDraft = stack && db.drafts.find((draft) => draft.clause_id === clause.id)
+        const reviewDiffs = savedDraft ? savedDraft.diffs : clause.diffs
         let html =
           '<div class="bar" style="margin-bottom:6px">' +
           badge(clause.id, 'accent') +
@@ -1552,8 +1556,8 @@
             '<div class="bar"><span>待機中（右ペインの「Activate」で作業フォルダ hubs/' +
             esc(clause.id) +
             '/ を作成します）</span><span class="grow"></span>' +
-            (db.drafts.some((draft) => draft.clause_id === clause.id)
-              ? btn('Draft確認', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+            (savedDraft
+              ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('Draft確認', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
               : '') +
             '</div>'
         } else {
@@ -1588,7 +1592,7 @@
         if (sub < 2)
           return (
             html +
-            (renderDiffs(clause.diffs, sub === 1) ||
+            (renderDiffs(reviewDiffs, sub === 1) ||
               (!stack && !clause.error ? '<p class="muted">変更はありません。</p>' : ''))
           )
         if (sub === 2)
@@ -2071,7 +2075,7 @@
             btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
             '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
           '<p>統合差分　' + group.steps + ' / ' + group.members.length + '</p>' +
-          renderDiffs(group.diffs) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''))
+          renderDiffs(group.diffs, sub === 1) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''))
       }
 
       function inspector(clause) {
