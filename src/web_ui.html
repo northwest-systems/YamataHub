@@ -1087,9 +1087,9 @@
     <script>
       class YhOrochiLogo extends HTMLElement {
         connectedCallback() {
-          if (this.shadowRoot) return
-          const sr = this.attachShadow({ mode: 'open' })
-          const sz = Number(this.getAttribute('size') || 24)
+          if (this.shadowRoot) return;
+          const sr = this.attachShadow({ mode: 'open' });
+          const sz = Number(this.getAttribute('size') || 24);
           const specs = [
             { deg: -98, len: 23.5, outer: true },
             { deg: -70, len: 26.0, outer: true },
@@ -1099,39 +1099,39 @@
             { deg: 42, len: 28.5, outer: false },
             { deg: 70, len: 26.0, outer: true },
             { deg: 98, len: 23.5, outer: true },
-          ]
-          const cy = 41
+          ];
+          const cy = 41;
           const serpents = specs
             .map(({ deg, len, outer }) => {
-              const cls = outer ? 'outer' : 'inner'
-              const tipY = cy - len
-              const bend = deg < 0 ? -3.8 : 3.8
-              return `<g transform="rotate(${deg} 32 ${cy})"><path class="neck ${cls}" d="M 32 ${cy - 6.5} C ${32 - bend} ${cy - len * 0.45}, ${32 + bend} ${cy - len * 0.72}, 32 ${tipY + 7.2}"/><path class="head ${cls}" d="M 32 ${tipY} L 35.8 ${tipY + 4.8} L 34.1 ${tipY + 8.9} L 32 ${tipY + 7.4} L 29.9 ${tipY + 8.9} L 28.2 ${tipY + 4.8} Z"/><circle class="eye" cx="32" cy="${tipY + 4.6}" r="1.05"/></g>`
+              const cls = outer ? 'outer' : 'inner';
+              const tipY = cy - len;
+              const bend = deg < 0 ? -3.8 : 3.8;
+              return `<g transform="rotate(${deg} 32 ${cy})"><path class="neck ${cls}" d="M 32 ${cy - 6.5} C ${32 - bend} ${cy - len * 0.45}, ${32 + bend} ${cy - len * 0.72}, 32 ${tipY + 7.2}"/><path class="head ${cls}" d="M 32 ${tipY} L 35.8 ${tipY + 4.8} L 34.1 ${tipY + 8.9} L 32 ${tipY + 7.4} L 29.9 ${tipY + 8.9} L 28.2 ${tipY + 4.8} Z"/><circle class="eye" cx="32" cy="${tipY + 4.6}" r="1.05"/></g>`;
             })
-            .join('')
-          sr.innerHTML = `<style>:host{display:inline-flex;align-items:center;justify-content:center;flex:none}svg{width:${sz}px;height:${sz}px;display:block}.bg{fill:var(--yh-bg-code,#13141c);stroke:var(--yh-border-strong,#414868);stroke-width:2.2}.neck{fill:none;stroke-width:2.5;stroke-linecap:square}.neck.inner{stroke:var(--yh-accent,#7aa2f7)}.neck.outer{stroke:var(--yh-accent-2,#bb9af7)}.head.inner{fill:var(--yh-accent,#7aa2f7)}.head.outer{fill:var(--yh-accent-2,#bb9af7)}.eye{fill:var(--yh-ng,#f7768e)}.coil-outer{fill:var(--yh-bg-surface,#1f2335);stroke:var(--yh-accent,#7aa2f7);stroke-width:2.4}.coil-inner{fill:var(--yh-accent-2,#bb9af7)}</style><svg viewBox="0 0 64 64" role="img" aria-label="YamataHub"><rect class="bg" x="2" y="2" width="60" height="60"/>${serpents}<polygon class="coil-outer" points="32,33 39,36 40,44 32,48 24,44 25,36"/><polygon class="coil-inner" points="32,36.2 35.6,41 32,45.2 28.4,41"/></svg>`
+            .join('');
+          sr.innerHTML = `<style>:host{display:inline-flex;align-items:center;justify-content:center;flex:none}svg{width:${sz}px;height:${sz}px;display:block}.bg{fill:var(--yh-bg-code,#13141c);stroke:var(--yh-border-strong,#414868);stroke-width:2.2}.neck{fill:none;stroke-width:2.5;stroke-linecap:square}.neck.inner{stroke:var(--yh-accent,#7aa2f7)}.neck.outer{stroke:var(--yh-accent-2,#bb9af7)}.head.inner{fill:var(--yh-accent,#7aa2f7)}.head.outer{fill:var(--yh-accent-2,#bb9af7)}.eye{fill:var(--yh-ng,#f7768e)}.coil-outer{fill:var(--yh-bg-surface,#1f2335);stroke:var(--yh-accent,#7aa2f7);stroke-width:2.4}.coil-inner{fill:var(--yh-accent-2,#bb9af7)}</style><svg viewBox="0 0 64 64" role="img" aria-label="YamataHub"><rect class="bg" x="2" y="2" width="60" height="60"/>${serpents}<polygon class="coil-outer" points="32,33 39,36 40,44 32,48 24,44 25,36"/><polygon class="coil-inner" points="32,36.2 35.6,41 32,45.2 28.4,41"/></svg>`;
         }
       }
-      customElements.define('yh-orochi-logo', YhOrochiLogo)
+      customElements.define('yh-orochi-logo', YhOrochiLogo);
 
-      const demo = location.protocol === 'file:'
-      const $ = (s) => document.querySelector(s)
-      const root = document.documentElement
+      const demo = location.protocol === 'file:';
+      const $ = (s) => document.querySelector(s);
+      const root = document.documentElement;
       const esc = (v) =>
         String(v ?? '').replace(
           /[&<>"']/g,
           (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-        )
+        );
 
-      const mainTabs = ['差分', '作成・編集', '秘匿・検査', '退避差分', '履歴・占有']
-      const subTabs = ['上下比較', '左右比較', '元コード', 'ファイル構成']
+      const mainTabs = ['差分', '作成・編集', '秘匿・検査', '退避差分', '履歴・占有'];
+      const subTabs = ['上下比較', '左右比較', '元コード', 'ファイル構成'];
       const filters = [
         ['all', '全件'],
         ['active', '作業中'],
         ['stack', '待機中'],
         ['integrated', '統合済'],
         ['merged', '取込済'],
-      ]
+      ];
       const swatchDefs = [
         ['default', 'Default', '#7aa2f7'],
         ['monochrome', 'Monochrome', 'linear-gradient(135deg,#e4e4e7 50%,#414868 50%)'],
@@ -1142,7 +1142,7 @@
         ['yellow', 'Yellow', '#e0af68'],
         ['orange', 'Orange', '#ff9e64'],
         ['gaming', 'Gaming', 'linear-gradient(90deg,#f7768e,#9ece6a,#7dcfff,#bb9af7)'],
-      ]
+      ];
 
       let state,
         db,
@@ -1156,45 +1156,45 @@
         log = {},
         timer,
         gamingRAF = null,
-        activeAccent = 'default'
+        activeAccent = 'default';
 
       function stopGaming() {
         if (gamingRAF) {
-          cancelAnimationFrame(gamingRAF)
-          gamingRAF = null
+          cancelAnimationFrame(gamingRAF);
+          gamingRAF = null;
         }
-        root.style.removeProperty('--yh-accent')
-        root.style.removeProperty('--yh-accent-2')
-        root.style.removeProperty('--yh-accent-soft')
+        root.style.removeProperty('--yh-accent');
+        root.style.removeProperty('--yh-accent-2');
+        root.style.removeProperty('--yh-accent-soft');
       }
       function startGaming() {
         const tick = (t) => {
-          const hue = (t / 35) % 360
-          const l = root.dataset.mode === 'light' ? '38%' : '72%'
-          root.style.setProperty('--yh-accent', `hsl(${hue}, 82%, ${l})`)
-          root.style.setProperty('--yh-accent-2', `hsl(${(hue + 60) % 360}, 78%, ${l})`)
-          root.style.setProperty('--yh-accent-soft', `hsla(${hue}, 82%, 55%, 0.16)`)
-          gamingRAF = requestAnimationFrame(tick)
-        }
-        gamingRAF = requestAnimationFrame(tick)
+          const hue = (t / 35) % 360;
+          const l = root.dataset.mode === 'light' ? '38%' : '72%';
+          root.style.setProperty('--yh-accent', `hsl(${hue}, 82%, ${l})`);
+          root.style.setProperty('--yh-accent-2', `hsl(${(hue + 60) % 360}, 78%, ${l})`);
+          root.style.setProperty('--yh-accent-soft', `hsla(${hue}, 82%, 55%, 0.16)`);
+          gamingRAF = requestAnimationFrame(tick);
+        };
+        gamingRAF = requestAnimationFrame(tick);
       }
       function setTheme(mode, accent) {
-        stopGaming()
-        root.dataset.mode = mode === 'light' ? 'light' : 'dark'
-        activeAccent = swatchDefs.some(([k]) => k === accent) ? accent : 'default'
-        root.dataset.accent = activeAccent === 'gaming' ? 'default' : activeAccent
-        if (activeAccent === 'gaming') startGaming()
+        stopGaming();
+        root.dataset.mode = mode === 'light' ? 'light' : 'dark';
+        activeAccent = swatchDefs.some(([k]) => k === accent) ? accent : 'default';
+        root.dataset.accent = activeAccent === 'gaming' ? 'default' : activeAccent;
+        if (activeAccent === 'gaming') startGaming();
         try {
-          localStorage.yhub_theme_mode = root.dataset.mode
-          localStorage.yhub_theme_accent = activeAccent
+          localStorage.yhub_theme_mode = root.dataset.mode;
+          localStorage.yhub_theme_accent = activeAccent;
         } catch {}
       }
       try {
-        setTheme(localStorage.yhub_theme_mode, localStorage.yhub_theme_accent)
+        setTheme(localStorage.yhub_theme_mode, localStorage.yhub_theme_accent);
       } catch {}
 
-      let handlers = []
-      const items = (arr, fn) => arr.map(fn).join('')
+      let handlers = [];
+      const items = (arr, fn) => arr.map(fn).join('');
 
       const badge = (text, tone = '', tip = text) =>
         '<span class="yh-badge ' +
@@ -1203,26 +1203,26 @@
         esc(tip) +
         '"><span>' +
         esc(text) +
-        '</span></span>'
+        '</span></span>';
 
       function splitIcon(raw) {
         let pre = '',
           suf = '',
-          txt = String(raw ?? '')
-        const pm = txt.match(/^([＋✓✕✎⎘↻])\s+(.+)$/)
+          txt = String(raw ?? '');
+        const pm = txt.match(/^([＋✓✕✎⎘↻])\s+(.+)$/);
         if (pm) {
-          pre = pm[1]
-          txt = pm[2]
+          pre = pm[1];
+          txt = pm[2];
         }
-        const sm = txt.match(/^(.+)\s+([▸▾↗])$/)
+        const sm = txt.match(/^(.+)\s+([▸▾↗])$/);
         if (sm) {
-          txt = sm[1]
-          suf = sm[2]
+          txt = sm[1];
+          suf = sm[2];
         }
-        return [pre, txt, suf]
+        return [pre, txt, suf];
       }
       function btn(label, fn, variant = 'ghost', disabled = false, tip = label) {
-        const [pre, txt, suf] = splitIcon(label)
+        const [pre, txt, suf] = splitIcon(label);
         return (
           '<button type="button" class="yh-btn ' +
           variant +
@@ -1239,7 +1239,7 @@
           '</span><i class="b-ico" aria-hidden="true">' +
           esc(suf) +
           '</i></button>'
-        )
+        );
       }
       function iconBtn(glyph, fn, tip, disabled = false) {
         return (
@@ -1252,7 +1252,7 @@
           '>' +
           esc(glyph) +
           '</button>'
-        )
+        );
       }
       function tabBtn(label, fn, active = false) {
         return (
@@ -1265,7 +1265,7 @@
           '"><span>' +
           esc(label) +
           '</span></button>'
-        )
+        );
       }
       function segBtn(label, fn, active = false) {
         return (
@@ -1278,7 +1278,7 @@
           '"><span>' +
           esc(label) +
           '</span></button>'
-        )
+        );
       }
       function toggleSwitch(label, isOn, fn, tip = label, disabled = false) {
         return (
@@ -1293,7 +1293,7 @@
           '><span class="t-lbl">' +
           esc(label) +
           '</span><span class="t-track"></span></button>'
-        )
+        );
       }
       const kv = (k, v) =>
         '<div class="yh-kv" title="' +
@@ -1302,14 +1302,14 @@
         esc(k) +
         '</span><span class="yh-kv-v">' +
         esc(v) +
-        '</span></div>'
+        '</span></div>';
 
       function clauseStateBadge(clause) {
-        if (clause.status === 'integrated') return badge('統合済', 'accent')
-        if (clause.status === 'merged') return badge('rev ' + clause.revision, 'ok', '取り込み済 rev ' + clause.revision)
+        if (clause.status === 'integrated') return badge('統合済', 'accent');
+        if (clause.status === 'merged') return badge('rev ' + clause.revision, 'ok', '取り込み済 rev ' + clause.revision);
         if (clause.status === 'active')
-          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent')
-        return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted')
+          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent');
+        return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
       }
       function clauseRow(clause, isSelected) {
         return (
@@ -1326,23 +1326,23 @@
           '</span><span class="yh-ell">' +
           esc(clause.title) +
           '</span></div>'
-        )
+        );
       }
 
       document.onclick = (e) => {
-        const el = e.target.closest('[data-action]')
-        if (el && !el.disabled) handlers[el.dataset.action]()
-      }
+        const el = e.target.closest('[data-action]');
+        if (el && !el.disabled) handlers[el.dataset.action]();
+      };
       document.onkeydown = (e) => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.yh-list-row[data-action]')) {
-          e.preventDefault()
-          handlers[e.target.dataset.action]()
+          e.preventDefault();
+          handlers[e.target.dataset.action]();
         }
-      }
+      };
       function notice(msg) {
-        clearTimeout(timer)
-        $('#notice').textContent = msg
-        timer = setTimeout(() => ($('#notice').textContent = ''), 4500)
+        clearTimeout(timer);
+        $('#notice').textContent = msg;
+        timer = setTimeout(() => ($('#notice').textContent = ''), 4500);
       }
 
       const counts = (files) =>
@@ -1350,19 +1350,19 @@
         files.reduce((a, d) => a + d.added, 0) +
         '</b> / <b class="ng">-' +
         files.reduce((a, d) => a + d.removed, 0) +
-        '</b></span>'
+        '</b></span>';
 
       function diffLine(l, pair) {
-        if (!l) return '<div class="yh-dempty"></div>'
-        let text = esc(l.text)
+        if (!l) return '<div class="yh-dempty"></div>';
+        let text = esc(l.text);
         if (pair) {
           const a = Array.from(l.text),
-            b = Array.from(pair.text)
+            b = Array.from(pair.text);
           let start = 0,
-            end = 0
-          while (start < Math.min(a.length, b.length) && a[start] === b[start]) start++
-          while (end < Math.min(a.length, b.length) - start && a.at(-end - 1) === b.at(-end - 1)) end++
-          const part = (i, j) => esc(a.slice(i, j).join(''))
+            end = 0;
+          while (start < Math.min(a.length, b.length) && a[start] === b[start]) start++;
+          while (end < Math.min(a.length, b.length) - start && a.at(-end - 1) === b.at(-end - 1)) end++;
+          const part = (i, j) => esc(a.slice(i, j).join(''));
           text =
             part(0, start) +
             '<mark class="' +
@@ -1370,7 +1370,7 @@
             '">' +
             part(start, a.length - end) +
             '</mark>' +
-            part(a.length - end)
+            part(a.length - end);
         }
         return (
           '<div class="yh-dline ' +
@@ -1384,33 +1384,33 @@
           '"></i><code>' +
           text +
           '</code></div>'
-        )
+        );
       }
       function renderDiffs(files, split = false) {
         return files
           .map((d) => {
             let html = split
               ? '<div class="yh-split-colhdr">変更前 (Base)</div><div class="yh-split-colhdr">変更後 (Hub)</div>'
-              : ''
-            let i = 0
+              : '';
+            let i = 0;
             while (i < d.lines.length) {
               if (d.lines[i].tag === 'context') {
-                html += diffLine(d.lines[i++]).repeat(split ? 2 : 1)
-                continue
+                html += diffLine(d.lines[i++]).repeat(split ? 2 : 1);
+                continue;
               }
               const del = [],
-                add = []
+                add = [];
               while (i < d.lines.length && d.lines[i].tag !== 'context') {
                 const l = d.lines[i++]
-                ;(l.tag === 'del' ? del : add).push(l)
+                ;(l.tag === 'del' ? del : add).push(l);
               }
               if (split) {
                 for (let j = 0; j < Math.max(del.length, add.length); j++)
-                  html += diffLine(del[j], add[j]) + diffLine(add[j], del[j])
+                  html += diffLine(del[j], add[j]) + diffLine(add[j], del[j]);
               } else
                 html +=
                   del.map((l, j) => diffLine(l, add[j])).join('') +
-                  add.map((l, j) => diffLine(l, del[j])).join('')
+                  add.map((l, j) => diffLine(l, del[j])).join('');
             }
             return (
               '<div class="yh-diff-box"><div class="yh-diff-hdr">' +
@@ -1429,78 +1429,78 @@
               '">' +
               html +
               '</div></div>'
-            )
+            );
           })
-          .join('')
+          .join('');
       }
 
       // 表示順が変わってもリンクの意味を保てるようにタブ名で記録する。
-      const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history']
-      const viewNames = ['unified', 'split', 'context', 'files']
-      let loadSequence = 0
-      let collapsedGroups = new Set()
-      let reviewGroupId = null
+      const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history'];
+      const viewNames = ['unified', 'split', 'context', 'files'];
+      let loadSequence = 0;
+      let collapsedGroups = new Set();
+      let reviewGroupId = null;
 
       function syncAddress(mode = 'replace') {
-        if (!db) return
-        const params = new URLSearchParams()
-        const project = state.projects.find((entry) => entry.home === db.home)
-        if (project?.project_key) params.set('project', project.project_key)
-        if (current) params.set('clause', current)
-        params.set('tab', tabNames[tab])
-        params.set('view', viewNames[sub])
-        if (clauseFilter !== 'all') params.set('filter', clauseFilter)
-        if (tab === 1 && editing) params.set('edit', '1')
+        if (!db) return;
+        const params = new URLSearchParams();
+        const project = state.projects.find((entry) => entry.home === db.home);
+        if (project?.project_key) params.set('project', project.project_key);
+        if (current) params.set('clause', current);
+        params.set('tab', tabNames[tab]);
+        params.set('view', viewNames[sub]);
+        if (clauseFilter !== 'all') params.set('filter', clauseFilter);
+        if (tab === 1 && editing) params.set('edit', '1');
         for (const side of ['left', 'right']) {
-          if (requestedWidths[side] !== null) params.set(side, requestedWidths[side])
+          if (requestedWidths[side] !== null) params.set(side, requestedWidths[side]);
         }
-        if (collapsedGroups.size) params.set('collapsed', [...collapsedGroups].sort().join(','))
-        if (reviewGroupId) params.set('group', reviewGroupId)
-        const fragment = '#' + params.toString()
-        if (fragment === location.hash) return
-        if (mode === 'push') history.pushState(null, '', fragment)
-        else history.replaceState(null, '', fragment)
+        if (collapsedGroups.size) params.set('collapsed', [...collapsedGroups].sort().join(','));
+        if (reviewGroupId) params.set('group', reviewGroupId);
+        const fragment = '#' + params.toString();
+        if (fragment === location.hash) return;
+        if (mode === 'push') history.pushState(null, '', fragment);
+        else history.replaceState(null, '', fragment);
       }
 
       function restoreView(params, mode = 'replace') {
-        if ($('dialog').open) $('dialog').close()
+        if ($('dialog').open) $('dialog').close();
         for (const side of ['left', 'right']) {
-          const width = Number(params.get(side))
+          const width = Number(params.get(side));
           requestedWidths[side] = Number.isInteger(width) && width >= minimumWidths[side] && width <= 16384
-            ? width : null
+            ? width : null;
         }
-        const groupIds = new Set(Object.keys(db?.groups || {}))
-        collapsedGroups = new Set((params.get('collapsed') || '').split(',').filter((key) => groupIds.has(key)))
-        reviewGroupId = groupIds.has(params.get('group')) ? params.get('group') : null
-        const requestedClause = params.get('clause')
+        const groupIds = new Set(Object.keys(db?.groups || {}));
+        collapsedGroups = new Set((params.get('collapsed') || '').split(',').filter((key) => groupIds.has(key)));
+        reviewGroupId = groupIds.has(params.get('group')) ? params.get('group') : null;
+        const requestedClause = params.get('clause');
         current = db?.clauses.find((clause) => clause.id === requestedClause)?.id ??
-          db?.clauses.find((clause) => clause.status === 'active')?.id ?? db?.clauses[0]?.id
-        tab = Math.max(0, tabNames.indexOf(params.get('tab')))
-        sub = Math.max(0, viewNames.indexOf(params.get('view')))
-        clauseFilter = filters.find(([key]) => key === params.get('filter'))?.[0] || 'all'
-        editing = tab === 1 && current === requestedClause && params.get('edit') === '1'
-        prefill = ''
-        cli = current ? 'yhub clause show ' + current : 'yhub status'
-        render(mode)
-        $('.yh-list-row.selected')?.scrollIntoView({ block: 'nearest' })
-        if (reviewGroupId) groupReview(reviewGroupId, db.groups[reviewGroupId])
+          db?.clauses.find((clause) => clause.status === 'active')?.id ?? db?.clauses[0]?.id;
+        tab = Math.max(0, tabNames.indexOf(params.get('tab')));
+        sub = Math.max(0, viewNames.indexOf(params.get('view')));
+        clauseFilter = filters.find(([key]) => key === params.get('filter'))?.[0] || 'all';
+        editing = tab === 1 && current === requestedClause && params.get('edit') === '1';
+        prefill = '';
+        cli = current ? 'yhub clause show ' + current : 'yhub status';
+        render(mode);
+        $('.yh-list-row.selected')?.scrollIntoView({ block: 'nearest' });
+        if (reviewGroupId) groupReview(reviewGroupId, db.groups[reviewGroupId]);
       }
 
       const go = (tabIndex, cmdText) => {
-        tab = tabIndex
-        if (cmdText) cli = cmdText
-        render('push')
-      }
+        tab = tabIndex;
+        if (cmdText) cli = cmdText;
+        render('push');
+      };
       const select = (id) => {
-        current = id
-        go(0, 'yhub clause show ' + id)
-      }
+        current = id;
+        go(0, 'yhub clause show ' + id);
+      };
       const edit = (existing = false, s = '') => {
-        editing = existing
-        prefill = s
-        go(1, existing ? 'yhub clause update ' + current : 'yhub clause create ...')
-      }
-      const selected = () => db.clauses.find((c) => c.id === current)
+        editing = existing;
+        prefill = s;
+        go(1, existing ? 'yhub clause update ' + current : 'yhub clause create ...');
+      };
+      const selected = () => db.clauses.find((c) => c.id === current);
       const hidden = (p) =>
         db.hides.find(
           (h) =>
@@ -1508,28 +1508,28 @@
             h.paths.some(
               (r) => p.toLowerCase() === r.toLowerCase() || p.toLowerCase().startsWith(r.toLowerCase() + '/'),
             ),
-        )
+        );
       const pathOf = (s) =>
         s
           .replace(/^[^:]+:/, '')
           .split('#')[0]
-          .replace(/\/$/, '')
+          .replace(/\/$/, '');
       function conflicts(a, b) {
         const x = pathOf(a).toLowerCase(),
-          y = pathOf(b).toLowerCase()
+          y = pathOf(b).toLowerCase();
         return x === y
           ? !a.includes('#') || !b.includes('#') || a.split('#')[1] === b.split('#')[1]
-          : x.startsWith(y + '/') || y.startsWith(x + '/')
+          : x.startsWith(y + '/') || y.startsWith(x + '/');
       }
       const owner = (s) =>
-        db.clauses.find((c) => c.status === 'active' && c.scopes.some((t) => conflicts(t, s)))
+        db.clauses.find((c) => c.status === 'active' && c.scopes.some((t) => conflicts(t, s)));
 
       function statusBadges(clause) {
-        if (clause.status === 'integrated') return badge('Group 統合済', 'accent')
-        if (clause.status === 'merged') return badge('取込済', 'ok') + badge('rev ' + clause.revision, 'muted')
+        if (clause.status === 'integrated') return badge('Group 統合済', 'accent');
+        if (clause.status === 'merged') return badge('取込済', 'ok') + badge('rev ' + clause.revision, 'muted');
         if (clause.status === 'active')
-          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent')
-        return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted')
+          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent');
+        return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
       }
 
       function review(clause) {
@@ -1537,12 +1537,12 @@
           return (
             '<p>Clause を選択するか、新しく作成してください。</p>' +
             btn('＋ 作成', () => edit(), 'solid')
-          )
+          );
         const active = clause.status === 'active',
-          stack = clause.status === 'stack'
+          stack = clause.status === 'stack';
         // 前提待ちの作業はHubを作らず、最新の退避差分だけを表示する。
-        const savedDraft = stack && db.drafts.find((draft) => draft.clause_id === clause.id)
-        const reviewDiffs = savedDraft ? savedDraft.diffs : clause.diffs
+        const savedDraft = stack && db.drafts.find((draft) => draft.clause_id === clause.id);
+        const reviewDiffs = savedDraft ? savedDraft.diffs : clause.diffs;
         let html =
           '<div class="bar" style="margin-bottom:6px">' +
           badge(clause.id, 'accent') +
@@ -1550,7 +1550,7 @@
           items(clause.scopes, (scope) => '<code class="yh-scope">' + esc(scope) + '</code>') +
           '</div><h2>' +
           esc(clause.title) +
-          '</h2><article>'
+          '</h2><article>';
         if (stack) {
           html +=
             '<div class="bar"><span>待機中（右ペインの「Activate」で作業フォルダ hubs/' +
@@ -1559,7 +1559,7 @@
             (savedDraft
               ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('Draft確認', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
               : '') +
-            '</div>'
+            '</div>';
         } else {
           html +=
             '<div class="bar"><b>比較: ' +
@@ -1572,7 +1572,7 @@
             clause.diffs.length +
             ' ファイル</span>' +
             counts(clause.diffs) +
-            '</div>'
+            '</div>';
         }
         html +=
           '</article><div class="yh-tabbar" style="border:1px solid var(--yh-border);margin-bottom:10px">' +
@@ -1580,21 +1580,21 @@
             tabBtn(
               tabLabel,
               () => {
-                sub = tabIndex
-                cli = 'yhub hub ' + ['diff', 'diff', 'context', 'show'][tabIndex] + ' ' + clause.id
-                render('push')
+                sub = tabIndex;
+                cli = 'yhub hub ' + ['diff', 'diff', 'context', 'show'][tabIndex] + ' ' + clause.id;
+                render('push');
               },
               sub === tabIndex,
             ),
           ) +
-          '</div>'
-        if (clause.error) html += '<p class="ng">' + esc(clause.error) + '</p>'
+          '</div>';
+        if (clause.error) html += '<p class="ng">' + esc(clause.error) + '</p>';
         if (sub < 2)
           return (
             html +
             (renderDiffs(reviewDiffs, sub === 1) ||
               (!stack && !clause.error ? '<p class="muted">変更はありません。</p>' : ''))
-          )
+          );
         if (sub === 2)
           return (
             html +
@@ -1607,8 +1607,8 @@
                 esc(contextBlock.code) +
                 '</pre></article>',
             ) || '<p class="muted">該当する元コードはありません。</p>')
-          )
-        if (!active) return html + '<p class="muted">現在、稼働中の作業フォルダはありません。</p>'
+          );
+        if (!active) return html + '<p class="muted">現在、稼働中の作業フォルダはありません。</p>';
         return (
           html +
           '<p class="muted">秘匿中 (hide) のファイルは作業フォルダに出力されず、Verify 実行時のみ一時領域で合流します。</p>' +
@@ -1633,7 +1633,7 @@
               '</td></tr>',
           ) +
           '</tbody></table>'
-        )
+        );
       }
 
       const labels = {
@@ -1656,18 +1656,18 @@
         kind: '分類',
         status: '対応状態',
         from_clause: '発見元 Clause ID',
-      }
+      };
       const choices = {
         kind: ['issue', 'proposal'],
         status: ['open', 'accepted', 'deferred', 'dismissed', 'resolved'],
-      }
-      const arrays = ['scopes', 'depends', 'criteria', 'criteria_checks', 'paths', 'targets', 'command']
+      };
+      const arrays = ['scopes', 'depends', 'criteria', 'criteria_checks', 'paths', 'targets', 'command'];
 
       function form(action, fields, data = {}, extra = {}) {
-        const excludeId = extra.id || ''
+        const excludeId = extra.id || '';
         const html = items(fields.split(' '), (k) => {
           const value = data[k] ?? '',
-            many = arrays.includes(k)
+            many = arrays.includes(k);
           if (k === 'hidden') {
             return (
               '<div><label class="yh-check"><input type="checkbox" name="hidden" ' +
@@ -1675,10 +1675,10 @@
               '><span>' +
               labels[k] +
               '</span></label></div>'
-            )
+            );
           }
           if (k === 'depends' && db?.clauses?.length) {
-            const cands = db.clauses.filter((x) => x.id !== excludeId)
+            const cands = db.clauses.filter((x) => x.id !== excludeId);
             return cands.length
               ? '<div class="field-lbl">' +
                   labels[k] +
@@ -1695,7 +1695,7 @@
                       '</span></label>',
                   ) +
                   '</div></div>'
-              : ''
+              : '';
           }
           if (k === 'criteria_checks' && db?.checks?.length) {
             return (
@@ -1714,7 +1714,7 @@
                   '</span></label>',
               ) +
               '</div></div>'
-            )
+            );
           }
           return (
             '<label class="field-lbl">' +
@@ -1737,28 +1737,28 @@
                   '</textarea>'
                 : '<input class="yh-input" name="' + k + '" value="' + esc(value) + '">') +
             '</label>'
-          )
-        })
+          );
+        });
         const index =
           handlers.push(async (f) => {
-            const args = { ...extra }
+            const args = { ...extra };
             for (const k of fields.split(' ')) {
               if (k === 'depends' && f.querySelector('[name="depends_chk"]')) {
-                args.depends = [...f.querySelectorAll('[name="depends_chk"]:checked')].map((x) => x.value)
-                continue
+                args.depends = [...f.querySelectorAll('[name="depends_chk"]:checked')].map((x) => x.value);
+                continue;
               }
               if (k === 'criteria_checks' && f.querySelector('[name="cc_chk"]')) {
                 args.criteria_checks = [...f.querySelectorAll('[name="cc_chk"]:checked')].map(
                   (x) => x.value,
-                )
-                continue
+                );
+                continue;
               }
-              const input = f.elements.namedItem(k)
+              const input = f.elements.namedItem(k);
               if (!input) {
-                args[k] = arrays.includes(k) ? [] : null
-                continue
+                args[k] = arrays.includes(k) ? [] : null;
+                continue;
               }
-              const value = input.value
+              const value = input.value;
               args[k] = arrays.includes(k)
                 ? value
                     .split(/\r?\n/)
@@ -1768,10 +1768,10 @@
                   ? input.checked
                   : !value && ['expect', 'from_clause'].includes(k)
                     ? null
-                    : value
+                    : value;
             }
-            await act(action, args)
-          }) - 1
+            await act(action, args);
+          }) - 1;
         return (
           '<form data-submit="' +
           index +
@@ -1780,14 +1780,14 @@
           '<div style="margin-top:8px"><button class="yh-btn solid" ' +
           (state.read_only ? 'disabled' : '') +
           '><i class="b-ico" aria-hidden="true">✓</i><span class="b-txt">保存</span><i class="b-ico" aria-hidden="true"></i></button></div></form>'
-        )
+        );
       }
       document.onsubmit = (e) => {
-        e.preventDefault()
-        handlers[e.target.dataset.submit](e.target)
-      }
+        e.preventDefault();
+        handlers[e.target.dataset.submit](e.target);
+      };
       function popup(title, html) {
-        const d = $('dialog')
+        const d = $('dialog');
         d.innerHTML =
           '<div class="pane-head"><span class="pane-head-title">' +
           esc(title) +
@@ -1795,45 +1795,45 @@
           iconBtn('✕', () => d.close(), '閉じる') +
           '</div><div class="dlg-body">' +
           html +
-          '</div>'
-        d.showModal()
+          '</div>';
+        d.showModal();
       }
       function change(label, name, args, variant = 'ghost', disabled = false, cmdText = '') {
         return btn(
           label,
           () => {
             if (!name.endsWith('_delete') || confirm('削除しますか？')) {
-              if (cmdText) cli = cmdText
-              act(name, args)
+              if (cmdText) cli = cmdText;
+              act(name, args);
             }
           },
           variant,
           state.read_only || disabled,
           cmdText || label,
-        )
+        );
       }
       function allCandidateScopes() {
-        const list = []
+        const list = [];
         for (const p of db.files) {
-          const kind = p.endsWith('.md') || p.startsWith('docs/') ? 'doc:' : 'file:'
-          list.push(kind + p)
-          for (const fn of db.functions[p] || []) list.push(fn)
+          const kind = p.endsWith('.md') || p.startsWith('docs/') ? 'doc:' : 'file:';
+          list.push(kind + p);
+          for (const fn of db.functions[p] || []) list.push(fn);
         }
-        return list
+        return list;
       }
       function appendScopeChip(s) {
-        const ta = document.querySelector('form textarea[name="scopes"]')
-        if (!ta) return
+        const ta = document.querySelector('form textarea[name="scopes"]');
+        if (!ta) return;
         const cur = ta.value
           .split(/\r?\n/)
           .map((x) => x.trim())
-          .filter(Boolean)
-        if (!cur.includes(s)) cur.push(s)
-        ta.value = cur.join('\n')
+          .filter(Boolean);
+        if (!cur.includes(s)) cur.push(s);
+        ta.value = cur.join('\n');
       }
       function editor(c) {
-        const old = editing && c
-        const chips = allCandidateScopes()
+        const old = editing && c;
+        const chips = allCandidateScopes();
         return (
           '<div class="row"><h2>' +
           (old ? 'Clause 編集 · ' + c.id : 'Clause 作成') +
@@ -1856,7 +1856,7 @@
             old || { scopes: prefill ? [prefill] : [] },
             old ? { id: c.id } : {},
           )
-        )
+        );
       }
       const toggleHideBtn = (keys, toHidden) =>
         change(
@@ -1866,7 +1866,7 @@
           'ghost',
           false,
           'yhub ' + (toHidden ? 'hide ' : 'unhide ') + (keys.length ? keys.join(' ') : '--all'),
-        )
+        );
 
       function settings() {
         return (
@@ -1884,8 +1884,8 @@
                 h.key + ': ' + (h.hidden ? '秘匿中' : '表示中'),
                 h.hidden,
                 () => {
-                  cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key
-                  act('hide_toggle', { keys: [h.key], hidden: !h.hidden })
+                  cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
+                  act('hide_toggle', { keys: [h.key], hidden: !h.hidden });
                 },
                 'クリックで即時 hide / unhide 切替',
                 state.read_only,
@@ -1922,7 +1922,7 @@
               '</div></article>',
           ) +
           '</div></div>'
-        )
+        );
       }
       function drafts(c) {
         return (
@@ -1950,7 +1950,7 @@
               renderDiffs(d.diffs) +
               '</article>',
           ) || '<p class="muted">退避差分はありません。</p>')
-        )
+        );
       }
       function base() {
         return (
@@ -1972,7 +1972,7 @@
           items(db.files, (p) =>
             items(['file:' + p, ...(db.functions[p] || [])], (s) => {
               const h = hidden(p),
-                o = owner(s)
+                o = owner(s);
               return (
                 '<tr><td><code class="yh-scope">' +
                 esc(s) +
@@ -1995,15 +1995,15 @@
                     ? btn('移動 ▸', () => select(o.id), 'ghost')
                     : btn('＋ 作成', () => edit(false, s), 'soft')) +
                 '</td></tr>'
-              )
+              );
             }),
           ) +
           '</tbody></table>'
-        )
+        );
       }
       function findings() {
-        cli = 'yhub finding list'
-        render()
+        cli = 'yhub finding list';
+        render();
         popup(
           '別件メモ (yhub finding)',
           form('finding_create', 'title kind body scopes from_clause', { from_clause: current }) +
@@ -2031,35 +2031,35 @@
                 change('✕ 削除', 'finding_delete', { id: f.id }, 'danger') +
                 '</div></article>',
             ),
-        )
+        );
       }
       // 所属順を保ったまま絞り込み、空のGroupも編集できるようにする。
       function groupRows(rows, currentClause) {
-        const row = (clause) => clauseRow(clause, clause === currentClause)
-        if (demo) return items(rows, row)
-        const groups = Object.entries(db.groups || {})
-        const controls = btn('＋ Group', () => popup('Group 作成', form('group_create', 'title body')), 'soft', state.read_only)
+        const row = (clause) => clauseRow(clause, clause === currentClause);
+        if (demo) return items(rows, row);
+        const groups = Object.entries(db.groups || {});
+        const controls = btn('＋ Group', () => popup('Group 作成', form('group_create', 'title body')), 'soft', state.read_only);
         return controls + items(groups, ([id, group]) => {
-          const members = group.members.map((key) => rows.find((clause) => clause.id === key)).filter(Boolean)
+          const members = group.members.map((key) => rows.find((clause) => clause.id === key)).filter(Boolean);
           return '<details data-group="' + esc(id) + '"' + (collapsedGroups.has(id) ? '' : ' open') + '><summary style="padding:10px 0;cursor:pointer">' +
             esc(group.title) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
             '</summary>' + btn('レビュー ' + id, () => groupReview(id, group), 'soft') +
-            items(members, row) + '</details>'
-        }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((clause) => !clause.group), row)
+            items(members, row) + '</details>';
+        }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((clause) => !clause.group), row);
       }
 
       $('dialog').addEventListener('close', () => {
         if (!$('dialog').open && reviewGroupId) {
-          reviewGroupId = null
-          syncAddress()
+          reviewGroupId = null;
+          syncAddress();
         }
-      })
+      });
 
       function groupReview(id, group) {
-        reviewGroupId = id
-        syncAddress('push')
-        const available = db.clauses.filter((clause) => !clause.group && clause.status === 'stack')
-        const add = items(available, (clause) => change('＋ ' + clause.title, 'group_add', {id, clauses:[clause.id]}))
+        reviewGroupId = id;
+        syncAddress('push');
+        const available = db.clauses.filter((clause) => !clause.group && clause.status === 'stack');
+        const add = items(available, (clause) => change('＋ ' + clause.title, 'group_add', {id, clauses:[clause.id]}));
         popup(group.title, '<p>' + esc(group.description) + '</p>' +
           items(group.comments, (comment) => '<p>' + esc(comment.body) + '</p>') +
           btn('＋ コメント', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
@@ -2069,20 +2069,20 @@
             (group.stale ? change('Rebase', 'group_rebase', {id}) :
               change('Verify Group', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
             btn('Merge Group', () => {
-              if (confirm(group.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:group.verified})
+              if (confirm(group.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:group.verified});
             }, 'solid', state.read_only || !group.verified || group.stale) +
             change('閉じる', 'group_close', {id}) +
             btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
             '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
           '<p>統合差分　' + group.steps + ' / ' + group.members.length + '</p>' +
-          renderDiffs(group.diffs, sub === 1) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''))
+          renderDiffs(group.diffs, sub === 1) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''));
       }
 
       function inspector(clause) {
         if (!clause)
-          return '<div class="pane-head"><span class="pane-head-title">操作</span></div><div class="scroll"><small>未選択</small></div>'
+          return '<div class="pane-head"><span class="pane-head-title">操作</span></div><div class="scroll"><small>未選択</small></div>';
         const id = clause.id,
-          active = clause.status === 'active'
+          active = clause.status === 'active';
         return (
           '<div class="pane-head"><span class="pane-head-title">操作 · ' +
           esc(id) +
@@ -2119,8 +2119,8 @@
                 '✕ 破棄',
                 () => {
                   if (confirm('作業中の変更を破棄しますか？')) {
-                    cli = 'yhub hub stack ' + id + ' --discard'
-                    act('hub_stack', { id, discard: true })
+                    cli = 'yhub hub stack ' + id + ' --discard';
+                    act('hub_stack', { id, discard: true });
                   }
                 },
                 'danger',
@@ -2180,113 +2180,113 @@
               '</div></article>',
           ) +
           '</div>'
-        )
+        );
       }
 
       async function copyCli() {
         try {
-          await navigator.clipboard.writeText(cli)
-          notice('コピーしました: ' + cli)
+          await navigator.clipboard.writeText(cli);
+          notice('コピーしました: ' + cli);
         } catch {
-          notice(cli)
+          notice(cli);
         }
       }
 
       // 再描画をまたいで希望幅を保持し、狭い画面では余裕のある分だけ縮める。
-      const requestedWidths = { left: null, right: null }
-      const minimumWidths = { left: 240, right: 260 }
+      const requestedWidths = { left: null, right: null };
+      const minimumWidths = { left: 240, right: 260 };
 
       function layoutPanes() {
-        const workspace = $('#app > main')
-        if (!workspace) return
-        const styles = getComputedStyle(workspace)
+        const workspace = $('#app > main');
+        if (!workspace) return;
+        const styles = getComputedStyle(workspace);
         const available = workspace.clientWidth - parseFloat(styles.paddingLeft) -
-          parseFloat(styles.paddingRight) - 2 * parseFloat(styles.getPropertyValue('--splitter-size'))
-        const minimumCenter = parseFloat(styles.getPropertyValue('--minimum-center'))
-        const freeSpace = Math.max(0, available - minimumCenter - minimumWidths.left - minimumWidths.right)
+          parseFloat(styles.paddingRight) - 2 * parseFloat(styles.getPropertyValue('--splitter-size'));
+        const minimumCenter = parseFloat(styles.getPropertyValue('--minimum-center'));
+        const freeSpace = Math.max(0, available - minimumCenter - minimumWidths.left - minimumWidths.right);
         const extraWidth = (side) => (requestedWidths[side] ??
-          parseFloat(styles.getPropertyValue('--default-' + side))) - minimumWidths[side]
-        const leftExtra = extraWidth('left')
-        const rightExtra = extraWidth('right')
-        const scale = Math.min(1, freeSpace / Math.max(1, leftExtra + rightExtra))
+          parseFloat(styles.getPropertyValue('--default-' + side))) - minimumWidths[side];
+        const leftExtra = extraWidth('left');
+        const rightExtra = extraWidth('right');
+        const scale = Math.min(1, freeSpace / Math.max(1, leftExtra + rightExtra));
         const widths = {
           left: minimumWidths.left + Math.floor(leftExtra * scale),
           right: minimumWidths.right + Math.floor(rightExtra * scale),
-        }
+        };
         for (const splitter of workspace.querySelectorAll('.pane-splitter')) {
-          const side = splitter.dataset.side
-          const opposite = side === 'left' ? 'right' : 'left'
-          const maximum = minimumWidths[side] + freeSpace - (widths[opposite] - minimumWidths[opposite])
-          workspace.style.setProperty('--' + side + '-width', widths[side] + 'px')
-          splitter.setAttribute('aria-valuemin', minimumWidths[side])
-          splitter.setAttribute('aria-valuemax', maximum)
-          splitter.setAttribute('aria-valuenow', widths[side])
-          splitter.setAttribute('aria-valuetext', widths[side] + ' px')
+          const side = splitter.dataset.side;
+          const opposite = side === 'left' ? 'right' : 'left';
+          const maximum = minimumWidths[side] + freeSpace - (widths[opposite] - minimumWidths[opposite]);
+          workspace.style.setProperty('--' + side + '-width', widths[side] + 'px');
+          splitter.setAttribute('aria-valuemin', minimumWidths[side]);
+          splitter.setAttribute('aria-valuemax', maximum);
+          splitter.setAttribute('aria-valuenow', widths[side]);
+          splitter.setAttribute('aria-valuetext', widths[side] + ' px');
         }
       }
-      window.addEventListener('resize', layoutPanes)
+      window.addEventListener('resize', layoutPanes);
 
       function bindSplitter(splitter) {
-        const side = splitter.dataset.side
-        const direction = side === 'left' ? 1 : -1
-        const currentWidth = () => Number(splitter.getAttribute('aria-valuenow'))
-        let dragStart = null
+        const side = splitter.dataset.side;
+        const direction = side === 'left' ? 1 : -1;
+        const currentWidth = () => Number(splitter.getAttribute('aria-valuenow'));
+        let dragStart = null;
 
         function setWidth(width) {
-          const maximum = Number(splitter.getAttribute('aria-valuemax'))
+          const maximum = Number(splitter.getAttribute('aria-valuemax'));
           if (width !== null) {
             // 画面縮小で希望幅と実幅が異なる場合、反対側は現在の実幅を起点にする。
-            const opposite = side === 'left' ? 'right' : 'left'
-            const otherSplitter = splitter.parentElement.querySelector('[data-side="' + opposite + '"]')
-            const displayedWidth = Number(otherSplitter.getAttribute('aria-valuenow'))
+            const opposite = side === 'left' ? 'right' : 'left';
+            const otherSplitter = splitter.parentElement.querySelector('[data-side="' + opposite + '"]');
+            const displayedWidth = Number(otherSplitter.getAttribute('aria-valuenow'));
             const preferredWidth = requestedWidths[opposite] ??
-              parseFloat(getComputedStyle(splitter.parentElement).getPropertyValue('--default-' + opposite))
-            if (displayedWidth !== preferredWidth) requestedWidths[opposite] = displayedWidth
+              parseFloat(getComputedStyle(splitter.parentElement).getPropertyValue('--default-' + opposite));
+            if (displayedWidth !== preferredWidth) requestedWidths[opposite] = displayedWidth;
           }
           requestedWidths[side] = width === null ? null :
-            Math.max(minimumWidths[side], Math.min(maximum, Math.round(width)))
-          layoutPanes()
-          if (!dragStart) syncAddress()
+            Math.max(minimumWidths[side], Math.min(maximum, Math.round(width)));
+          layoutPanes();
+          if (!dragStart) syncAddress();
         }
 
         splitter.onpointerdown = (event) => {
-          if (!event.isPrimary || event.button !== 0) return
-          splitter.setPointerCapture(event.pointerId)
-          splitter.classList.add('dragging')
-          dragStart = { pointerId: event.pointerId, position: event.clientX, width: currentWidth() }
-        }
+          if (!event.isPrimary || event.button !== 0) return;
+          splitter.setPointerCapture(event.pointerId);
+          splitter.classList.add('dragging');
+          dragStart = { pointerId: event.pointerId, position: event.clientX, width: currentWidth() };
+        };
         splitter.onpointermove = (event) => {
-          if (dragStart?.pointerId !== event.pointerId) return
-          setWidth(dragStart.width + direction * (event.clientX - dragStart.position))
-        }
+          if (dragStart?.pointerId !== event.pointerId) return;
+          setWidth(dragStart.width + direction * (event.clientX - dragStart.position));
+        };
         splitter.onlostpointercapture = () => {
-          dragStart = null
-          splitter.classList.remove('dragging')
-          syncAddress()
-        }
-        splitter.ondblclick = () => setWidth(null)
+          dragStart = null;
+          splitter.classList.remove('dragging');
+          syncAddress();
+        };
+        splitter.ondblclick = () => setWidth(null);
         splitter.onkeydown = (event) => {
-          if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return
-          event.preventDefault()
-          const distance = event.key === 'ArrowLeft' ? -10 : 10
-          setWidth(event.key === 'Home' ? null : currentWidth() + direction * distance)
-        }
+          if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return;
+          event.preventDefault();
+          const distance = event.key === 'ArrowLeft' ? -10 : 10;
+          setWidth(event.key === 'Home' ? null : currentWidth() + direction * distance);
+        };
       }
 
       function paneSplitter(side, label) {
         return '<div class="pane-splitter" role="separator" aria-orientation="vertical" ' +
           'tabindex="0" data-side="' + side + '" aria-label="' + label +
-          '" title="ドラッグまたは左右キーで幅を調整・ダブルクリックで初期幅に戻す"></div>'
+          '" title="ドラッグまたは左右キーで幅を調整・ダブルクリックで初期幅に戻す"></div>';
       }
 
       function render(modeForHistory = 'replace') {
-        handlers = []
-        db = state.project
-        const selectedClause = db && selected()
-        const mode = root.dataset.mode
+        handlers = [];
+        db = state.project;
+        const selectedClause = db && selected();
+        const mode = root.dataset.mode;
         const visibleClauses = db
           ? db.clauses.filter((candidateClause) => clauseFilter === 'all' || candidateClause.status === clauseFilter)
-          : []
+          : [];
 
         const header =
           '<header><div class="brand"><yh-orochi-logo size="24"></yh-orochi-logo><strong>YamataHub</strong></div>' +
@@ -2315,8 +2315,8 @@
                   h.key + ': ' + (h.hidden ? '秘匿中' : '表示中'),
                   h.hidden,
                   () => {
-                    cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key
-                    act('hide_toggle', { keys: [h.key], hidden: !h.hidden })
+                    cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
+                    act('hide_toggle', { keys: [h.key], hidden: !h.hidden });
                   },
                   'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key,
                   state.read_only,
@@ -2329,16 +2329,16 @@
           segBtn(
             'Dark',
             () => {
-              setTheme('dark', activeAccent)
-              render()
+              setTheme('dark', activeAccent);
+              render();
             },
             mode === 'dark',
           ) +
           segBtn(
             'Light',
             () => {
-              setTheme('light', activeAccent)
-              render()
+              setTheme('light', activeAccent);
+              render();
             },
             mode === 'light',
           ) +
@@ -2354,8 +2354,8 @@
               bg +
               '" data-action="' +
               (handlers.push(() => {
-                setTheme(root.dataset.mode, key)
-                render()
+                setTheme(root.dataset.mode, key);
+                render();
               }) -
                 1) +
               '"></button>',
@@ -2364,7 +2364,7 @@
           esc(cli) +
           '</div>' +
           btn('⎘ コピー', copyCli, 'soft') +
-          '</div>'
+          '</div>';
 
         $('#app').innerHTML =
           header +
@@ -2379,9 +2379,9 @@
                 segBtn(
                   lbl,
                   () => {
-                    clauseFilter = key
-                    cli = 'yhub clause list' + (key === 'all' ? '' : ' --status ' + key)
-                    render('push')
+                    clauseFilter = key;
+                    cli = 'yhub clause list' + (key === 'all' ? '' : ' --status ' + key);
+                    render('push');
                   },
                   clauseFilter === key,
                 ),
@@ -2425,37 +2425,37 @@
               '</small><span class="grow"></span>' +
               btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
               change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
-              '</footer>')
+              '</footer>');
         document.querySelectorAll('details[data-group]').forEach((panel) => {
           panel.ontoggle = () => {
-            if (!panel.isConnected) return
-            const groupId = panel.dataset.group
+            if (!panel.isConnected) return;
+            const groupId = panel.dataset.group;
             // 初期描画で発生した toggle では、戻る・進むで移動したURLを書き換えない。
-            if (panel.open === !collapsedGroups.has(groupId)) return
-            if (panel.open) collapsedGroups.delete(groupId)
-            else collapsedGroups.add(groupId)
-            syncAddress()
-          }
-        })
-        document.querySelectorAll('.pane-splitter').forEach(bindSplitter)
-        layoutPanes()
+            if (panel.open === !collapsedGroups.has(groupId)) return;
+            if (panel.open) collapsedGroups.delete(groupId);
+            else collapsedGroups.add(groupId);
+            syncAddress();
+          };
+        });
+        document.querySelectorAll('.pane-splitter').forEach(bindSplitter);
+        layoutPanes();
         $('#project').onchange = (event) => {
-          if (event.target.value) load(event.target.value, new URLSearchParams(), 'push')
-        }
-        syncAddress(modeForHistory)
+          if (event.target.value) load(event.target.value, new URLSearchParams(), 'push');
+        };
+        syncAddress(modeForHistory);
       }
 
       function seed(source) {
         const file = 'src/cart.py',
-          scope = 'fn:' + file + '#subtotal'
+          scope = 'fn:' + file + '#subtotal';
         const lines = [
           ['context', 1, 1, 'def subtotal(items):'],
           ['del', 2, null, '    total = sum(item.price for item in items)'],
           ['add', null, 2, '    total = sum(item.price * item.qty for item in items)'],
           ['add', null, 3, '    total = round(total, 2)'],
           ['context', 3, 4, '    return total'],
-        ].map(([tag, old_ln, new_ln, text]) => ({ tag, old_ln, new_ln, text }))
-        const diffs = [{ file, status: 'modified', matched_scopes: [scope], added: 2, removed: 1, lines }]
+        ].map(([tag, old_ln, new_ln, text]) => ({ tag, old_ln, new_ln, text }));
+        const diffs = [{ file, status: 'modified', matched_scopes: [scope], added: 2, removed: 1, lines }];
         const merged = [
           {
             file: 'README.md',
@@ -2465,7 +2465,7 @@
             removed: 0,
             lines: [{ tag: 'add', old_ln: null, new_ln: 1, text: '# Cart' }],
           },
-        ]
+        ];
         const context_blocks = [
           {
             label: scope,
@@ -2474,7 +2474,7 @@
               .map((l) => l.text)
               .join('\n'),
           },
-        ]
+        ];
         return {
           source,
           home: source,
@@ -2552,15 +2552,15 @@
               ],
             },
           ],
-        }
+        };
       }
-      const samples = new Map()
+      const samples = new Map();
       function syncDemo() {
         for (const h of db.hides)
-          h.files = db.files.filter((p) => h.paths.some((r) => p === r || p.startsWith(r + '/')))
+          h.files = db.files.filter((p) => h.paths.some((r) => p === r || p.startsWith(r + '/')));
         for (const c of db.clauses) {
           for (const k of ['criteria', 'depends', 'criteria_checks', 'comments', 'diffs', 'context_blocks'])
-            c[k] ??= []
+            c[k] ??= [];
           c.matching_checks = db.checks
             .filter(
               (k) =>
@@ -2568,7 +2568,7 @@
                 c.criteria_checks.includes(k.id) ||
                 k.targets.some((t) => c.scopes.some((s) => conflicts(s, t))),
             )
-            .map((k) => k.id)
+            .map((k) => k.id);
           c.work_files = db.files.map((file) => ({
             file,
             role: hidden(file)
@@ -2577,27 +2577,27 @@
                 ? 'editable'
                 : 'readonly',
             hidden_by: hidden(file)?.key,
-          }))
-          c.blockers = []
+          }));
+          c.blockers = [];
           if (c.status === 'stack') {
             for (const s of c.scopes) {
               if (hidden(pathOf(s)))
-                c.blockers.push('秘匿中 (key: ' + hidden(pathOf(s)).key + '): unhide が必要')
-              if (owner(s)) c.blockers.push('スコープ競合: ' + s + ' (' + owner(s).id + ')')
+                c.blockers.push('秘匿中 (key: ' + hidden(pathOf(s)).key + '): unhide が必要');
+              if (owner(s)) c.blockers.push('スコープ競合: ' + s + ' (' + owner(s).id + ')');
             }
             for (const id of c.depends)
               if (!db.clauses.some((x) => x.id === id && x.status === 'merged'))
-                c.blockers.push('前提待ち: ' + id)
+                c.blockers.push('前提待ち: ' + id);
           }
         }
       }
       function simulate(name, a) {
-        const uid = () => crypto.randomUUID().slice(0, 6)
+        const uid = () => crypto.randomUUID().slice(0, 6);
         const c = db.clauses.find((x) => x.id === (a.clause_id || a.id)),
-          id = uid()
-        const [type, op] = name.split('_')
+          id = uid();
+        const [type, op] = name.split('_');
         if (name === 'init_project') {
-          const p = seed(a.source)
+          const p = seed(a.source);
           Object.assign(p, {
             revision: 0,
             history: p.history.slice(0, 1),
@@ -2605,167 +2605,167 @@
             drafts: [],
             checks: [],
             hides: [],
-          })
-          samples.set(a.source, p)
-          state.projects.push({ home: a.source, name: a.source })
-          state.project = db = p
-          current = null
-          tab = 0
+          });
+          samples.set(a.source, p);
+          state.projects.push({ home: a.source, name: a.source });
+          state.project = db = p;
+          current = null;
+          tab = 0;
         } else if (type === 'hide') {
           if (op === 'toggle') {
-            for (const h of db.hides) if (!a.keys.length || a.keys.includes(h.key)) h.hidden = a.hidden
+            for (const h of db.hides) if (!a.keys.length || a.keys.includes(h.key)) h.hidden = a.hidden;
           }
-          if (op === 'delete') db.hides = db.hides.filter((h) => !a.keys.includes(h.key))
+          if (op === 'delete') db.hides = db.hides.filter((h) => !a.keys.includes(h.key));
           if (op === 'set') {
             const key = a.key.toLowerCase(),
-              old = db.hides.find((h) => h.key === key)
+              old = db.hides.find((h) => h.key === key);
             if (
               !/^[a-z0-9_][a-z0-9_-]{0,63}$/.test(key) ||
               !a.paths.length ||
               'set create add list show delete remove all help'.split(' ').includes(key)
             )
-              throw Error('キー名とパスを確認してください')
+              throw Error('キー名とパスを確認してください');
             const rule = {
               key,
               hidden: !!(old?.hidden || a.hidden),
               paths: [...new Set(a.paths.map((p) => p.replace(/\/+$/, '')))],
-            }
-            if (old) Object.assign(old, rule)
-            else db.hides.push(rule)
+            };
+            if (old) Object.assign(old, rule);
+            else db.hides.push(rule);
           }
         } else if (type === 'hub') {
-          if (op === 'activate') Object.assign(c, { status: 'active', start_revision: db.revision })
+          if (op === 'activate') Object.assign(c, { status: 'active', start_revision: db.revision });
           if (op === 'verify') {
-            c.verified = uid()
+            c.verified = uid();
             return {
               ticket: c.verified,
               checks: db.checks
                 .filter((k) => c.matching_checks.includes(k.id))
                 .map((k) => ({ ...k, ok: true, code: 0, stdout: 'PASS', stderr: '' })),
-            }
+            };
           }
           if (op === 'stack') {
             if (!a.discard && c.diffs.length)
-              db.drafts.unshift({ id, clause_id: c.id, note: c.title, diffs: c.diffs })
-            Object.assign(c, { status: 'stack', diffs: [], verified: null })
+              db.drafts.unshift({ id, clause_id: c.id, note: c.title, diffs: c.diffs });
+            Object.assign(c, { status: 'stack', diffs: [], verified: null });
           }
           if (op === 'merge') {
-            Object.assign(c, { status: 'merged', revision: ++db.revision, verified: null })
-            db.history.push({ revision: db.revision, clause: c.id, title: c.title, tree: uid() })
+            Object.assign(c, { status: 'merged', revision: ++db.revision, verified: null });
+            db.history.push({ revision: db.revision, clause: c.id, title: c.title, tree: uid() });
           }
         } else if (name === 'draft_apply') {
-          c.diffs = db.drafts.find((d) => d.id === a.draft_id).diffs
-          c.verified = null
+          c.diffs = db.drafts.find((d) => d.id === a.draft_id).diffs;
+          c.verified = null;
         } else if (name === 'finding_promote') {
-          const f = db.findings.find((x) => x.id === a.id)
-          f.status = 'accepted'
-          return simulate('clause_create', { title: f.title, scopes: a.scopes })
+          const f = db.findings.find((x) => x.id === a.id);
+          f.status = 'accepted';
+          return simulate('clause_create', { title: f.title, scopes: a.scopes });
         } else if (['gc', 'base_export'].includes(name)) {
-          return {}
+          return {};
         } else {
-          const arr = type === 'comment' ? c.comments : db[type + 's']
-          const index = arr.findIndex((x) => x.id === (a.comment_id || a.id))
-          if (op === 'delete') arr.splice(index, 1)
-          if (op === 'update') Object.assign(arr[index], a)
+          const arr = type === 'comment' ? c.comments : db[type + 's'];
+          const index = arr.findIndex((x) => x.id === (a.comment_id || a.id));
+          if (op === 'delete') arr.splice(index, 1);
+          if (op === 'update') Object.assign(arr[index], a);
           if (op === 'create') {
-            arr.push({ ...a, id, status: type === 'finding' ? 'open' : 'stack', diffs: c?.diffs || [] })
-            return { id }
+            arr.push({ ...a, id, status: type === 'finding' ? 'open' : 'stack', diffs: c?.diffs || [] });
+            return { id };
           }
         }
-        return {}
+        return {};
       }
       async function act(action, args) {
         try {
-          const old = db
-          let result
+          const old = db;
+          let result;
           if (demo) {
-            result = simulate(action, args)
-            syncDemo()
+            result = simulate(action, args);
+            syncDemo();
           } else {
             const r = await fetch('/api/action', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'X-Yhub-Client': '1' },
               body: JSON.stringify({ home: db?.home, action, ...args }),
-            })
-            const data = await r.json()
+            });
+            const data = await r.json();
             if (!data.ok) {
               if (action === 'hub_verify') {
-                log[args.id] = [data.error, JSON.stringify(data.checks || [], null, 2)].join('\n')
-                await load(db.home)
-                select(args.id)
+                log[args.id] = [data.error, JSON.stringify(data.checks || [], null, 2)].join('\n');
+                await load(db.home);
+                select(args.id);
               }
-              throw Error(data.error)
+              throw Error(data.error);
             }
-            state = data.state
-            result = data.result
-            db = state.project
+            state = data.state;
+            result = data.result;
+            db = state.project;
           }
-          $('dialog').close()
-          reviewGroupId = null
-          if (action === 'init_project') collapsedGroups.clear()
-          if (action === 'group_verify') log['group:' + args.id] = JSON.stringify(result.checks, null, 2)
-          if (action === 'hub_verify') log[current] = JSON.stringify(result.checks, null, 2)
+          $('dialog').close();
+          reviewGroupId = null;
+          if (action === 'init_project') collapsedGroups.clear();
+          if (action === 'group_verify') log['group:' + args.id] = JSON.stringify(result.checks, null, 2);
+          if (action === 'hub_verify') log[current] = JSON.stringify(result.checks, null, 2);
           if (action === 'clause_create' || action === 'finding_promote')
-            current = result.id || db.clauses.find((c) => !old.clauses.some((x) => x.id === c.id))?.id
-          if (!selected()) current = db.clauses[0]?.id
+            current = result.id || db.clauses.find((c) => !old.clauses.some((x) => x.id === c.id))?.id;
+          if (!selected()) current = db.clauses[0]?.id;
           if (action.startsWith('clause_') || action === 'finding_promote' || action === 'init_project') {
-            tab = 0
-            editing = false
-            prefill = ''
+            tab = 0;
+            editing = false;
+            prefill = '';
           }
-          render()
-          if (action === 'group_verify') groupReview(args.id, db.groups[args.id])
-          notice(demo ? 'デモで反映しました' : '完了しました')
+          render();
+          if (action === 'group_verify') groupReview(args.id, db.groups[args.id]);
+          notice(demo ? 'デモで反映しました' : '完了しました');
         } catch (e) {
-          if ($('dialog').open) alert(e.message)
-          else notice(e.message)
+          if ($('dialog').open) alert(e.message);
+          else notice(e.message);
         }
       }
       async function load(home, params = new URLSearchParams(location.hash.slice(1)), mode = 'replace') {
-        const sequence = ++loadSequence
+        const sequence = ++loadSequence;
         try {
           if (demo) {
             if (!samples.size) {
-              samples.set('cart', seed('cart'))
-              state = { version: '0.3.0', projects: [{ name: 'cart', home: 'cart' }] }
+              samples.set('cart', seed('cart'));
+              state = { version: '0.3.0', projects: [{ name: 'cart', home: 'cart' }] };
             }
-            db = state.project = samples.get(home || 'cart')
-            syncDemo()
+            db = state.project = samples.get(home || 'cart');
+            syncDemo();
           } else {
             const fetchState = async (projectHome) => {
-              const response = await fetch('/api/state' + (projectHome ? '?home=' + encodeURIComponent(projectHome) : ''))
-              const snapshot = await response.json()
-              if (!response.ok) throw Error(snapshot.error)
-              return snapshot
-            }
-            let snapshot = await fetchState(home)
-            const projectKey = params.get('project')
+              const response = await fetch('/api/state' + (projectHome ? '?home=' + encodeURIComponent(projectHome) : ''));
+              const snapshot = await response.json();
+              if (!response.ok) throw Error(snapshot.error);
+              return snapshot;
+            };
+            let snapshot = await fetchState(home);
+            const projectKey = params.get('project');
             const requestedProject = projectKey &&
-              snapshot.projects.find((project) => project.project_key === projectKey)
+              snapshot.projects.find((project) => project.project_key === projectKey);
             if (requestedProject && requestedProject.home !== snapshot.project?.home) {
-              snapshot = await fetchState(requestedProject.home)
+              snapshot = await fetchState(requestedProject.home);
             }
-            if (sequence !== loadSequence) return
-            state = snapshot
-            db = state.project
+            if (sequence !== loadSequence) return;
+            state = snapshot;
+            db = state.project;
           }
-          restoreView(params, mode)
+          restoreView(params, mode);
         } catch (error) {
-          if (sequence === loadSequence) notice(error.message)
+          if (sequence === loadSequence) notice(error.message);
         }
       }
 
       window.addEventListener('popstate', () => {
-        const params = new URLSearchParams(location.hash.slice(1))
-        const project = state?.projects.find((entry) => entry.project_key === params.get('project'))
+        const params = new URLSearchParams(location.hash.slice(1));
+        const project = state?.projects.find((entry) => entry.project_key === params.get('project'));
         if (!db || (project && project.home !== db.home)) {
-          load(project?.home, params)
+          load(project?.home, params);
         } else {
-          ++loadSequence
-          restoreView(params)
+          ++loadSequence;
+          restoreView(params);
         }
-      })
-      load()
+      });
+      load();
     </script>
   </body>
 </html>
