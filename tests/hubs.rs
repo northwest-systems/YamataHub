@@ -403,6 +403,9 @@ fn group_atomic_scope_history() {
         p.json(&["scope", "history", "fn:app.py#a", "--group", &g])["revision"],
         2
     );
+    let diff = p.json(&["scope", "diff", "fn:app.py#a", "2", "--group", &g]);
+    assert_eq!(diff["before"], "return 2");
+    assert_eq!(diff["after"], "return 3");
     let ticket = p.json(&["group", "verify", &g]);
     p.reject(&["group", "merge", &g, "--accept", "stale"], "verify");
     p.ok(&[

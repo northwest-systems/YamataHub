@@ -3,6 +3,13 @@ use super::*;
 
 #[derive(Subcommand)]
 pub(super) enum ScopeCmd {
+    /// 指定した箇所の直前の版と比較する。
+    Diff {
+        scope: String,
+        revision: usize,
+        #[arg(long)]
+        group: Option<String>,
+    },
     /// Groupを指定すると未マージの取り込みも含める。
     History {
         scope: String,
@@ -12,7 +19,14 @@ pub(super) enum ScopeCmd {
 }
 impl Core {
     pub(super) fn scope_cmd(&self, cmd: ScopeCmd) -> Result<()> {
-        let ScopeCmd::History { scope, group } = cmd;
+        let (scope, group, wanted) = match cmd {
+            ScopeCmd::History { scope, group } => (scope, group, None),
+            ScopeCmd::Diff {
+                scope,
+                revision,
+                group,
+            } => (scope, group, Some(revision)),
+        };
         let s = Scope::parse(&scope)?;
         s.validate_shape()?;
         self.visible_scopes(std::slice::from_ref(&s))?;
@@ -46,23 +60,62 @@ impl Core {
                 );
             }
         }
-        let mut before = self.scope_digest(&s, &self.trees.get(&self.state.history[0].tree)?)?;
+        let mut prior = self.trees.get(&self.state.history[0].tree)?;
+        let mut before = self.scope_digest(&s, &prior)?;
         let initial = before.clone();
         let mut rows = Vec::new();
         for (base, key, id, tree) in events {
-            let after = self.scope_digest(&s, &self.trees.get(tree)?)?;
+            let current = self.trees.get(tree)?;
+            if !s.is_dir() && prior.get(&s.file) == current.get(&s.file) {
+                continue;
+            }
+            let after = self.scope_digest(&s, &current)?;
             if after != before {
                 let revision = rows.len() + 1;
+                if wanted == Some(revision) {
+                    ensure!(!s.is_dir(), "specify a single file");
+                    let a = self.scope_text(&s, &prior)?;
+                    let b = self.scope_text(&s, &current)?;
+                    if self.json {
+                        return output(
+                            json!({"scope":s.to_string(),"revision":revision,"clause":id,"before":a,"after":b}),
+                        );
+                    }
+                    Self::unified(
+                        &s.to_string(),
+                        a.as_deref().unwrap_or_default(),
+                        b.as_deref().unwrap_or_default(),
+                    );
+                    return Ok(());
+                }
                 rows.push(
                     json!({"revision":revision,"base_revision":base,"group":key,"clause":id,
                     "before":before,"after":after}),
                 );
                 before = after;
             }
+            prior = current;
         }
+        ensure!(wanted.is_none(), "unknown scope revision");
         output(
             json!({"scope":s.to_string(),"initial":initial,"revision":rows.len(),"history":rows}),
         )
+    }
+    fn scope_text(&self, s: &Scope, tree: &Tree) -> Result<Option<String>> {
+        let Some(blob) = tree.get(&s.file) else {
+            return Ok(None);
+        };
+        let src = self.objects.text(blob)?;
+        if let Some(symbol) = &s.symbol {
+            return Ok(s
+                .elements(&src)?
+                .get(symbol)
+                .map(|span| src[span.clone()].to_owned()));
+        }
+        if s.kind == ScopeKind::Comment {
+            return Ok(Some(scope::comment_text(&s.file, &src)?.join("\n")));
+        }
+        Ok(Some(src))
     }
     fn scope_digest(&self, s: &Scope, tree: &Tree) -> Result<Option<String>> {
         if s.is_dir() {
