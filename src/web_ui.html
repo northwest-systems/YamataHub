@@ -2426,6 +2426,8 @@
           panel.ontoggle = () => {
             if (!panel.isConnected) return
             const groupId = panel.dataset.group
+            // 初期描画で発生した toggle では、戻る・進むで移動したURLを書き換えない。
+            if (panel.open === !collapsedGroups.has(groupId)) return
             if (panel.open) collapsedGroups.delete(groupId)
             else collapsedGroups.add(groupId)
             syncAddress()
@@ -2749,7 +2751,7 @@
         }
       }
 
-      window.addEventListener('hashchange', () => {
+      window.addEventListener('popstate', () => {
         const params = new URLSearchParams(location.hash.slice(1))
         const project = state?.projects.find((entry) => entry.project_key === params.get('project'))
         if (!db || (project && project.home !== db.home)) {
