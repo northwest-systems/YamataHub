@@ -2101,10 +2101,10 @@
       function render() {
         handlers = []
         db = state.project
-        const c = db && selected()
+        const selectedClause = db && selected()
         const mode = root.dataset.mode
         const visibleClauses = db
-          ? db.clauses.filter((x) => clauseFilter === 'all' || x.status === clauseFilter)
+          ? db.clauses.filter((candidateClause) => clauseFilter === 'all' || candidateClause.status === clauseFilter)
           : []
 
         const header =
@@ -2206,28 +2206,28 @@
                 ),
               ) +
               '</div></div><div class="scroll">' +
-              (groupRows(visibleClauses, c) ||
+              (groupRows(visibleClauses, selectedClause) ||
                 '<small>該当する Clause はありません</small>') +
               '<div class="row" style="margin-top:10px"><small>別件 (' +
               db.findings.length +
               ')</small>' +
               btn('＋ 別件メモ', findings, 'soft') +
               '</div></div></aside><section><nav class="yh-tabbar">' +
-              items(mainTabs, (s, i) =>
+              items(mainTabs, (tabLabel, tabIndex) =>
                 tabBtn(
-                  s,
+                  tabLabel,
                   () =>
                     go(
-                      i,
-                      'yhub ' + ['hub diff', 'clause list', 'hide list', 'draft list', 'base history'][i],
+                      tabIndex,
+                      'yhub ' + ['hub diff', 'clause list', 'hide list', 'draft list', 'base history'][tabIndex],
                     ),
-                  tab === i,
+                  tab === tabIndex,
                 ),
               ) +
               '</nav><div class="scroll">' +
-              [review, editor, settings, drafts, base][tab](c) +
+              [review, editor, settings, drafts, base][tab](selectedClause) +
               '</div></section><aside>' +
-              inspector(c) +
+              inspector(selectedClause) +
               '</aside></main><footer>' +
               kv('BASE', 'rev ' + db.revision) +
               kv('TREE', db.base.slice(0, 12)) +
