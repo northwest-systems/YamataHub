@@ -268,9 +268,38 @@
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template-columns: 288px minmax(0, 1fr) 332px;
-        gap: 10px;
+        --default-left: 288px;
+        --default-right: 332px;
+        --splitter-size: 10px;
+        grid-template-columns:
+          var(--left-width, var(--default-left)) var(--splitter-size)
+          minmax(300px, 1fr)
+          var(--splitter-size) var(--right-width, var(--default-right));
+        overflow-x: auto;
         padding: 10px;
+      }
+      /* 既存の余白全体をつかめるようにし、中央の線だけを強調する。 */
+      .pane-splitter {
+        cursor: col-resize;
+        touch-action: none;
+        display: grid;
+        place-items: center;
+        user-select: none;
+      }
+      .pane-splitter::before {
+        content: '';
+        width: 3px;
+        height: 42px;
+        border-radius: 3px;
+        background: var(--yh-border-strong);
+      }
+      .pane-splitter:is(:hover, :focus-visible, .dragging)::before {
+        background: var(--yh-accent);
+        height: 100%;
+      }
+      main:has(.pane-splitter.dragging) {
+        user-select: none;
+        cursor: col-resize;
       }
       section,
       aside,
@@ -1044,7 +1073,8 @@
       }
       @media (max-width: 1140px) {
         main {
-          grid-template-columns: 248px minmax(0, 1fr) 296px;
+          --default-left: 248px;
+          --default-right: 296px;
         }
       }
     </style>
@@ -2098,6 +2128,12 @@
         }
       }
 
+      function paneSplitter(side, label) {
+        return '<div class="pane-splitter" role="separator" aria-orientation="vertical" ' +
+          'tabindex="0" data-side="' + side + '" aria-label="' + label +
+          '" title="ドラッグまたは左右キーで幅を調整・ダブルクリックで初期幅に戻す"></div>'
+      }
+
       function render() {
         handlers = []
         db = state.project
@@ -2212,7 +2248,9 @@
               db.findings.length +
               ')</small>' +
               btn('＋ 別件メモ', findings, 'soft') +
-              '</div></div></aside><section><nav class="yh-tabbar">' +
+              '</div></div></aside>' +
+              paneSplitter('left', 'Clause 一覧の幅') +
+              '<section><nav class="yh-tabbar">' +
               items(mainTabs, (tabLabel, tabIndex) =>
                 tabBtn(
                   tabLabel,
@@ -2226,7 +2264,9 @@
               ) +
               '</nav><div class="scroll">' +
               [review, editor, settings, drafts, base][tab](selectedClause) +
-              '</div></section><aside>' +
+              '</div></section>' +
+              paneSplitter('right', '操作欄の幅') +
+              '<aside>' +
               inspector(selectedClause) +
               '</aside></main><footer>' +
               kv('BASE', 'rev ' + db.revision) +
