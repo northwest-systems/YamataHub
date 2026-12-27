@@ -650,7 +650,9 @@ fn snapshot(home: Option<PathBuf>, ro: bool) -> Result<Value> {
         .iter()
         .map(|(home, source)| {
             let name = source.file_name().unwrap_or_default().to_string_lossy();
-            json!({"home":home,"source":source,"name":name})
+            // URLから渡された文字列は登録済みの選択肢との照合にだけ使う。
+            let project_key = files::digest(home.to_string_lossy().as_bytes());
+            json!({"home":home,"source":source,"name":name,"project_key":&project_key[..16]})
         })
         .collect();
     Ok(json!({"version":crate::version(),"read_only":ro,"projects":rows,"project":project}))
