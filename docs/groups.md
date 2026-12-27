@@ -7,27 +7,27 @@ Group は複数の Clause をまとめてレビューし、Base に一度で反�
 次の例では登録済みプロジェクトに `src/cart.py` のトップレベル関数 `subtotal` があるとします。PowerShell で各コマンドの成否を確認しながら進めてください。
 
 ```powershell
-$g = (yhub group create "数量の計算" --description "負数と上限の扱いを統一" --json | ConvertFrom-Json).id
-$a = (yhub clause create "負数をゼロにする" fn:src/cart.py#subtotal --group $g --json | ConvertFrom-Json).id
-$work = (yhub hub create $a --json | ConvertFrom-Json).path
-# $work 内の subtotal 本体を編集する
-yhub hub diff $a
-$v = yhub hub verify $a --json | ConvertFrom-Json
-if ($LASTEXITCODE -eq 0 -and $v.ok -and $v.ticket) {
-    yhub hub integrate $a --accept $v.ticket
+$groupId = (yhub group create "数量の計算" --description "負数と上限の扱いを統一" --json | ConvertFrom-Json).id
+$negativeQuantityClauseId = (yhub clause create "負数をゼロにする" fn:src/cart.py#subtotal --group $groupId --json | ConvertFrom-Json).id
+$clauseWorkspace = (yhub hub create $negativeQuantityClauseId --json | ConvertFrom-Json).path
+# $clauseWorkspace 内の subtotal 本体を編集する
+yhub hub diff $negativeQuantityClauseId
+$clauseVerification = yhub hub verify $negativeQuantityClauseId --json | ConvertFrom-Json
+if ($LASTEXITCODE -eq 0 -and $clauseVerification.ok -and $clauseVerification.ticket) {
+    yhub hub integrate $negativeQuantityClauseId --accept $clauseVerification.ticket
 }
 ```
 
 `integrate` は作業コピーを回収し、Group 内の先頭版を進めます。Base はそのままです。後続の Clause を同じ関数に作ると、先ほどの変更が入った状態で開始できます。
 
 ```powershell
-$b = (yhub clause create "数量に上限を設ける" fn:src/cart.py#subtotal --group $g --depends $a --json | ConvertFrom-Json).id
-yhub hub create $b
+$quantityLimitClauseId = (yhub clause create "数量に上限を設ける" fn:src/cart.py#subtotal --group $groupId --depends $negativeQuantityClauseId --json | ConvertFrom-Json).id
+yhub hub create $quantityLimitClauseId
 # 同様に編集、差分確認、検証、integrate を行う
-yhub group diff $g --clause $b
-yhub group diff $g
-yhub group comment $g "負数と上限の境界値を確認"
-yhub group export $g ./preview
+yhub group diff $groupId --clause $quantityLimitClauseId
+yhub group diff $groupId
+yhub group comment $groupId "負数と上限の境界値を確認"
+yhub group export $groupId ./preview
 ```
 
 既存の待機中の作業は `group add GROUP ID...` で追加し、`group remove GROUP ID` で外します。所属できる Group は一つです。表示順は所属順、変更履歴は統合順です。Group 間の前提は作成時に `group create TITLE --depends GROUP...` で指定します。先行 Group のマージ後は `group rebase` で新しい Base に合わせてください。
@@ -35,11 +35,11 @@ yhub group export $g ./preview
 ## 統合版の検証と承認
 
 ```powershell
-$r = yhub group verify $g --json | ConvertFrom-Json
-$r.checks
+$groupVerification = yhub group verify $groupId --json | ConvertFrom-Json
+$groupVerification.checks
 # 差分と検査結果をレビューしてから実行する
-yhub group approve $g --accept $r.ticket
-yhub group merge $g
+yhub group approve $groupId --accept $groupVerification.ticket
+yhub group merge $groupId
 ```
 
 全件の統合が完了すると、対象の検査を統合版に対して再実行できます。検査が空の場合は別途動作確認してください。承認と取り込みをまとめる場合は `group merge GROUP --accept TICKET` を使います。Base の更新後は先に作業中の Hub を退避または統合し、`group rebase GROUP` で再適用して再検証します。競合すると Group 全体の更新が中止されます。
