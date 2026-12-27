@@ -1477,10 +1477,12 @@
             '</div>'
         } else {
           html +=
-            '<div class="bar"><b>比較: Base (rev ' +
-            (active
-              ? c.start_revision + ') → 作業中 Hub (hubs/' + c.id + '/)'
-              : c.revision - 1 + ' → rev ' + c.revision + ' 取り込み済差分)') +
+            '<div class="bar"><b>比較: ' +
+            (c.group ? 'Group ' + esc(c.group) + (active
+              ? ' r' + c.group_start + ' → 作業中 Hub'
+              : ' r' + (c.group_step - 1) + ' → r' + c.group_step)
+              : active ? 'Base (rev ' + c.start_revision + ') → 作業中 Hub (hubs/' + c.id + '/)'
+              : 'Base (rev ' + (c.revision - 1) + ' → rev ' + c.revision + ' 取り込み済差分)') +
             '</b><span class="grow"></span><span>' +
             c.diffs.length +
             ' ファイル</span>' +
@@ -2043,8 +2045,8 @@
                 change('✕ 削除', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
                 '</div>'
               : '<div class="bar" style="margin-bottom:8px">' +
-                badge('取込済', 'ok') +
-                btn('✎ 編集', () => edit(true), 'ghost') +
+                (c.status === 'integrated' ? badge('Group 統合済', 'accent') :
+                  badge('取込済', 'ok') + btn('✎ 編集', () => edit(true), 'ghost')) +
                 '</div>') +
           (c.verified
             ? '<p class="ok"><small>チケット: <code>' + esc(c.verified.slice(0, 16)) + '…</code></small></p>'

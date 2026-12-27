@@ -709,6 +709,22 @@ impl Core {
             .map(|g| self.trees.get(g.head()))
             .transpose()?;
         let source = working.as_ref().unwrap_or(&self.base);
+        if let Some(g) = group {
+            row["group_step"] = json!(
+                g.steps
+                    .iter()
+                    .position(|(member, _)| member == id)
+                    .map(|n| n + 1)
+            );
+            if let Active { start, .. } = &c.status {
+                row["group_start"] = json!(
+                    g.steps
+                        .iter()
+                        .rposition(|(_, tree)| tree == start)
+                        .map_or(0, |n| n + 1)
+                );
+            }
+        }
         if let Merged { revision } = c.status {
             row["revision"] = json!(revision);
         }

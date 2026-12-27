@@ -1911,7 +1911,7 @@ impl Core {
             if paths && let Active { start, .. } = &c.status {
                 print!(
                     " pending={} {}",
-                    start != self.working_key(&id),
+                    start != self.working_key(id),
                     self.work(id).display()
                 );
             }
@@ -2559,7 +2559,7 @@ impl Core {
                             "{id} {} {} pending={} {}",
                             self.work(id).display(),
                             labels(c),
-                            start != self.working_key(&id),
+                            start != self.working_key(id),
                             self.doc(id)?.title
                         );
                     }
@@ -2588,6 +2588,7 @@ impl Core {
             }
             Context { clause_id } => {
                 let id = resolve(clause_id)?;
+                self.select_group(&id)?;
                 self.start(&id)?;
                 let c = self.clause(&id)?;
                 if !self.json {
