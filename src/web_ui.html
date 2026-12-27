@@ -1438,6 +1438,8 @@
       const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history']
       const viewNames = ['unified', 'split', 'context', 'files']
       let loadSequence = 0
+      let collapsedGroups = new Set()
+      let reviewGroupId = null
 
       function syncAddress(mode = 'replace') {
         if (!db) return
@@ -1452,6 +1454,8 @@
         for (const side of ['left', 'right']) {
           if (requestedWidths[side] !== null) params.set(side, requestedWidths[side])
         }
+        if (collapsedGroups.size) params.set('collapsed', [...collapsedGroups].sort().join(','))
+        if (reviewGroupId) params.set('group', reviewGroupId)
         const fragment = '#' + params.toString()
         if (fragment === location.hash) return
         if (mode === 'push') history.pushState(null, '', fragment)
@@ -1465,6 +1469,9 @@
           requestedWidths[side] = Number.isInteger(width) && width >= minimumWidths[side] && width <= 16384
             ? width : null
         }
+        const groupIds = new Set(Object.keys(db?.groups || {}))
+        collapsedGroups = new Set((params.get('collapsed') || '').split(',').filter((key) => groupIds.has(key)))
+        reviewGroupId = groupIds.has(params.get('group')) ? params.get('group') : null
         const requestedClause = params.get('clause')
         current = db?.clauses.find((clause) => clause.id === requestedClause)?.id ??
           db?.clauses.find((clause) => clause.status === 'active')?.id ?? db?.clauses[0]?.id
@@ -1475,6 +1482,7 @@
         prefill = ''
         cli = current ? 'yhub clause show ' + current : 'yhub status'
         render(mode)
+        if (reviewGroupId) groupReview(reviewGroupId, db.groups[reviewGroupId])
       }
 
       const go = (tabIndex, cmdText) => {
@@ -2029,14 +2037,23 @@
         const controls = btn('＋ Group', () => popup('Group 作成', form('group_create', 'title body')), 'soft', state.read_only)
         return controls + items(groups, ([id, group]) => {
           const members = group.members.map((key) => rows.find((clause) => clause.id === key)).filter(Boolean)
-          return '<details open><summary style="padding:10px 0;cursor:pointer">' +
+          return '<details data-group="' + esc(id) + '"' + (collapsedGroups.has(id) ? '' : ' open') + '><summary style="padding:10px 0;cursor:pointer">' +
             esc(group.title) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
             '</summary>' + btn('レビュー ' + id, () => groupReview(id, group), 'soft') +
             items(members, row) + '</details>'
         }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((clause) => !clause.group), row)
       }
 
+      $('dialog').addEventListener('close', () => {
+        if (!$('dialog').open && reviewGroupId) {
+          reviewGroupId = null
+          syncAddress()
+        }
+      })
+
       function groupReview(id, group) {
+        reviewGroupId = id
+        syncAddress('push')
         const available = db.clauses.filter((clause) => !clause.group && clause.status === 'stack')
         const add = items(available, (clause) => change('＋ ' + clause.title, 'group_add', {id, clauses:[clause.id]}))
         popup(group.title, '<p>' + esc(group.description) + '</p>' +
@@ -2405,6 +2422,15 @@
               btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
               change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>')
+        document.querySelectorAll('details[data-group]').forEach((panel) => {
+          panel.ontoggle = () => {
+            if (!panel.isConnected) return
+            const groupId = panel.dataset.group
+            if (panel.open) collapsedGroups.delete(groupId)
+            else collapsedGroups.add(groupId)
+            syncAddress()
+          }
+        })
         document.querySelectorAll('.pane-splitter').forEach(bindSplitter)
         layoutPanes()
         $('#project').onchange = (event) => {
@@ -2669,6 +2695,8 @@
             db = state.project
           }
           $('dialog').close()
+          reviewGroupId = null
+          if (action === 'init_project') collapsedGroups.clear()
           if (action === 'group_verify') log['group:' + args.id] = JSON.stringify(result.checks, null, 2)
           if (action === 'hub_verify') log[current] = JSON.stringify(result.checks, null, 2)
           if (action === 'clause_create' || action === 'finding_promote')
