@@ -1434,14 +1434,48 @@
           .join('')
       }
 
-      const go = (i, cmdText) => {
-        tab = i
+      // 表示順が変わってもリンクの意味を保てるようにタブ名で記録する。
+      const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history']
+      const viewNames = ['unified', 'split', 'context', 'files']
+      let loadSequence = 0
+
+      function syncAddress(mode = 'replace') {
+        if (!db) return
+        const params = new URLSearchParams()
+        const project = state.projects.find((entry) => entry.home === db.home)
+        if (project?.project_key) params.set('project', project.project_key)
+        if (current) params.set('clause', current)
+        params.set('tab', tabNames[tab])
+        params.set('view', viewNames[sub])
+        if (clauseFilter !== 'all') params.set('filter', clauseFilter)
+        if (tab === 1 && editing) params.set('edit', '1')
+        const fragment = '#' + params.toString()
+        if (fragment === location.hash) return
+        if (mode === 'push') history.pushState(null, '', fragment)
+        else history.replaceState(null, '', fragment)
+      }
+
+      function restoreView(params, mode = 'replace') {
+        if ($('dialog').open) $('dialog').close()
+        const requestedClause = params.get('clause')
+        current = db?.clauses.find((clause) => clause.id === requestedClause)?.id ??
+          db?.clauses.find((clause) => clause.status === 'active')?.id ?? db?.clauses[0]?.id
+        tab = Math.max(0, tabNames.indexOf(params.get('tab')))
+        sub = Math.max(0, viewNames.indexOf(params.get('view')))
+        clauseFilter = filters.find(([key]) => key === params.get('filter'))?.[0] || 'all'
+        editing = tab === 1 && current === requestedClause && params.get('edit') === '1'
+        prefill = ''
+        cli = current ? 'yhub clause show ' + current : 'yhub status'
+        render(mode)
+      }
+
+      const go = (tabIndex, cmdText) => {
+        tab = tabIndex
         if (cmdText) cli = cmdText
-        render()
+        render('push')
       }
       const select = (id) => {
         current = id
-        sub = 0
         go(0, 'yhub clause show ' + id)
       }
       const edit = (existing = false, s = '') => {
@@ -1528,7 +1562,7 @@
               () => {
                 sub = tabIndex
                 cli = 'yhub hub ' + ['diff', 'diff', 'context', 'show'][tabIndex] + ' ' + clause.id
-                render()
+                render('push')
               },
               sub === tabIndex,
             ),
@@ -2214,7 +2248,7 @@
           '" title="ドラッグまたは左右キーで幅を調整・ダブルクリックで初期幅に戻す"></div>'
       }
 
-      function render() {
+      function render(modeForHistory = 'replace') {
         handlers = []
         db = state.project
         const selectedClause = db && selected()
@@ -2316,7 +2350,7 @@
                   () => {
                     clauseFilter = key
                     cli = 'yhub clause list' + (key === 'all' ? '' : ' --status ' + key)
-                    render()
+                    render('push')
                   },
                   clauseFilter === key,
                 ),
@@ -2363,9 +2397,10 @@
               '</footer>')
         document.querySelectorAll('.pane-splitter').forEach(bindSplitter)
         layoutPanes()
-        $('#project').onchange = (e) => {
-          if (e.target.value) load(e.target.value)
+        $('#project').onchange = (event) => {
+          if (event.target.value) load(event.target.value, new URLSearchParams(), 'push')
         }
+        syncAddress(modeForHistory)
       }
 
       function seed(source) {
@@ -2642,7 +2677,8 @@
           else notice(e.message)
         }
       }
-      async function load(home) {
+      async function load(home, params = new URLSearchParams(location.hash.slice(1)), mode = 'replace') {
+        const sequence = ++loadSequence
         try {
           if (demo) {
             if (!samples.size) {
@@ -2652,20 +2688,39 @@
             db = state.project = samples.get(home || 'cart')
             syncDemo()
           } else {
-            const r = await fetch('/api/state' + (home ? '?home=' + encodeURIComponent(home) : ''))
-            state = await r.json()
-            if (!r.ok) throw Error(state.error)
+            const fetchState = async (projectHome) => {
+              const response = await fetch('/api/state' + (projectHome ? '?home=' + encodeURIComponent(projectHome) : ''))
+              const snapshot = await response.json()
+              if (!response.ok) throw Error(snapshot.error)
+              return snapshot
+            }
+            let snapshot = await fetchState(home)
+            const projectKey = params.get('project')
+            const requestedProject = projectKey &&
+              snapshot.projects.find((project) => project.project_key === projectKey)
+            if (requestedProject && requestedProject.home !== snapshot.project?.home) {
+              snapshot = await fetchState(requestedProject.home)
+            }
+            if (sequence !== loadSequence) return
+            state = snapshot
             db = state.project
           }
-          current = db?.clauses.find((c) => c.status === 'active')?.id || db?.clauses[0]?.id
-          tab = sub = 0
-          editing = false
-          prefill = ''
-          render()
-        } catch (e) {
-          notice(e.message)
+          restoreView(params, mode)
+        } catch (error) {
+          if (sequence === loadSequence) notice(error.message)
         }
       }
+
+      window.addEventListener('hashchange', () => {
+        const params = new URLSearchParams(location.hash.slice(1))
+        const project = state?.projects.find((entry) => entry.project_key === params.get('project'))
+        if (!db || (project && project.home !== db.home)) {
+          load(project?.home, params)
+        } else {
+          ++loadSequence
+          restoreView(params)
+        }
+      })
       load()
     </script>
   </body>
