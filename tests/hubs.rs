@@ -373,6 +373,23 @@ fn group_verify_reruns_checks_on_combined_tree() {
     assert!(p.json(&["group", "show", &g])["verified"].is_null());
     assert_eq!(p.json(&["base", "show"])["revision"], 0);
 }
+/// 終了は削除と区別し、保留中の作業を誤って開始させない。
+#[test]
+fn group_close_preserves_review() {
+    let p = Project::new();
+    let g = p.ok(&["group", "create", "review"]);
+    let id = p.create("app.py#a");
+    p.ok(&["group", "add", &g, &id]);
+    p.ok(&["group", "comment", &g, "check a"]);
+    p.ok(&["group", "close", &g]);
+    p.reject(&["hub", "create", &id], "group closed");
+    let view = p.json(&["group", "show", &g]);
+    assert_eq!(view["comments"][0]["body"], "check a");
+    assert_eq!(view["members"][0], id);
+    p.ok(&["group", "reopen", &g]);
+    p.activate(&id);
+    p.reject(&["group", "close", &g], "stack or integrate");
+}
 /// 同一ファイルの片方の関数だけを二度変更し、Baseへの反映回数と区別する。
 #[test]
 fn group_atomic_scope_history() {
