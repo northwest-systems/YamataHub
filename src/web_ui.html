@@ -2161,6 +2161,42 @@
       }
       window.addEventListener('resize', layoutPanes)
 
+      function bindSplitter(splitter) {
+        const side = splitter.dataset.side
+        const direction = side === 'left' ? 1 : -1
+        const currentWidth = () => Number(splitter.getAttribute('aria-valuenow'))
+        let dragStart = null
+
+        function setWidth(width) {
+          const maximum = Number(splitter.getAttribute('aria-valuemax'))
+          requestedWidths[side] = width === null ? null :
+            Math.max(minimumWidths[side], Math.min(maximum, Math.round(width)))
+          layoutPanes()
+        }
+
+        splitter.onpointerdown = (event) => {
+          if (!event.isPrimary || event.button !== 0) return
+          splitter.setPointerCapture(event.pointerId)
+          splitter.classList.add('dragging')
+          dragStart = { pointerId: event.pointerId, position: event.clientX, width: currentWidth() }
+        }
+        splitter.onpointermove = (event) => {
+          if (dragStart?.pointerId !== event.pointerId) return
+          setWidth(dragStart.width + direction * (event.clientX - dragStart.position))
+        }
+        splitter.onlostpointercapture = () => {
+          dragStart = null
+          splitter.classList.remove('dragging')
+        }
+        splitter.ondblclick = () => setWidth(null)
+        splitter.onkeydown = (event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home'].includes(event.key)) return
+          event.preventDefault()
+          const distance = event.key === 'ArrowLeft' ? -10 : 10
+          setWidth(event.key === 'Home' ? null : currentWidth() + direction * distance)
+        }
+      }
+
       function paneSplitter(side, label) {
         return '<div class="pane-splitter" role="separator" aria-orientation="vertical" ' +
           'tabindex="0" data-side="' + side + '" aria-label="' + label +
@@ -2314,6 +2350,7 @@
               btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
               change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>')
+        document.querySelectorAll('.pane-splitter').forEach(bindSplitter)
         layoutPanes()
         $('#project').onchange = (e) => {
           if (e.target.value) load(e.target.value)
