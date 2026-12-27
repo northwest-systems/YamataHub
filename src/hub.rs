@@ -31,12 +31,17 @@ pub struct Cli {
     action: Action,
 }
 
+#[path = "groups.rs"]
+mod groups;
 use ClauseStatus::*;
 use DraftChange::*;
 use files::{Blob, Trees};
 /// 操作を選択するサブコマンド。
 #[derive(Subcommand)]
 enum Action {
+    /// 複数のClauseをまとめてレビューする。
+    #[command(subcommand)]
+    Group(groups::GroupCmd),
     /// 別件メモを管理する。
     #[command(subcommand)]
     Finding(
@@ -905,7 +910,7 @@ impl Core {
             deps.push(json!({"id":dep,"status":self.clause(dep)?.status.label()}))
         }
         let mut row = json!({
-            "id": id, "title": d.title, "status": c.status.label(), "scopes": c.scopes,
+            "group":self.group_of(id), "id": id, "title": d.title, "status": c.status.label(), "scopes": c.scopes,
             "criteria": d.criteria, "criteria_checks": c.criteria_checks,
             "depends": deps, "comments": d.comments
         });
@@ -2241,6 +2246,7 @@ impl Core {
                     Active { .. } => anyhow::bail!("use hub delete or hub stack first"),
                     Merged { .. } => anyhow::bail!("cannot delete merged clause"),
                 }
+                ensure!(self.group_of(&id).is_none(), "remove from group first");
                 let drafts = self.drafts()?;
                 self.state.clauses.remove(&id);
                 self.save()?;
@@ -2273,6 +2279,10 @@ impl Core {
     }
     /// 承認を再確認して取り込みを確定し、その後の片付け失敗は警告する。
     fn merge(&mut self, id: &str, accept: &str) -> Result<()> {
+        ensure!(
+            self.group_of(id).is_none(),
+            "use hub integrate for grouped clauses"
+        );
         let t = self.candidate(id)?;
         let key = files::digest(&serde_json::to_vec(&t)?);
         ensure!(
@@ -3100,6 +3110,7 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
     let mut core = Core::load(home, lock, state)?;
     core.json = json;
     match action {
+        Action::Group(cmd) => core.group_cmd(cmd),
         Action::Finding(cmd) => core.findings_cmd(cmd, inferred),
         Action::Init { .. } | Action::Env { .. } => unreachable!(),
         Action::Status => {
