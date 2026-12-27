@@ -291,7 +291,7 @@ fn is_comment_node(lang: &str, kind: &str) -> bool {
     }
 }
 /// コメント本文と順序だけを対象にし、行番号の変化は無視する。
-pub(crate) fn comment_text<'a>(path: &str, src: &'a str) -> Result<Vec<&'a str>> {
+pub(crate) fn comment_text<'source>(path: &str, src: &'source str) -> Result<Vec<&'source str>> {
     let (tree, _) = syntax(path, src)?;
     let lang = extension(path);
     let mut cursor = tree.walk();
