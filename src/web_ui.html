@@ -1098,6 +1098,7 @@
         ['all', '全件'],
         ['active', '作業中'],
         ['stack', '待機中'],
+        ['integrated', '統合済'],
         ['merged', '取込済'],
       ]
       const swatchDefs = [
@@ -1273,6 +1274,7 @@
         '</span></div>'
 
       function clauseStateBadge(c) {
+        if (c.status === 'integrated') return badge('統合済', 'accent')
         if (c.status === 'merged') return badge('rev ' + c.revision, 'ok', '取り込み済 rev ' + c.revision)
         if (c.status === 'active')
           return badge(c.verified ? '承認済' : '作業中', c.verified ? 'ok' : 'accent')
@@ -1441,6 +1443,7 @@
         db.clauses.find((c) => c.status === 'active' && c.scopes.some((t) => conflicts(t, s)))
 
       function statusBadges(c) {
+        if (c.status === 'integrated') return badge('Group 統合済', 'accent')
         if (c.status === 'merged') return badge('取込済', 'ok') + badge('rev ' + c.revision, 'muted')
         if (c.status === 'active')
           return badge(c.verified ? '承認済' : '作業中', c.verified ? 'ok' : 'accent')
@@ -1943,6 +1946,28 @@
             ),
         )
       }
+      // 所属順を保ったまま絞り込み、空のGroupも編集できるようにする。
+      function groupRows(rows, currentClause) {
+        const row = (c) => clauseRow(c, c === currentClause)
+        if (demo) return items(rows, row)
+        const groups = Object.entries(db.groups || {})
+        const controls = btn('＋ Group', () => popup('Group 作成', form('group_create', 'title')), 'soft', state.read_only)
+        return controls + items(groups, ([id, g]) => {
+          const members = g.members.map((key) => rows.find((c) => c.id === key)).filter(Boolean)
+          return '<details open><summary style="padding:10px 0;cursor:pointer">' +
+            esc(g.title) + '　' + badge(g.merged ? 'rev ' + g.merged : g.steps + '/' + g.members.length) +
+            '</summary>' + btn('レビュー ' + id, () => groupReview(id, g), 'soft') +
+            items(members, row) + '</details>'
+        }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((c) => !c.group), row)
+      }
+
+      function groupReview(id, g) {
+        const available = db.clauses.filter((c) => !c.group && c.status === 'stack')
+        const add = items(available, (c) => change('＋ ' + c.title, 'group_add', {id, clauses:[c.id]}))
+        popup(g.title, '<p>前提 ' + esc(g.depends.join(', ') || 'なし') + '</p>' +
+          (g.merged ? badge('rev ' + g.merged) : add) + renderDiffs(g.diffs))
+      }
+
       function inspector(c) {
         if (!c)
           return '<div class="pane-head"><span class="pane-head-title">操作</span></div><div class="scroll"><small>未選択</small></div>'
@@ -1953,7 +1978,7 @@
           esc(id) +
           '</span>' +
           badge(
-            active ? (c.verified ? '承認済' : '作業中') : c.status === 'stack' ? '待機中' : 'rev ' + c.revision,
+            active ? (c.verified ? '承認済' : '作業中') : c.status === 'stack' ? '待機中' : c.status === 'integrated' ? '統合済' : 'rev ' + c.revision,
             active ? (c.verified ? 'ok' : 'accent') : c.status === 'merged' ? 'ok' : 'muted',
           ) +
           '</div><div class="scroll">' +
@@ -1972,12 +1997,12 @@
                 'yhub hub verify ' + id,
               ) +
               change(
-                'Merge ▸',
-                'hub_merge',
+                c.group ? 'Integrate ▸' : 'Merge ▸',
+                c.group ? 'hub_integrate' : 'hub_merge',
                 { id, accept: c.verified },
                 c.verified ? 'solid' : 'ghost',
                 !c.verified,
-                'yhub hub merge ' + id + ' --accept ' + (c.verified || '<TICKET>'),
+                'yhub hub ' + (c.group ? 'integrate ' : 'merge ') + id + ' --accept ' + (c.verified || '<TICKET>'),
               ) +
               change('Stack退避', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
               btn(
@@ -2004,6 +2029,7 @@
                   'yhub hub create ' + id,
                 ) +
                 btn('✎ 編集', () => edit(true), 'ghost') +
+                (c.group ? change('所属解除', 'group_remove', {id:c.group, clause_id:id}) : '') +
                 change('✕ 削除', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
                 '</div>'
               : '<div class="bar" style="margin-bottom:8px">' +
@@ -2164,7 +2190,7 @@
                 ),
               ) +
               '</div></div><div class="scroll">' +
-              (items(visibleClauses, (x) => clauseRow(x, x === c)) ||
+              (groupRows(visibleClauses, c) ||
                 '<small>該当する Clause はありません</small>') +
               '<div class="row" style="margin-top:10px"><small>別件 (' +
               db.findings.length +
