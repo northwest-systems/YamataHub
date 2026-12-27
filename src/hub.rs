@@ -926,20 +926,20 @@ impl Core {
     }
     /// 作業の条件と依存先の状態をまとめて返す。
     fn clause_json(&self, id: &str) -> Result<Value> {
-        let c = self.clause(id)?;
-        let d = self.doc(id)?;
+        let clause = self.clause(id)?;
+        let document = self.doc(id)?;
         let mut deps = vec![];
-        for dep in &c.depends {
+        for dep in &clause.depends {
             deps.push(json!({"id":dep,"status":self.clause(dep)?.status.label()}))
         }
         let mut row = json!({
-            "group":self.group_of(id), "id": id, "title": d.title, "status": c.status.label(), "scopes": c.scopes,
-            "criteria": d.criteria, "criteria_checks": c.criteria_checks,
-            "depends": deps, "comments": d.comments
+            "group":self.group_of(id), "id": id, "title": document.title, "status": clause.status.label(), "scopes": clause.scopes,
+            "criteria": document.criteria, "criteria_checks": clause.criteria_checks,
+            "depends": deps, "comments": document.comments
         });
         if let Active {
             start, verified, ..
-        } = &c.status
+        } = &clause.status
         {
             row["path"] = json!(self.work(id));
             row["pending"] = json!(start != self.working_key(id));
@@ -1041,9 +1041,9 @@ impl Core {
     }
     /// 稼働中の全作業の承認を取り消す。
     fn invalidate(&mut self) {
-        for g in self.state.groups.values_mut() {
-            g.approved = false;
-            g.verified = None;
+        for review_group in self.state.groups.values_mut() {
+            review_group.approved = false;
+            review_group.verified = None;
         }
         for c in self.state.clauses.values_mut() {
             if let Active { verified, .. } = &mut c.status {
@@ -1052,18 +1052,18 @@ impl Core {
         }
     }
     // 編集対象の指定を検査し、関数指定の場合は Base にその関数があることを確認する。
-    fn validate(&self, s: &Scope) -> Result<()> {
-        self.validate_in(s, &self.base)
+    fn validate(&self, scope: &Scope) -> Result<()> {
+        self.validate_in(scope, &self.base)
     }
-    fn validate_in(&self, s: &Scope, tree: &Tree) -> Result<()> {
+    fn validate_in(&self, scope: &Scope, tree: &Tree) -> Result<()> {
         ensure!(
             !self
                 .ignore
-                .excluded(s.file.trim_end_matches('/'), s.is_dir(), tree),
+                .excluded(scope.file.trim_end_matches('/'), scope.is_dir(), tree),
             "ignored path: {}",
-            s.file
+            scope.file
         );
-        s.validate_base(tree, &self.objects)
+        scope.validate_base(tree, &self.objects)
     }
 
     /// 予約対象の妥当性と同一作業内の競合を確認する。
@@ -1774,20 +1774,20 @@ impl Core {
                 ensure!(self.group(dep)?.merged.is_some(), "blocked by group {dep}");
             }
         }
-        let c = self.clause(id)?;
-        ensure!(matches!(c.status, Stack), "not stacked");
-        self.ready(id, &c.depends)?;
-        self.visible_scopes(&c.scopes)?;
-        self.validate_scopes(&c.scopes)?;
-        if let Some(other) = self.conflict(id, &c.scopes) {
+        let clause = self.clause(id)?;
+        ensure!(matches!(clause.status, Stack), "not stacked");
+        self.ready(id, &clause.depends)?;
+        self.visible_scopes(&clause.scopes)?;
+        self.validate_scopes(&clause.scopes)?;
+        if let Some(other) = self.conflict(id, &clause.scopes) {
             anyhow::bail!("scope reserved by {other}")
         }
         let path = self.work(id);
         ensure!(!path.try_exists()?, "existing work directory");
         let tmp = self.temp_hub()?;
         let mut visible = self.base.clone();
-        for p in Self::hidden_for(&self.state.hides, &self.base) {
-            visible.remove(&p);
+        for hidden_path in Self::hidden_for(&self.state.hides, &self.base) {
+            visible.remove(&hidden_path);
         }
         self.checkout(tmp.path(), &visible)?;
         fs::rename(tmp.path(), &path)?;
@@ -1797,9 +1797,9 @@ impl Core {
             verified: None,
             verifying: None,
         };
-        if let Err(e) = self.save() {
+        if let Err(save_error) = self.save() {
             let _ = fs::rename(path, tmp.path());
-            return Err(e);
+            return Err(save_error);
         }
         Ok(())
     }
@@ -2155,15 +2155,15 @@ impl Core {
         &mut self,
         title: String,
         targets: Vec<String>,
-        r: Requirements,
+        requirements: Requirements,
         body: String,
         group: Option<String>,
     ) -> Result<String> {
         if let Some(key) = &group {
-            let g = self.group(key)?;
-            ensure!(!g.closed, "group closed");
-            ensure!(g.merged.is_none(), "already merged");
-            self.base = self.trees.get(g.head())?;
+            let review_group = self.group(key)?;
+            ensure!(!review_group.closed, "group closed");
+            ensure!(review_group.merged.is_none(), "already merged");
+            self.base = self.trees.get(review_group.head())?;
         }
         ensure!(!title.trim().is_empty(), "empty title");
         let scopes = self.parse_scopes(targets)?;
@@ -2173,7 +2173,7 @@ impl Core {
                 .keys()
                 .chain(self.state.history.iter().filter_map(|e| e.clause.as_ref())),
         );
-        self.validate_requirements(&id, &r)?;
+        self.validate_requirements(&id, &requirements)?;
         let mut comments = vec![];
         if !body.is_empty() {
             comments.push(ClauseComment {
@@ -2185,22 +2185,22 @@ impl Core {
         self.write_doc(&ClauseDoc {
             id: id.clone(),
             title,
-            criteria: r.criteria,
+            criteria: requirements.criteria,
             comments,
         })?;
         if let Some(key) = group {
-            let g = self.state.groups.get_mut(&key).unwrap();
-            g.members.push(id.clone());
-            g.approved = false;
-            g.verified = None;
+            let review_group = self.state.groups.get_mut(&key).unwrap();
+            review_group.members.push(id.clone());
+            review_group.approved = false;
+            review_group.verified = None;
         }
         self.state.clauses.insert(
             id.clone(),
             ClauseState {
                 scopes,
                 status: Stack,
-                depends: r.depends,
-                criteria_checks: r.criteria_checks,
+                depends: requirements.depends,
+                criteria_checks: requirements.criteria_checks,
             },
         );
         self.save()?;
@@ -2234,60 +2234,68 @@ impl Core {
             }
             List { status } => self.list(status.as_deref(), false)?,
             Show { clause_id: id } => {
-                let c = self.clause(&id)?;
-                let d = self.doc(&id)?;
+                let clause = self.clause(&id)?;
+                let document = self.doc(&id)?;
                 if self.json {
                     let mut row = self.clause_json(&id)?;
                     row["drafts"] = json!(
                         self.drafts()?
                             .iter()
-                            .filter(|v| v.clause_id == id)
-                            .map(|v| &v.id)
+                            .filter(|draft| draft.clause_id == id)
+                            .map(|draft| &draft.id)
                             .collect::<Vec<_>>()
                     );
                     return output(row);
                 }
-                println!("{id} {} {} {}", c.status.label(), labels(c), d.title);
-                for draft in self.drafts()?.iter().filter(|v| v.clause_id == id) {
+                println!(
+                    "{id} {} {} {}",
+                    clause.status.label(),
+                    labels(clause),
+                    document.title
+                );
+                for draft in self.drafts()?.iter().filter(|draft| draft.clause_id == id) {
                     println!("draft {}", draft.id)
                 }
-                self.conditions(c, &d)?;
-                Self::comments(&d);
+                self.conditions(clause, &document)?;
+                Self::comments(&document);
             }
             Update {
                 clause_id,
                 title,
                 scopes,
-                requirements: r,
+                requirements,
                 clear_depends,
                 clear_criteria,
                 clear_criteria_checks,
             } => {
-                let c = self.clause(&clause_id)?;
-                ensure!(!matches!(c.status, Integrated), "clause already integrated");
-                self.validate_requirements(&clause_id, &r)?;
-                if matches!(c.status, Active { .. }) {
-                    self.ready(&clause_id, &r.depends)?
+                let clause = self.clause(&clause_id)?;
+                ensure!(
+                    !matches!(clause.status, Integrated),
+                    "clause already integrated"
+                );
+                self.validate_requirements(&clause_id, &requirements)?;
+                if matches!(clause.status, Active { .. }) {
+                    self.ready(&clause_id, &requirements.depends)?
                 }
                 self.update(&clause_id, title, scopes)?;
-                if clear_criteria || !r.criteria.is_empty() {
-                    let mut d = self.doc(&clause_id)?;
-                    d.criteria = r.criteria;
-                    self.write_doc(&d)?;
+                if clear_criteria || !requirements.criteria.is_empty() {
+                    let mut document = self.doc(&clause_id)?;
+                    document.criteria = requirements.criteria;
+                    self.write_doc(&document)?;
                 }
                 if clear_depends
                     || clear_criteria_checks
-                    || !r.depends.is_empty()
-                    || !r.criteria_checks.is_empty()
+                    || !requirements.depends.is_empty()
+                    || !requirements.criteria_checks.is_empty()
                 {
-                    let c = self.state.clauses.get_mut(&clause_id).unwrap();
-                    if clear_depends || !r.depends.is_empty() {
-                        c.depends = r.depends
+                    let clause = self.state.clauses.get_mut(&clause_id).unwrap();
+                    if clear_depends || !requirements.depends.is_empty() {
+                        clause.depends = requirements.depends
                     }
-                    if clear_criteria_checks || !r.criteria_checks.is_empty() {
-                        c.criteria_checks = r.criteria_checks
+                    if clear_criteria_checks || !requirements.criteria_checks.is_empty() {
+                        clause.criteria_checks = requirements.criteria_checks
                     }
-                    if let Active { verified, .. } = &mut c.status {
+                    if let Active { verified, .. } = &mut clause.status {
                         *verified = None
                     }
                     self.save()?;
@@ -2295,7 +2303,11 @@ impl Core {
             }
             Delete { clause_id: id } => {
                 ensure!(
-                    !self.state.clauses.values().any(|c| c.depends.contains(&id)),
+                    !self
+                        .state
+                        .clauses
+                        .values()
+                        .any(|clause| clause.depends.contains(&id)),
                     "referenced by depends"
                 );
                 match self.clause(&id)?.status {
@@ -2308,8 +2320,8 @@ impl Core {
                 self.state.clauses.remove(&id);
                 self.save()?;
                 fs::remove_file(self.root.join(format!("clauses/{id}.toml")))?;
-                for d in drafts.iter().filter(|d| d.clause_id == id) {
-                    fs::remove_file(self.draft_path(&d.id))?;
+                for draft in drafts.iter().filter(|draft| draft.clause_id == id) {
+                    fs::remove_file(self.draft_path(&draft.id))?;
                 }
             }
             Comment(cmd) => self.comment_cmd(cmd)?,
@@ -2498,23 +2510,23 @@ impl Core {
             }
             History => {
                 let mut rows = vec![];
-                for e in &self.state.history {
-                    let title = match &e.clause {
-                        None => self.merged_group(e.revision).map_or_else(
+                for entry in &self.state.history {
+                    let title = match &entry.clause {
+                        None => self.merged_group(entry.revision).map_or_else(
                             || "init".into(),
-                            |(key, g)| format!("group {key} {}", g.title),
+                            |(key, review_group)| format!("group {key} {}", review_group.title),
                         ),
                         Some(id) => self.doc(id)?.title,
                     };
                     if self.json {
-                        rows.push(json!({"revision":e.revision,"tree":e.tree,"title":title,"clause":e.clause,"group":self.merged_group(e.revision).map(|(id,_)|id)}));
+                        rows.push(json!({"revision":entry.revision,"tree":entry.tree,"title":title,"clause":entry.clause,"group":self.merged_group(entry.revision).map(|(id,_)|id)}));
                         continue;
                     }
                     println!(
                         "{} {} {} {title}",
-                        e.revision,
-                        e.tree,
-                        e.clause.as_deref().unwrap_or("-")
+                        entry.revision,
+                        entry.tree,
+                        entry.clause.as_deref().unwrap_or("-")
                     );
                 }
                 if self.json {
@@ -2729,25 +2741,25 @@ fn run_checks(
     Ok(())
 }
 /// 適用される検査に合格した候補の承認チケットを保存する。
-fn verify(mut core: Core, n: &str) -> Result<Value> {
-    core.select_group(n)?;
-    let tree = core.candidate(n)?;
+fn verify(mut core: Core, clause_id: &str) -> Result<Value> {
+    core.select_group(clause_id)?;
+    let tree = core.candidate(clause_id)?;
     ensure!(tree != core.base, "no changes");
-    let hub = core.clause(n)?;
+    let hub = core.clause(clause_id)?;
     let mut checks = core.state.checks.clone();
-    core.ready(n, &hub.depends)?;
+    core.ready(clause_id, &hub.depends)?;
     for id in &hub.criteria_checks {
         ensure!(checks.contains_key(id), "unknown check: {id}")
     }
     checks.retain(|_, check| check.matches(hub));
     let key = core.trees.put(&tree)?;
-    let ticket = core.ticket(n, &key)?;
+    let ticket = core.ticket(clause_id, &key)?;
     let Active {
         session_id,
         verified,
         verifying,
         ..
-    } = &mut core.state.clauses.get_mut(n).unwrap().status
+    } = &mut core.state.clauses.get_mut(clause_id).unwrap().status
     else {
         anyhow::bail!("not active")
     };
@@ -2770,7 +2782,7 @@ fn verify(mut core: Core, n: &str) -> Result<Value> {
             ..
         },
         ..
-    }) = state.clauses.get_mut(n)
+    }) = state.clauses.get_mut(clause_id)
     else {
         anyhow::bail!("changed during verification")
     };
@@ -2788,13 +2800,13 @@ fn verify(mut core: Core, n: &str) -> Result<Value> {
         return Err(error);
     }
     let mut core = Core::load(home, lock, state)?;
-    core.select_group(n)?;
-    let current = core.candidate(n)?;
+    core.select_group(clause_id)?;
+    let current = core.candidate(clause_id)?;
     ensure!(
-        core.ticket(n, &files::digest(&serde_json::to_vec(&current)?))? == ticket,
+        core.ticket(clause_id, &files::digest(&serde_json::to_vec(&current)?))? == ticket,
         "changed during verification"
     );
-    if let Active { verified, .. } = &mut core.state.clauses.get_mut(n).unwrap().status {
+    if let Active { verified, .. } = &mut core.state.clauses.get_mut(clause_id).unwrap().status {
         *verified = Some(ticket.clone());
     }
     core.save()?;
