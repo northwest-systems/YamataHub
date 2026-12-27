@@ -447,7 +447,7 @@ enum ClauseCmd {
     /// 作業を状態別に列挙する。
     List {
         /// 一覧に表示する作業状態。
-        #[arg(long,value_parser=["stack","active","merged"])]
+        #[arg(long,value_parser=["stack","active","integrated","merged"])]
         status: Option<String>,
     },
     /// 作業とコメントを表示する。
@@ -528,6 +528,12 @@ enum CommentCmd {
 /// 作業コピーの操作を選択するサブコマンド。
 #[derive(Subcommand)]
 enum HubCmd {
+    /// 検証済みの変更をGroupだけに反映する。
+    Integrate {
+        clause_id: String,
+        #[arg(long)]
+        accept: String,
+    },
     /// 稼働中の作業コピーのパスを表示する。
     Cd {
         /// 作業単位の識別子。
@@ -806,6 +812,7 @@ struct ClauseState {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum ClauseStatus {
+    Integrated,
     /// 編集範囲を予約せずに待機中。
     Stack,
     /// 編集範囲を予約して作業中。
@@ -830,6 +837,7 @@ impl ClauseStatus {
     fn label(&self) -> &str {
         match self {
             Stack => "stack",
+            Integrated => "integrated",
             Active { .. } => "active",
             Merged { .. } => "merged",
         }
@@ -1746,7 +1754,7 @@ impl Core {
         }
         let c = self.clause(id)?;
         ensure!(matches!(c.status, Stack), "not stacked");
-        self.ready(&c.depends)?;
+        self.ready(id, &c.depends)?;
         self.visible_scopes(&c.scopes)?;
         self.validate_scopes(&c.scopes)?;
         if let Some(other) = self.conflict(id, &c.scopes) {
@@ -2091,10 +2099,12 @@ impl Core {
         Ok(())
     }
     /// 前提がすべて取り込まれているかを確認する。
-    fn ready(&self, deps: &[String]) -> Result<()> {
+    fn ready(&self, id: &str, deps: &[String]) -> Result<()> {
         for dep in deps {
             ensure!(
-                matches!(self.clause(dep)?.status, Merged { .. }),
+                matches!(self.clause(dep)?.status, Merged { .. })
+                    || (matches!(self.clause(dep)?.status, Integrated)
+                        && self.group_of(id) == self.group_of(dep)),
                 "blocked by dependency {dep}"
             )
         }
@@ -2230,9 +2240,10 @@ impl Core {
                 clear_criteria_checks,
             } => {
                 let c = self.clause(&clause_id)?;
+                ensure!(!matches!(c.status, Integrated), "clause already integrated");
                 self.validate_requirements(&clause_id, &r)?;
                 if matches!(c.status, Active { .. }) {
-                    self.ready(&r.depends)?
+                    self.ready(&clause_id, &r.depends)?
                 }
                 self.update(&clause_id, title, scopes)?;
                 if clear_criteria || !r.criteria.is_empty() {
@@ -2266,7 +2277,7 @@ impl Core {
                 match self.clause(&id)?.status {
                     Stack => (),
                     Active { .. } => anyhow::bail!("use hub delete or hub stack first"),
-                    Merged { .. } => anyhow::bail!("cannot delete merged clause"),
+                    Integrated | Merged { .. } => anyhow::bail!("cannot delete merged clause"),
                 }
                 ensure!(self.group_of(&id).is_none(), "remove from group first");
                 let drafts = self.drafts()?;
@@ -2290,6 +2301,7 @@ impl Core {
         };
         Ok(files::digest(&serde_json::to_vec(&(
             self.state.revision,
+            self.working_key(id),
             session_id,
             &c.scopes,
             &c.depends,
@@ -2604,6 +2616,7 @@ impl Core {
                     output(result)?
                 }
             }
+            Integrate { clause_id, accept } => self.integrate(&clause_id, &accept)?,
             Merge { clause_id, accept } => {
                 let id = resolve(clause_id)?;
                 self.merge(&id, &accept)?;
@@ -2694,7 +2707,7 @@ fn verify(mut core: Core, n: &str) -> Result<Value> {
     ensure!(tree != core.base, "no changes");
     let hub = core.clause(n)?;
     let mut checks = core.state.checks.clone();
-    core.ready(&hub.depends)?;
+    core.ready(n, &hub.depends)?;
     for id in &hub.criteria_checks {
         ensure!(checks.contains_key(id), "unknown check: {id}")
     }
@@ -3128,7 +3141,7 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
         && inferred.is_some()
         && matches!(
             action,
-            Action::Hub(HubCmd::Merge { .. } | HubCmd::Delete { .. })
+            Action::Hub(HubCmd::Merge { .. } | HubCmd::Integrate { .. } | HubCmd::Delete { .. })
         )
     {
         home = clean_path(&home.canonicalize()?);

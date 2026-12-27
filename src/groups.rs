@@ -26,6 +26,42 @@ pub(super) enum GroupCmd {
 }
 
 impl Core {
+    pub(super) fn integrate(&mut self, id: &str, accept: &str) -> Result<()> {
+        self.select_group(id)?;
+        let key = self.group_of(id).context("ungrouped clause")?.to_owned();
+        let candidate = self.candidate(id)?;
+        let tree = self.trees.put(&candidate)?;
+        ensure!(
+            matches!(&self.clause(id)?.status,Active{verified:Some(v),..} if v==accept)
+                && self.ticket(id, &tree)? == accept,
+            "verify again"
+        );
+        let g = self.state.groups.get_mut(&key).unwrap();
+        g.steps.push((id.to_owned(), tree));
+        g.verified = None;
+        let revision = g.steps.len();
+        self.state.clauses.get_mut(id).unwrap().status = Integrated;
+        self.save()?;
+        if let Err(err) = fs::remove_dir_all(self.work(id)) {
+            eprintln!("integrated, cleanup failed: {err}");
+        }
+        if self.json {
+            output(json!({"ok":true,"group":key,"revision":revision}))?;
+        }
+        Ok(())
+    }
+    /// 合成済みのGroupでも元のClauseだけの差分を返す。
+    pub(super) fn step_pair(&self, id: &str) -> Result<(Tree, Tree)> {
+        let g = self.group(self.group_of(id).context("missing group")?)?;
+        let mut before = &g.anchor;
+        for (clause, after) in &g.steps {
+            if clause == id {
+                return Ok((self.trees.get(before)?, self.trees.get(after)?));
+            }
+            before = after;
+        }
+        anyhow::bail!("missing group step")
+    }
     /// 永続化するBaseを動かさず、コマンド内の投影先だけを切り替える。
     pub(super) fn select_group(&mut self, id: &str) -> Result<()> {
         if let Some(key) = self.group_of(id) {

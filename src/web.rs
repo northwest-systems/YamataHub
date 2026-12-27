@@ -745,7 +745,7 @@ impl Core {
         let pair = match &c.status {
             Stack => {
                 for dep in &c.depends {
-                    if !matches!(self.clause(dep)?.status, Merged { .. }) {
+                    if self.ready(id, std::slice::from_ref(dep)).is_err() {
                         blockers.push(format!("前提待ち: {dep}"))
                     }
                 }
@@ -803,6 +803,8 @@ impl Core {
                     }
                 }
             }
+            Integrated => Some(self.step_pair(id)?),
+            Merged { .. } if self.group_of(id).is_some() => Some(self.step_pair(id)?),
             Merged { revision } => {
                 row["revision"] = json!(revision);
                 let h = &self.state.history;
