@@ -701,14 +701,41 @@ impl Core {
         b.map(|b| self.objects.get(b)).transpose()
     }
     /// 開始前の制約と版ごとの差分を作業単位に添える。
-    fn review(&self, id: &str, c: &ClauseState) -> Result<Value> {
+    fn review(&self, id: &str, clause: &ClauseState) -> Result<Value> {
         let mut row = self.clause_json(id)?;
-        if !matches!(c.status, Active { .. }) {
+        let group = self.group_of(id).map(|key| &self.state.groups[key]);
+        let working = group
+            .filter(|review_group| review_group.merged.is_none())
+            .map(|review_group| self.trees.get(review_group.head()))
+            .transpose()?;
+        let source = working.as_ref().unwrap_or(&self.base);
+        if let Some(review_group) = group {
+            row["group_step"] = json!(
+                review_group
+                    .steps
+                    .iter()
+                    .position(|(member, _)| member == id)
+                    .map(|step_index| step_index + 1)
+            );
+            if let Active { start, .. } = &clause.status {
+                row["group_start"] = json!(
+                    review_group
+                        .steps
+                        .iter()
+                        .rposition(|(_, tree)| tree == start)
+                        .map_or(0, |step_index| step_index + 1)
+                );
+            }
+        }
+        if let Merged { revision } = clause.status {
+            row["revision"] = json!(revision);
+        }
+        if !matches!(clause.status, Active { .. }) {
             row["pending"] = json!(false);
             row["verified"] = Value::Null;
         }
-        row["scopes"] = json!(names(&c.scopes));
-        row["depends"] = json!(c.depends);
+        row["scopes"] = json!(names(&clause.scopes));
+        row["depends"] = json!(clause.depends);
         let mut blockers = vec![];
         let mut context = vec![];
         let mut work = vec![];
@@ -717,18 +744,20 @@ impl Core {
             .state
             .checks
             .values()
-            .filter(|check| check.matches(c))
+            .filter(|check| check.matches(clause))
             .map(|check| &check.id)
             .collect();
-        for s in &c.scopes {
-            for (p, b) in &self.base {
-                if !s.matches_file(p) {
+        for scope in &clause.scopes {
+            for (file_path, blob) in source {
+                if !scope.matches_file(file_path) {
                     continue;
                 }
-                if let Ok(code) = self.objects.text(b) {
-                    let excerpt = if let Some(symbol) = &s.symbol {
-                        let Some(range) =
-                            s.elements(&code).ok().and_then(|m| m.get(symbol).cloned())
+                if let Ok(code) = self.objects.text(blob) {
+                    let excerpt = if let Some(symbol) = &scope.symbol {
+                        let Some(range) = scope
+                            .elements(&code)
+                            .ok()
+                            .and_then(|spans| spans.get(symbol).cloned())
                         else {
                             continue;
                         };
@@ -737,29 +766,36 @@ impl Core {
                         &code
                     };
                     context.push(
-                        json!({"label":if s.is_dir(){p.clone()}else{s.to_string()},"code":excerpt}),
+                        json!({"label":if scope.is_dir(){file_path.clone()}else{scope.to_string()},"code":excerpt}),
                     )
                 }
             }
         }
-        let pair = match &c.status {
+        let pair = match &clause.status {
             Stack => {
-                for dep in &c.depends {
-                    if !matches!(self.clause(dep)?.status, Merged { .. }) {
+                if let Some(review_group) = group {
+                    for dep in &review_group.depends {
+                        if self.group(dep)?.merged.is_none() {
+                            blockers.push(format!("Group待ち: {dep}"));
+                        }
+                    }
+                }
+                for dep in &clause.depends {
+                    if self.ready(id, std::slice::from_ref(dep)).is_err() {
                         blockers.push(format!("前提待ち: {dep}"))
                     }
                 }
-                for s in &c.scopes {
+                for scope in &clause.scopes {
                     if let Some(key) =
-                        Self::is_path_hidden(&self.state.hides, s.file.trim_end_matches('/'))
+                        Self::is_path_hidden(&self.state.hides, scope.file.trim_end_matches('/'))
                     {
                         blockers.push(format!("秘匿中 (key: {key}): unhide が必要"))
                     }
-                    if let Some(other) = self.conflict(id, std::slice::from_ref(s)) {
-                        blockers.push(format!("スコープ競合: {s} ({other})"))
+                    if let Some(other) = self.conflict(id, std::slice::from_ref(scope)) {
+                        blockers.push(format!("スコープ競合: {scope} ({other})"))
                     }
-                    if let Err(e) = self.validate(s) {
-                        blockers.push(format!("予約不可: {s} ({e})"))
+                    if let Err(error) = self.validate_in(scope, source) {
+                        blockers.push(format!("予約不可: {scope} ({error})"))
                     }
                 }
                 if self.work(id).exists() {
@@ -773,70 +809,81 @@ impl Core {
                         .history
                         .iter()
                         .rev()
-                        .find(|h| h.tree == *start)
-                        .map(|h| h.revision)
+                        .find(|entry| entry.tree == *start)
+                        .map(|entry| entry.revision)
                 );
                 let before = self.start(id)?;
                 match self.scan_work(id, &before, false) {
                     Ok(after) => {
-                        for p in self
+                        for file_path in self
                             .base
                             .keys()
                             .chain(after.keys())
                             .collect::<BTreeSet<_>>()
                         {
-                            let key = Self::is_path_hidden(&self.state.hides, p);
+                            let key = Self::is_path_hidden(&self.state.hides, file_path);
                             let role = if key.is_some() {
                                 "hidden"
-                            } else if c.scopes.iter().any(|s| s.matches_file(p)) {
+                            } else if clause
+                                .scopes
+                                .iter()
+                                .any(|scope| scope.matches_file(file_path))
+                            {
                                 "editable"
                             } else {
                                 "readonly"
                             };
-                            work.push(json!({"file":p,"role":role,"hidden_by":key}))
+                            work.push(json!({"file":file_path,"role":role,"hidden_by":key}))
                         }
                         Some((before, after))
                     }
-                    Err(e) => {
-                        row["error"] = json!(e.to_string());
+                    Err(error) => {
+                        row["error"] = json!(error.to_string());
                         None
                     }
                 }
             }
+            Integrated => Some(self.step_pair(id)?),
+            Merged { .. } if self.group_of(id).is_some() => Some(self.step_pair(id)?),
             Merged { revision } => {
                 row["revision"] = json!(revision);
-                let h = &self.state.history;
-                let i = h
+                let history = &self.state.history;
+                let history_index = history
                     .iter()
-                    .position(|h| h.revision == *revision)
+                    .position(|entry| entry.revision == *revision)
                     .context("missing revision")?;
-                ensure!(i > 0, "missing previous revision");
-                match (self.trees.get(&h[i - 1].tree), self.trees.get(&h[i].tree)) {
+                ensure!(history_index > 0, "missing previous revision");
+                match (
+                    self.trees.get(&history[history_index - 1].tree),
+                    self.trees.get(&history[history_index].tree),
+                ) {
                     (Ok(before), Ok(after)) => Some((before, after)),
-                    (Err(e), _) | (_, Err(e)) => {
-                        row["error"] = json!(format!("過去の版を取得できません: {e}"));
+                    (Err(error), _) | (_, Err(error)) => {
+                        row["error"] = json!(format!("過去の版を取得できません: {error}"));
                         None
                     }
                 }
             }
         };
         if let Some((before, after)) = pair {
-            for p in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
-                if before.get(p) == after.get(p) {
+            for file_path in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+                if before.get(file_path) == after.get(file_path) {
                     continue;
                 }
-                let new = if matches!(c.status, Active { .. }) && after.contains_key(p) {
-                    Some(fs::read(self.work(id).join(p))?)
+                let new = if matches!(clause.status, Active { .. }) && after.contains_key(file_path)
+                {
+                    Some(fs::read(self.work(id).join(file_path))?)
                 } else {
-                    self.bytes(after.get(p))?
+                    self.bytes(after.get(file_path))?
                 };
                 diffs.push(diff(
-                    p,
-                    self.bytes(before.get(p))?.as_deref(),
+                    file_path,
+                    self.bytes(before.get(file_path))?.as_deref(),
                     new.as_deref(),
-                    c.scopes
+                    clause
+                        .scopes
                         .iter()
-                        .filter(|s| s.matches_file(p))
+                        .filter(|scope| scope.matches_file(file_path))
                         .map(ToString::to_string)
                         .collect(),
                 ))
@@ -850,6 +897,41 @@ impl Core {
         Ok(row)
     }
     /// 最新の管理状態と退避差分を読み取る。
+    fn group_views(&self) -> Result<Value> {
+        let mut rows = json!({});
+        for (id, review_group) in &self.state.groups {
+            let before = self.trees.get(&review_group.anchor)?;
+            let after = self.trees.get(review_group.head())?;
+            let mut diffs = vec![];
+            for file in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+                if before.get(file) == after.get(file)
+                    || Self::is_path_hidden(&self.state.hides, file).is_some()
+                {
+                    continue;
+                }
+                let labels = review_group
+                    .members
+                    .iter()
+                    .filter(|id| {
+                        self.state.clauses[*id]
+                            .scopes
+                            .iter()
+                            .any(|scope| scope.matches_file(file))
+                    })
+                    .cloned()
+                    .collect();
+                diffs.push(diff(
+                    file,
+                    self.bytes(before.get(file))?.as_deref(),
+                    self.bytes(after.get(file))?.as_deref(),
+                    labels,
+                ));
+            }
+            rows[id] = json!({"title":review_group.title,"description":review_group.description,"comments":review_group.comments,"members":review_group.members,"depends":review_group.depends,"merged":review_group.merged,
+          "closed":review_group.closed,"approved":review_group.approved,"steps":review_group.steps.len(),"verified":review_group.verified,"stale":review_group.anchor!=self.state.base,"diffs":diffs});
+        }
+        Ok(rows)
+    }
     fn snapshot(&self) -> Result<Value> {
         let state = &self.state;
         let mut functions = BTreeMap::new();
@@ -915,13 +997,16 @@ impl Core {
             .map(|(id, c)| self.review(id, c))
             .collect::<Result<Vec<_>>>()?;
         let mut history = Vec::new();
-        for h in &state.history {
-            let title = match &h.clause {
+        for history_entry in &state.history {
+            let title = match &history_entry.clause {
                 Some(id) => self.doc(id)?.title,
-                None => "初期版".into(),
+                None => self.merged_group(history_entry.revision).map_or_else(
+                    || "初期版".into(),
+                    |(key, review_group)| format!("Group {key} {}", review_group.title),
+                ),
             };
             history
-                .push(json!({"revision":h.revision,"tree":h.tree,"clause":h.clause,"title":title}));
+                .push(json!({"revision":history_entry.revision,"tree":history_entry.tree,"clause":history_entry.clause,"title":title}));
         }
         let checks:Vec<_>=state.checks.values().map(|c|{
             json!({"id":c.id,"targets":names(&c.targets),"expect":c.expect,"command":c.command})
@@ -930,20 +1015,21 @@ impl Core {
         Ok(json!({
             "home":self.root,"source":state.source,"revision":state.revision,"base":state.base,
             "files":self.base.keys().collect::<Vec<_>>(),"functions":functions,
-            "history":history,"clauses":clauses,"drafts":drafts,
+            "history":history,"clauses":clauses,"drafts":drafts,"groups":self.group_views()?,
             "findings":findings,"checks":checks,"hides":hides
         }))
     }
 }
 /// 受け取った操作をCLIと共通の検査・更新処理へ渡す。
-fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
-    let opt = |key: &str| v[key].as_str().map(str::to_owned);
-    let required = |k: &str| opt(k).with_context(|| format!("missing {k}"));
-    let list = |k: &str| -> Result<Vec<String>> {
-        if v[k].is_null() {
+fn action(request: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
+    let opt = |key: &str| request[key].as_str().map(str::to_owned);
+    let required =
+        |field_name: &str| opt(field_name).with_context(|| format!("missing {field_name}"));
+    let list = |field_name: &str| -> Result<Vec<String>> {
+        if request[field_name].is_null() {
             Ok(vec![])
         } else {
-            Ok(serde_json::from_value(v[k].clone())?)
+            Ok(serde_json::from_value(request[field_name].clone())?)
         }
     };
     let name = required("action")?;
@@ -968,11 +1054,37 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             criteria_checks: list("criteria_checks")?,
         })
     };
-    let empty = |k: &str| v[k].as_array().is_some_and(Vec::is_empty);
+    let empty = |field_name: &str| request[field_name].as_array().is_some_and(Vec::is_empty);
     match name.as_str() {
+        "hub_integrate" => core.integrate(&id()?, &required("accept")?)?,
+        "group_verify" => {
+            core.json = true;
+            result = core.verify_group(&id()?)?;
+        }
+        "group_merge" => core.merge_group(&id()?, &required("accept")?)?,
+        "group_close" => core.group_cmd(groups::GroupCmd::Close { group: id()? })?,
+        "group_reopen" => core.group_cmd(groups::GroupCmd::Reopen { group: id()? })?,
+        "group_rebase" => core.group_cmd(groups::GroupCmd::Rebase { group: id()? })?,
+        "group_comment" => core.group_cmd(groups::GroupCmd::Comment {
+            group: id()?,
+            body: required("body")?,
+        })?,
+        "group_create" => core.group_cmd(groups::GroupCmd::Create {
+            description: opt("body").unwrap_or_default(),
+            title: required("title")?,
+            depends: list("depends")?,
+        })?,
+        "group_add" => core.group_cmd(groups::GroupCmd::Add {
+            group: id()?,
+            clauses: list("clauses")?,
+        })?,
+        "group_remove" => core.group_cmd(groups::GroupCmd::Remove {
+            group: id()?,
+            clause: clause()?,
+        })?,
         "clause_create" => {
             ensure!(!scopes()?.is_empty(), "missing scopes");
-            result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new())?})
+            result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new(),request["group"].as_str().map(str::to_owned))?})
         }
         "clause_update" => {
             let clause_id = id()?;
@@ -1011,18 +1123,18 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             result = verify(core, &id()?)?;
         }
         "hub_merge" => core.merge(&id()?, &required("accept")?)?,
-        "hub_stack" => core.stack(&id()?, v["discard"] == true, None)?,
+        "hub_stack" => core.stack(&id()?, request["discard"] == true, None)?,
         "hide_set" => core.hide(
             HideCmd::Set {
                 key: required("key")?,
                 paths: list("paths")?,
-                hidden: v["hidden"] == true,
+                hidden: request["hidden"] == true,
             },
             true,
         )?,
         "hide_toggle" => core.hide(
             HideCmd::Keys(list("keys")?),
-            v["hidden"].as_bool().context("missing hidden")?,
+            request["hidden"].as_bool().context("missing hidden")?,
         )?,
         "hide_delete" => core.hide(
             HideCmd::Delete {
@@ -1040,7 +1152,7 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             target: list("targets")?,
             all_targets: empty("targets"),
             expect: opt("expect"),
-            clear_expect: v.get("expect") == Some(&Value::Null),
+            clear_expect: request.get("expect") == Some(&Value::Null),
             command: list("command")?,
         })?,
         "check_delete" => core.checks_cmd(CheckCmd::Delete { check_id: id()? })?,
@@ -1069,7 +1181,7 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
         "finding_create" => core.findings_cmd(
             FindingCmd::Create {
                 title: required("title")?,
-                kind: serde_json::from_value(v["kind"].clone())?,
+                kind: serde_json::from_value(request["kind"].clone())?,
                 body: opt("body").unwrap_or_default(),
                 scopes: scopes()?,
                 from_clause: opt("from_clause"),
@@ -1080,8 +1192,8 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             FindingCmd::Update {
                 finding_id: id()?,
                 title: opt("title"),
-                kind: serde_json::from_value(v["kind"].clone())?,
-                status: serde_json::from_value(v["status"].clone())?,
+                kind: serde_json::from_value(request["kind"].clone())?,
+                status: serde_json::from_value(request["status"].clone())?,
                 body: opt("body"),
                 scopes: scopes()?,
             },

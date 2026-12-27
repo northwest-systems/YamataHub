@@ -1,5 +1,7 @@
 # コマンドと設定
 
+[Group のレビューと Scope の版管理](groups.md)
+
 [クイックスタート](../README.md) · [想定ワークフローと利用例](git-example.md) · [オブジェクト構造](objects.md) · [ビルド方法](build.md)
 
 ```text
