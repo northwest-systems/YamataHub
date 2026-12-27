@@ -270,6 +270,70 @@ fn group_rebase_checks_function_boundary() {
         }
     }
 }
+/// 先行Groupを待ち、追加した関数を同じGroup内の次の作業で予約する。
+#[test]
+fn group_dependencies_new_function_and_approval() {
+    let p = Project::new();
+    let g = p.ok(&[
+        "group",
+        "create",
+        "feature",
+        "--description",
+        "new function",
+    ]);
+    let next = p.ok(&["group", "create", "use", "--depends", &g]);
+    let consumer = p.ok(&[
+        "clause",
+        "create",
+        "consumer",
+        "file:caller.py",
+        "--group",
+        &next,
+    ]);
+    p.reject(&["hub", "create", &consumer], "blocked by group");
+    let a = p.ok(&["clause", "create", "add", "file:new.py", "--group", &g]);
+    let dir = p.activate(&a);
+    fs::write(dir.join("new.py"), "def f(): return 1\n").unwrap();
+    p.ok(&["hub", "integrate", &a, "--accept", &p.ticket(&a)]);
+    let b = p.ok(&[
+        "clause",
+        "create",
+        "body",
+        "fn:new.py#f",
+        "--group",
+        &g,
+        "--depends",
+        &a,
+    ]);
+    p.reject(&["group", "verify", &g], "integrate all");
+    let dir = p.activate(&b);
+    assert!(p.ok(&["hub", "context", &b]).contains("return 1"));
+    fs::write(dir.join("new.py"), "def f(): return 2\n").unwrap();
+    p.ok(&["hub", "integrate", &b, "--accept", &p.ticket(&b)]);
+    let ticket = p.json(&["group", "verify", &g]);
+    p.ok(&[
+        "group",
+        "approve",
+        &g,
+        "--accept",
+        ticket["ticket"].as_str().unwrap(),
+    ]);
+    let extra = p.create("file:other");
+    p.ok(&["group", "add", &g, &extra]);
+    p.reject(&["group", "merge", &g], "approve group first");
+    p.ok(&["group", "remove", &g, &extra]);
+    let fresh = p.json(&["group", "verify", &g]);
+    p.ok(&[
+        "group",
+        "approve",
+        &g,
+        "--accept",
+        fresh["ticket"].as_str().unwrap(),
+    ]);
+    p.ok(&["group", "merge", &g]);
+    p.ok(&["group", "rebase", &next]);
+    assert!(p.activate(&consumer).join("new.py").exists());
+}
 /// 同一ファイルの片方の関数だけを二度変更し、Baseへの反映回数と区別する。
 #[test]
 fn group_atomic_scope_history() {
