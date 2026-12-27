@@ -225,47 +225,66 @@ struct Project {
     /// 元フォルダと Core の保存先をまとめて保持する一時ディレクトリ。
     root: tempfile::TempDir,
 }
+const PRICE_SOURCE: &str =
+    "def unit_price():\n    return 1\n\ndef total_price():\n    return unit_price() * 2\n";
+
 /// 先行する別の変更を残し、衝突時には統合済みツリーも変更しない。
 #[test]
 fn group_rebase_checks_function_boundary() {
     for conflict in [false, true] {
-        let p = Project::new();
-        let g = p.ok(&["group", "create", "one"]);
-        let id = p.create("app.py#a");
-        p.ok(&["group", "add", &g, &id]);
-        let path = p.activate(&id);
-        fs::write(path.join("app.py"), SRC.replace("return 1", "return 3")).unwrap();
-        p.ok(&["hub", "integrate", &id, "--accept", &p.ticket(&id)]);
-        let old = p.json(&["group", "verify", &g]);
-        let (other, dir) = p.open(if conflict { "a" } else { "b" });
-        let change = if conflict {
-            SRC.replace("return 1", "return 7")
+        let project = Project::with_files(&[("prices.py", PRICE_SOURCE)]);
+        let group_id = project.ok(&["group", "create", "one"]);
+        let id = project.create("prices.py#unit_price");
+        project.ok(&["group", "add", &group_id, &id]);
+        let path = project.activate(&id);
+        fs::write(
+            path.join("prices.py"),
+            PRICE_SOURCE.replace("return 1", "return 3"),
+        )
+        .unwrap();
+        project.ok(&["hub", "integrate", &id, "--accept", &project.ticket(&id)]);
+        let old = project.json(&["group", "verify", &group_id]);
+        let other = project.create(if conflict {
+            "prices.py#unit_price"
         } else {
-            SRC.replace("* 2", "* 4")
+            "prices.py#total_price"
+        });
+        let dir = project.activate(&other);
+        let change = if conflict {
+            PRICE_SOURCE.replace("return 1", "return 7")
+        } else {
+            PRICE_SOURCE.replace("* 2", "* 4")
         };
-        fs::write(dir.join("app.py"), change).unwrap();
-        p.ok(&["hub", "merge", &other, "--accept", &p.ticket(&other)]);
-        p.reject(
+        fs::write(dir.join("prices.py"), change).unwrap();
+        project.ok(&["hub", "merge", &other, "--accept", &project.ticket(&other)]);
+        project.reject(
             &[
                 "group",
                 "merge",
-                &g,
+                &group_id,
                 "--accept",
                 old["ticket"].as_str().unwrap(),
             ],
             "verify",
         );
-        let saved = p.json(&["group", "show", &g]);
+        let saved = project.json(&["group", "show", &group_id]);
         if conflict {
-            assert!(!p.run(&["group", "rebase", &g]).status.success());
-            assert_eq!(p.json(&["group", "show", &g]), saved);
+            assert!(
+                !project
+                    .run(&["group", "rebase", &group_id])
+                    .status
+                    .success()
+            );
+            assert_eq!(project.json(&["group", "show", &group_id]), saved);
         } else {
-            p.ok(&["group", "rebase", &g]);
-            let export = p.root.path().join("preview");
-            p.ok(&["group", "export", &g, export.to_str().unwrap()]);
+            project.ok(&["group", "rebase", &group_id]);
+            let export = project.root.path().join("preview");
+            project.ok(&["group", "export", &group_id, export.to_str().unwrap()]);
             assert_eq!(
-                fs::read_to_string(export.join("app.py")).unwrap(),
-                SRC.replace("* 2", "* 4").replace("return 1", "return 3")
+                fs::read_to_string(export.join("prices.py")).unwrap(),
+                PRICE_SOURCE
+                    .replace("* 2", "* 4")
+                    .replace("return 1", "return 3")
             );
         }
     }
@@ -273,73 +292,96 @@ fn group_rebase_checks_function_boundary() {
 /// 先行Groupを待ち、追加した関数を同じGroup内の次の作業で予約する。
 #[test]
 fn group_dependencies_new_function_and_approval() {
-    let p = Project::new();
-    let g = p.ok(&[
+    let project = Project::with_files(&[("prices.py", PRICE_SOURCE)]);
+    let group_id = project.ok(&[
         "group",
         "create",
         "feature",
         "--description",
         "new function",
     ]);
-    let next = p.ok(&["group", "create", "use", "--depends", &g]);
-    let consumer = p.ok(&[
+    let dependent_group_id = project.ok(&["group", "create", "use", "--depends", &group_id]);
+    let consumer = project.ok(&[
         "clause",
         "create",
         "consumer",
         "file:caller.py",
         "--group",
-        &next,
+        &dependent_group_id,
     ]);
-    p.reject(&["hub", "create", &consumer], "blocked by group");
-    let a = p.ok(&["clause", "create", "add", "file:new.py", "--group", &g]);
-    let dir = p.activate(&a);
-    fs::write(dir.join("new.py"), "def f(): return 1\n").unwrap();
-    p.ok(&["hub", "integrate", &a, "--accept", &p.ticket(&a)]);
-    let b = p.ok(&[
+    project.reject(&["hub", "create", &consumer], "blocked by group");
+    let create_function_id = project.ok(&[
+        "clause",
+        "create",
+        "add",
+        "file:new.py",
+        "--group",
+        &group_id,
+    ]);
+    let dir = project.activate(&create_function_id);
+    fs::write(dir.join("new.py"), "def unit_price(): return 1\n").unwrap();
+    project.ok(&[
+        "hub",
+        "integrate",
+        &create_function_id,
+        "--accept",
+        &project.ticket(&create_function_id),
+    ]);
+    let update_function_id = project.ok(&[
         "clause",
         "create",
         "body",
-        "fn:new.py#f",
+        "fn:new.py#unit_price",
         "--group",
-        &g,
+        &group_id,
         "--depends",
-        &a,
+        &create_function_id,
     ]);
-    p.reject(&["group", "verify", &g], "integrate all");
-    let dir = p.activate(&b);
-    assert!(p.ok(&["hub", "context", &b]).contains("return 1"));
-    fs::write(dir.join("new.py"), "def f(): return 2\n").unwrap();
-    p.ok(&["hub", "integrate", &b, "--accept", &p.ticket(&b)]);
-    let ticket = p.json(&["group", "verify", &g]);
-    p.ok(&[
+    project.reject(&["group", "verify", &group_id], "integrate all");
+    let dir = project.activate(&update_function_id);
+    assert!(
+        project
+            .ok(&["hub", "context", &update_function_id])
+            .contains("return 1")
+    );
+    fs::write(dir.join("new.py"), "def unit_price(): return 2\n").unwrap();
+    project.ok(&[
+        "hub",
+        "integrate",
+        &update_function_id,
+        "--accept",
+        &project.ticket(&update_function_id),
+    ]);
+    let ticket = project.json(&["group", "verify", &group_id]);
+    project.ok(&[
         "group",
         "approve",
-        &g,
+        &group_id,
         "--accept",
         ticket["ticket"].as_str().unwrap(),
     ]);
-    let extra = p.create("file:other");
-    p.ok(&["group", "add", &g, &extra]);
-    p.reject(&["group", "merge", &g], "approve group first");
-    p.ok(&["group", "remove", &g, &extra]);
-    let fresh = p.json(&["group", "verify", &g]);
-    p.ok(&[
+    let extra = project.create("file:other");
+    project.ok(&["group", "add", &group_id, &extra]);
+    project.reject(&["group", "merge", &group_id], "approve group first");
+    project.ok(&["group", "remove", &group_id, &extra]);
+    let fresh = project.json(&["group", "verify", &group_id]);
+    project.ok(&[
         "group",
         "approve",
-        &g,
+        &group_id,
         "--accept",
         fresh["ticket"].as_str().unwrap(),
     ]);
-    p.ok(&["group", "merge", &g]);
-    p.ok(&["group", "rebase", &next]);
-    assert!(p.activate(&consumer).join("new.py").exists());
+    project.ok(&["group", "merge", &group_id]);
+    project.ok(&["group", "rebase", &dependent_group_id]);
+    assert!(project.activate(&consumer).join("new.py").exists());
 }
 /// 別のClauseが依存先を変更した場合、単体検証の成功だけでは取り込めない。
 #[test]
 fn group_verify_reruns_checks_on_combined_tree() {
-    let p = Project::with_files(&[("other.py", "x=1")]);
-    let g = p.ok(&["group", "create", "checks"]);
-    p.ok(&[
+    let project = Project::with_files(&[("prices.py", PRICE_SOURCE), ("other.py", "quantity=1")]);
+    let group_id = project.ok(&["group", "create", "checks"]);
+    project.ok(&[
         "check",
         "create",
         "--target",
@@ -352,65 +394,77 @@ fn group_verify_reruns_checks_on_combined_tree() {
         "python",
         "-B",
         "-c",
-        "import app; assert app.a()==1",
+        "import prices; assert prices.unit_price()==1",
     ]);
     for (name, body) in [
-        ("other.py", "x=2".to_string()),
-        ("app.py", SRC.replace("return 1", "return 2")),
+        ("other.py", "quantity=2".to_string()),
+        ("prices.py", PRICE_SOURCE.replace("return 1", "return 2")),
     ] {
-        let id = p.ok(&[
+        let id = project.ok(&[
             "clause",
             "create",
             "edit",
             &format!("file:{name}"),
             "--group",
-            &g,
+            &group_id,
         ]);
-        fs::write(p.activate(&id).join(name), body).unwrap();
-        p.ok(&["hub", "integrate", &id, "--accept", &p.ticket(&id)]);
+        fs::write(project.activate(&id).join(name), body).unwrap();
+        project.ok(&["hub", "integrate", &id, "--accept", &project.ticket(&id)]);
     }
-    assert!(!p.run(&["group", "verify", &g]).status.success());
-    assert!(p.json(&["group", "show", &g])["verified"].is_null());
-    assert_eq!(p.json(&["base", "show"])["revision"], 0);
+    assert!(
+        !project
+            .run(&["group", "verify", &group_id])
+            .status
+            .success()
+    );
+    assert!(project.json(&["group", "show", &group_id])["verified"].is_null());
+    assert_eq!(project.json(&["base", "show"])["revision"], 0);
 }
 /// 終了は削除と区別し、保留中の作業を誤って開始させない。
 #[test]
 fn group_close_preserves_review() {
-    let p = Project::new();
-    let g = p.ok(&["group", "create", "review"]);
-    let id = p.create("app.py#a");
-    p.ok(&["group", "add", &g, &id]);
-    p.ok(&["group", "comment", &g, "check a"]);
-    p.ok(&["group", "close", &g]);
-    p.reject(&["hub", "create", &id], "group closed");
-    let view = p.json(&["group", "show", &g]);
-    assert_eq!(view["comments"][0]["body"], "check a");
+    let project = Project::with_files(&[("prices.py", PRICE_SOURCE)]);
+    let group_id = project.ok(&["group", "create", "review"]);
+    let id = project.create("prices.py#unit_price");
+    project.ok(&["group", "add", &group_id, &id]);
+    project.ok(&["group", "comment", &group_id, "check unit_price"]);
+    project.ok(&["group", "close", &group_id]);
+    project.reject(&["hub", "create", &id], "group closed");
+    let view = project.json(&["group", "show", &group_id]);
+    assert_eq!(view["comments"][0]["body"], "check unit_price");
     assert_eq!(view["members"][0], id);
-    p.ok(&["group", "reopen", &g]);
-    p.activate(&id);
-    p.reject(&["group", "close", &g], "stack or integrate");
+    project.ok(&["group", "reopen", &group_id]);
+    project.activate(&id);
+    project.reject(&["group", "close", &group_id], "stack or integrate");
 }
 /// 関数外のコメントを動かしても、同じ内容ならコメントの版を増やさない。
 #[test]
 fn group_comment_scope_history() {
-    let p = Project::new();
-    let g = p.ok(&["group", "create", "comments"]);
+    let project = Project::with_files(&[("prices.py", PRICE_SOURCE)]);
+    let group_id = project.ok(&["group", "create", "comments"]);
     for body in [
-        format!("# note\n{SRC}"),
-        format!("{SRC}# note\n"),
-        format!("{SRC}# revised\n"),
+        format!("# note\n{PRICE_SOURCE}"),
+        format!("{PRICE_SOURCE}# note\n"),
+        format!("{PRICE_SOURCE}# revised\n"),
     ] {
-        let id = p.ok(&["clause", "create", "note", "file:app.py", "--group", &g]);
-        fs::write(p.activate(&id).join("app.py"), body).unwrap();
-        p.ok(&["hub", "integrate", &id, "--accept", &p.ticket(&id)]);
+        let id = project.ok(&[
+            "clause",
+            "create",
+            "note",
+            "file:prices.py",
+            "--group",
+            &group_id,
+        ]);
+        fs::write(project.activate(&id).join("prices.py"), body).unwrap();
+        project.ok(&["hub", "integrate", &id, "--accept", &project.ticket(&id)]);
     }
     for (scope, rev) in [
-        ("file:app.py", 3),
-        ("fn:app.py#a", 0),
-        ("comment:app.py", 2),
+        ("file:prices.py", 3),
+        ("fn:prices.py#unit_price", 0),
+        ("comment:prices.py", 2),
     ] {
         assert_eq!(
-            p.json(&["scope", "history", scope, "--group", &g])["revision"],
+            project.json(&["scope", "history", scope, "--group", &group_id])["revision"],
             rev
         );
     }
@@ -418,51 +472,84 @@ fn group_comment_scope_history() {
 /// 同一ファイルの片方の関数だけを二度変更し、Baseへの反映回数と区別する。
 #[test]
 fn group_atomic_scope_history() {
-    let p = Project::new();
-    let g = p.ok(&["group", "create", "parser"]);
+    let project = Project::with_files(&[("prices.py", PRICE_SOURCE)]);
+    let group_id = project.ok(&["group", "create", "parser"]);
     let mut prior = String::new();
-    for n in [2, 3] {
-        let mut args = vec!["clause", "create", "edit", "fn:app.py#a", "--group", &g];
-        if n == 3 {
+    for unit_price in [2, 3] {
+        let mut args = vec![
+            "clause",
+            "create",
+            "edit",
+            "fn:prices.py#unit_price",
+            "--group",
+            &group_id,
+        ];
+        if unit_price == 3 {
             args.extend(["--depends", prior.as_str()]);
         }
-        let id = p.ok(&args);
-        let path = p.activate(&id).join("app.py");
+        let id = project.ok(&args);
+        let path = project.activate(&id).join("prices.py");
         assert!(
             fs::read_to_string(&path)
                 .unwrap()
-                .contains(&format!("return {}", n - 1))
+                .contains(&format!("return {}", unit_price - 1))
         );
-        fs::write(path, SRC.replace("return 1", &format!("return {n}"))).unwrap();
-        let ticket = p.ticket(&id);
-        p.reject(&["hub", "merge", &id, "--accept", &ticket], "integrate");
-        p.ok(&["hub", "integrate", &id, "--accept", &ticket]);
-        p.ok(&["gc"]);
+        fs::write(
+            path,
+            PRICE_SOURCE.replace("return 1", &format!("return {unit_price}")),
+        )
+        .unwrap();
+        let ticket = project.ticket(&id);
+        project.reject(&["hub", "merge", &id, "--accept", &ticket], "integrate");
+        project.ok(&["hub", "integrate", &id, "--accept", &ticket]);
+        project.ok(&["gc"]);
         prior = id;
     }
-    assert_eq!(p.json(&["base", "show"])["revision"], 0);
+    assert_eq!(project.json(&["base", "show"])["revision"], 0);
     assert_eq!(
-        p.json(&["scope", "history", "fn:app.py#a", "--group", &g])["revision"],
+        project.json(&[
+            "scope",
+            "history",
+            "fn:prices.py#unit_price",
+            "--group",
+            &group_id
+        ])["revision"],
         2
     );
-    let diff = p.json(&["scope", "diff", "fn:app.py#a", "2", "--group", &g]);
+    let diff = project.json(&[
+        "scope",
+        "diff",
+        "fn:prices.py#unit_price",
+        "2",
+        "--group",
+        &group_id,
+    ]);
     assert_eq!(diff["before"], "return 2");
     assert_eq!(diff["after"], "return 3");
-    let ticket = p.json(&["group", "verify", &g]);
-    p.reject(&["group", "merge", &g, "--accept", "stale"], "verify");
-    p.ok(&[
+    let ticket = project.json(&["group", "verify", &group_id]);
+    project.reject(
+        &["group", "merge", &group_id, "--accept", "stale"],
+        "verify",
+    );
+    project.ok(&[
         "group",
         "merge",
-        &g,
+        &group_id,
         "--accept",
         ticket["ticket"].as_str().unwrap(),
     ]);
-    assert_eq!(p.json(&["base", "show"])["revision"], 1);
-    assert_eq!(p.json(&["scope", "history", "fn:app.py#a"])["revision"], 2);
-    assert_eq!(p.json(&["scope", "history", "fn:app.py#b"])["revision"], 0);
+    assert_eq!(project.json(&["base", "show"])["revision"], 1);
     assert_eq!(
-        fs::read_to_string(p.export().join("app.py")).unwrap(),
-        SRC.replace("return 1", "return 3")
+        project.json(&["scope", "history", "fn:prices.py#unit_price"])["revision"],
+        2
+    );
+    assert_eq!(
+        project.json(&["scope", "history", "fn:prices.py#total_price"])["revision"],
+        0
+    );
+    assert_eq!(
+        fs::read_to_string(project.export().join("prices.py")).unwrap(),
+        PRICE_SOURCE.replace("return 1", "return 3")
     );
 }
 impl Project {
