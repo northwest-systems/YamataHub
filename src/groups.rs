@@ -3,6 +3,10 @@ use super::*;
 
 #[derive(Subcommand)]
 pub(super) enum GroupCmd {
+    Comment {
+        group: String,
+        body: String,
+    },
     Merge {
         group: String,
         #[arg(long)]
@@ -26,6 +30,8 @@ pub(super) enum GroupCmd {
     },
     /// 先行Groupは作成済みのものだけを指定できる。
     Create {
+        #[arg(long, default_value = "")]
+        description: String,
         title: String,
         #[arg(long, num_args=1..)]
         depends: Vec<String>,
@@ -250,7 +256,24 @@ impl Core {
                 self.state.groups.insert(group.clone(), g);
                 group
             }
-            Create { title, depends } => {
+            Comment { group, body } => {
+                ensure!(!body.trim().is_empty(), "empty comment");
+                let g = self.state.groups.get_mut(&group).context("unknown group")?;
+                let id = fresh(g.comments.iter().map(|c| &c.id));
+                g.comments.push(ClauseComment {
+                    id: id.clone(),
+                    author: "user".into(),
+                    body,
+                });
+                self.save()?;
+                self.print_id(&id);
+                return Ok(());
+            }
+            Create {
+                title,
+                depends,
+                description,
+            } => {
                 ensure!(!title.trim().is_empty(), "empty group title");
                 for dep in &depends {
                     self.group(dep)?;
@@ -259,6 +282,8 @@ impl Core {
                 self.state.groups.insert(
                     id.clone(),
                     ReviewGroup {
+                        description,
+                        comments: vec![],
                         title,
                         depends,
                         anchor: self.state.base.clone(),

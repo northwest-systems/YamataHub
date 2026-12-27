@@ -914,7 +914,7 @@ impl Core {
                     labels,
                 ));
             }
-            rows[id] = json!({"title":g.title,"members":g.members,"depends":g.depends,"merged":g.merged,
+            rows[id] = json!({"title":g.title,"description":g.description,"comments":g.comments,"members":g.members,"depends":g.depends,"merged":g.merged,
           "steps":g.steps.len(),"verified":g.verified,"stale":g.anchor!=self.state.base,"diffs":diffs});
         }
         Ok(rows)
@@ -1049,7 +1049,12 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
         }
         "group_merge" => core.merge_group(&id()?, &required("accept")?)?,
         "group_rebase" => core.group_cmd(groups::GroupCmd::Rebase { group: id()? })?,
+        "group_comment" => core.group_cmd(groups::GroupCmd::Comment {
+            group: id()?,
+            body: required("body")?,
+        })?,
         "group_create" => core.group_cmd(groups::GroupCmd::Create {
+            description: opt("body").unwrap_or_default(),
             title: required("title")?,
             depends: list("depends")?,
         })?,

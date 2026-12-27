@@ -1953,7 +1953,7 @@
         const row = (c) => clauseRow(c, c === currentClause)
         if (demo) return items(rows, row)
         const groups = Object.entries(db.groups || {})
-        const controls = btn('＋ Group', () => popup('Group 作成', form('group_create', 'title')), 'soft', state.read_only)
+        const controls = btn('＋ Group', () => popup('Group 作成', form('group_create', 'title body')), 'soft', state.read_only)
         return controls + items(groups, ([id, g]) => {
           const members = g.members.map((key) => rows.find((c) => c.id === key)).filter(Boolean)
           return '<details open><summary style="padding:10px 0;cursor:pointer">' +
@@ -1966,7 +1966,10 @@
       function groupReview(id, g) {
         const available = db.clauses.filter((c) => !c.group && c.status === 'stack')
         const add = items(available, (c) => change('＋ ' + c.title, 'group_add', {id, clauses:[c.id]}))
-        popup(g.title, '<p>前提 ' + esc(g.depends.join(', ') || 'なし') + '</p>' +
+        popup(g.title, '<p>' + esc(g.description) + '</p>' +
+          items(g.comments, (c) => '<p>' + esc(c.body) + '</p>') +
+          btn('＋ コメント', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
+          '<p>前提 ' + esc(g.depends.join(', ') || 'なし') + '</p>' +
           (g.merged ? badge('rev ' + g.merged) :
             '<div class="bar">' +
             (g.stale ? change('Rebase', 'group_rebase', {id}) :

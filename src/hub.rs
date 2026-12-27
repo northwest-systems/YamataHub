@@ -776,6 +776,10 @@ struct State {
 /// 各取り込みの不変なツリーを保持し、同じ関数への連続変更も追跡する。
 #[derive(Serialize, Deserialize, Clone)]
 struct ReviewGroup {
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    comments: Vec<ClauseComment>,
     title: String,
     anchor: String,
     depends: Vec<String>,
