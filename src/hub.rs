@@ -33,6 +33,8 @@ pub struct Cli {
 
 #[path = "groups.rs"]
 mod groups;
+#[path = "revisions.rs"]
+mod revisions;
 use ClauseStatus::*;
 use DraftChange::*;
 use files::{Blob, Trees};
