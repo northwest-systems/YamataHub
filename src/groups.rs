@@ -271,7 +271,6 @@ impl Core {
     pub(super) fn group_cmd(mut self, cmd: GroupCmd) -> Result<()> {
         use GroupCmd::*;
         let key = match cmd {
-            /// 作業を保持したまま未マージのGroupを閉じる。
             Close { group } => {
                 let review_group = self.group(&group)?;
                 ensure!(review_group.merged.is_none(), "already merged");
@@ -284,13 +283,11 @@ impl Core {
                 self.state.groups.get_mut(&group).unwrap().closed = true;
                 group
             }
-            /// 閉じたGroupで作業を再開する。
             Reopen { group } => {
                 ensure!(self.group(&group)?.closed, "group is not closed");
                 self.state.groups.get_mut(&group).unwrap().closed = false;
                 group
             }
-            /// 統合検証で発行されたチケットを承認する。
             Approve { group, accept } => {
                 ensure!(
                     self.group(&group)?.verified.as_ref() == Some(&accept)
@@ -301,7 +298,6 @@ impl Core {
                 self.save()?;
                 return output(json!({"ok":true,"group":group}));
             }
-            /// 承認済みのGroupをBaseへ反映する。--accept で同時承認も可能。
             Merge { group, accept } => {
                 let review_group = self.group(&group)?;
                 let ticket = accept
@@ -315,9 +311,7 @@ impl Core {
                 self.merge_group(&group, &ticket)?;
                 return output(json!({"ok":true,"revision":self.state.revision}));
             }
-            /// すべての統合済み変更を組み合わせて検査する。
             Verify { group } => return output(self.verify_group(&group)?),
-            /// 統合差分または指定したClauseの差分を表示する。
             Diff { group, clause } => {
                 let review_group = self.group(&group)?;
                 let (before, after) = if let Some(id) = clause {
@@ -332,7 +326,6 @@ impl Core {
                 self.base = before;
                 return self.diff(&after);
             }
-            /// Groupの現在の統合版を新しい出力先に展開する。
             Export { group, dest } => {
                 self.base = self.trees.get(self.group(&group)?.head())?;
                 return self.export(&dest);
@@ -357,7 +350,6 @@ impl Core {
                 self.state.groups.insert(group.clone(), review_group);
                 group
             }
-            /// Group全体へのレビューコメントを追加する。
             Comment { group, body } => {
                 ensure!(!body.trim().is_empty(), "empty comment");
                 let review_group = self.state.groups.get_mut(&group).context("unknown group")?;
@@ -402,7 +394,6 @@ impl Core {
                 return Ok(());
             }
             List => return output(&self.state.groups),
-            /// 指定したGroupの説明、所属、履歴を表示する。
             Show { group } => return output(self.group(&group)?),
             Add { group, clauses } => {
                 ensure!(!self.group(&group)?.closed, "group closed");
@@ -417,7 +408,6 @@ impl Core {
                 }
                 group
             }
-            /// 待機中のClauseを削除せずにGroupから外す。
             Remove { group, clause } => {
                 ensure!(!self.group(&group)?.closed, "group closed");
                 ensure!(self.group_of(&clause) == Some(&group), "not a member");
