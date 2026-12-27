@@ -1965,7 +1965,17 @@
         const available = db.clauses.filter((c) => !c.group && c.status === 'stack')
         const add = items(available, (c) => change('＋ ' + c.title, 'group_add', {id, clauses:[c.id]}))
         popup(g.title, '<p>前提 ' + esc(g.depends.join(', ') || 'なし') + '</p>' +
-          (g.merged ? badge('rev ' + g.merged) : add) + renderDiffs(g.diffs))
+          (g.merged ? badge('rev ' + g.merged) :
+            '<div class="bar">' +
+            (g.stale ? change('Rebase', 'group_rebase', {id}) :
+              change('Verify Group', 'group_verify', {id}, 'soft', !g.steps || g.steps !== g.members.length)) +
+            btn('Merge Group', () => {
+              if (confirm(g.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:g.verified})
+            }, 'solid', state.read_only || !g.verified || g.stale) +
+            btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
+            '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
+          '<p>統合差分　' + g.steps + ' / ' + g.members.length + '</p>' +
+          renderDiffs(g.diffs) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''))
       }
 
       function inspector(c) {
@@ -2486,6 +2496,7 @@
             db = state.project
           }
           $('dialog').close()
+          if (action === 'group_verify') log['group:' + args.id] = JSON.stringify(result.checks, null, 2)
           if (action === 'hub_verify') log[current] = JSON.stringify(result.checks, null, 2)
           if (action === 'clause_create' || action === 'finding_promote')
             current = result.id || db.clauses.find((c) => !old.clauses.some((x) => x.id === c.id))?.id
@@ -2496,6 +2507,7 @@
             prefill = ''
           }
           render()
+          if (action === 'group_verify') groupReview(args.id, db.groups[args.id])
           notice(demo ? 'デモで反映しました' : '完了しました')
         } catch (e) {
           if ($('dialog').open) alert(e.message)
