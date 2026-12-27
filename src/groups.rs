@@ -63,6 +63,51 @@ pub(super) enum GroupCmd {
     },
 }
 
+impl State {
+    /// 他のGroupの所属や存在しないClauseを暗黙に上書きしない。
+    pub(super) fn validate_groups(&self) -> Result<()> {
+        let mut assigned = BTreeSet::new();
+        let mut revisions = BTreeSet::new();
+        for (key, g) in &self.groups {
+            valid_id(key)?;
+            for dep in &g.depends {
+                ensure!(
+                    self.groups.contains_key(dep) && dep != key,
+                    "invalid group dependency"
+                );
+            }
+            let mut steps = BTreeSet::new();
+            for (id, _) in &g.steps {
+                ensure!(
+                    g.members.contains(id) && steps.insert(id),
+                    "invalid group step"
+                );
+            }
+            for id in &g.members {
+                ensure!(assigned.insert(id), "duplicate group member");
+                let c = self.clauses.get(id).context("missing group member")?;
+                let valid = match c.status {
+                    Integrated => g.merged.is_none() && steps.contains(id),
+                    Merged { revision } => g.merged == Some(revision) && steps.contains(id),
+                    _ => g.merged.is_none() && !steps.contains(id),
+                };
+                ensure!(valid, "inconsistent group membership: {id}");
+            }
+            if let Some(rev) = g.merged {
+                ensure!(
+                    rev > 0
+                        && revisions.insert(rev)
+                        && self.history.iter().any(|entry| entry.revision == rev
+                            && entry.clause.is_none()
+                            && entry.tree == g.head()),
+                    "invalid group revision"
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Core {
     pub(super) fn merge_group(&mut self, key: &str, accept: &str) -> Result<()> {
         ensure!(

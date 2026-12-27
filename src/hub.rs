@@ -971,6 +971,7 @@ impl Core {
             .open(root.join("lock"))?;
         lock.lock()?;
         let state: State = serde_json::from_slice(&fs::read(root.join("state.json"))?)?;
+        state.validate_groups()?;
         for id in state.clauses.keys() {
             valid_id(id)?;
         }
