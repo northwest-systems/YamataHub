@@ -3,6 +3,19 @@ use super::*;
 
 #[derive(Subcommand)]
 pub(super) enum GroupCmd {
+    Diff {
+        group: String,
+        #[arg(long)]
+        clause: Option<String>,
+    },
+    Export {
+        group: String,
+        dest: PathBuf,
+    },
+    /// 最新Baseに各変更を順に再適用し、競合時は全体を取り消す。
+    Rebase {
+        group: String,
+    },
     /// 先行Groupは作成済みのものだけを指定できる。
     Create {
         title: String,
@@ -90,6 +103,40 @@ impl Core {
     pub(super) fn group_cmd(mut self, cmd: GroupCmd) -> Result<()> {
         use GroupCmd::*;
         let key = match cmd {
+            Diff { group, clause } => {
+                let g = self.group(&group)?;
+                let (before, after) = if let Some(id) = clause {
+                    ensure!(g.members.contains(&id), "not a member");
+                    self.step_pair(&id)?
+                } else {
+                    (self.trees.get(&g.anchor)?, self.trees.get(g.head())?)
+                };
+                self.base = before;
+                return self.diff(&after);
+            }
+            Export { group, dest } => {
+                self.base = self.trees.get(self.group(&group)?.head())?;
+                return self.export(&dest);
+            }
+            Rebase { group } => {
+                let mut g = self.group(&group)?.clone();
+                ensure!(g.merged.is_none(), "already merged");
+                for id in &g.members {
+                    ensure!(
+                        !matches!(self.clause(id)?.status, Active { .. }),
+                        "stack or integrate {id} first"
+                    );
+                }
+                let mut tree = self.base.clone();
+                for (id, key) in &mut g.steps {
+                    let (before, after) = self.step_pair(id)?;
+                    tree = self.project(self.clause(id)?, &before, &after, &tree)?.0;
+                    *key = self.trees.put(&tree)?;
+                }
+                g.anchor = self.state.base.clone();
+                self.state.groups.insert(group.clone(), g);
+                group
+            }
             Create { title, depends } => {
                 ensure!(!title.trim().is_empty(), "empty group title");
                 for dep in &depends {
