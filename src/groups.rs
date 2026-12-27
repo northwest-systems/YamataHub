@@ -7,10 +7,15 @@ pub(super) enum GroupCmd {
         group: String,
         body: String,
     },
-    Merge {
+    Approve {
         group: String,
         #[arg(long)]
         accept: String,
+    },
+    Merge {
+        group: String,
+        #[arg(long)]
+        accept: Option<String>,
     },
     Verify {
         group: String,
@@ -138,6 +143,7 @@ impl Core {
         let root = self.root.clone();
         let ignore = self.ignore.clone();
         let json = self.json;
+        self.state.groups.get_mut(key).unwrap().approved = false;
         self.state.groups.get_mut(key).unwrap().verified = None;
         self.save()?;
         drop(self);
@@ -217,8 +223,22 @@ impl Core {
     pub(super) fn group_cmd(mut self, cmd: GroupCmd) -> Result<()> {
         use GroupCmd::*;
         let key = match cmd {
+            Approve { group, accept } => {
+                ensure!(
+                    self.group(&group)?.verified.as_ref() == Some(&accept)
+                        && self.group_ticket(&group)? == accept,
+                    "verify group again"
+                );
+                self.state.groups.get_mut(&group).unwrap().approved = true;
+                self.save()?;
+                return output(json!({"ok":true,"group":group}));
+            }
             Merge { group, accept } => {
-                self.merge_group(&group, &accept)?;
+                let g = self.group(&group)?;
+                let ticket = accept
+                    .or_else(|| g.approved.then(|| g.verified.clone()).flatten())
+                    .context("approve group first")?;
+                self.merge_group(&group, &ticket)?;
                 return output(json!({"ok":true,"revision":self.state.revision}));
             }
             Verify { group } => return output(self.verify_group(&group)?),
@@ -283,6 +303,7 @@ impl Core {
                     id.clone(),
                     ReviewGroup {
                         description,
+                        approved: false,
                         comments: vec![],
                         title,
                         depends,
@@ -326,6 +347,7 @@ impl Core {
                 group
             }
         };
+        self.state.groups.get_mut(&key).unwrap().approved = false;
         self.state.groups.get_mut(&key).unwrap().verified = None;
         self.save()?;
         if self.json {

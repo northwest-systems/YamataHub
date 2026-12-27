@@ -777,6 +777,8 @@ struct State {
 #[derive(Serialize, Deserialize, Clone)]
 struct ReviewGroup {
     #[serde(default)]
+    approved: bool,
+    #[serde(default)]
     description: String,
     #[serde(default)]
     comments: Vec<ClauseComment>,
@@ -1037,6 +1039,7 @@ impl Core {
     /// 稼働中の全作業の承認を取り消す。
     fn invalidate(&mut self) {
         for g in self.state.groups.values_mut() {
+            g.approved = false;
             g.verified = None;
         }
         for c in self.state.clauses.values_mut() {
@@ -2183,6 +2186,7 @@ impl Core {
         if let Some(key) = group {
             let g = self.state.groups.get_mut(&key).unwrap();
             g.members.push(id.clone());
+            g.approved = false;
             g.verified = None;
         }
         self.state.clauses.insert(
