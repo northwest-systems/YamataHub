@@ -27,17 +27,17 @@ impl Core {
                 group,
             } => (scope, group, Some(revision)),
         };
-        let s = Scope::parse(&scope)?;
-        s.validate_shape()?;
-        self.visible_scopes(std::slice::from_ref(&s))?;
+        let target_scope = Scope::parse(&scope)?;
+        target_scope.validate_shape()?;
+        self.visible_scopes(std::slice::from_ref(&target_scope))?;
         ensure!(
-            !s.is_dir() || s.kind != ScopeKind::Comment,
+            !target_scope.is_dir() || target_scope.kind != ScopeKind::Comment,
             "specify one comment file"
         );
         let mut events = Vec::new();
         for entry in self.state.history.iter().skip(1) {
-            if let Some((key, g)) = self.merged_group(entry.revision) {
-                for (id, tree) in &g.steps {
+            if let Some((key, review_group)) = self.merged_group(entry.revision) {
+                for (id, tree) in &review_group.steps {
                     events.push((Some(entry.revision), Some(key), Some(id), tree));
                 }
             } else {
@@ -50,41 +50,44 @@ impl Core {
             }
         }
         if let Some(key) = &group {
-            let g = self.state.groups.get(key).context("unknown group")?;
-            if g.merged.is_none() {
-                ensure!(g.anchor == self.state.base, "rebase group first");
+            let review_group = self.state.groups.get(key).context("unknown group")?;
+            if review_group.merged.is_none() {
+                ensure!(review_group.anchor == self.state.base, "rebase group first");
                 events.extend(
-                    g.steps
+                    review_group
+                        .steps
                         .iter()
                         .map(|(id, tree)| (None, Some(key), Some(id), tree)),
                 );
             }
         }
         let mut prior = self.trees.get(&self.state.history[0].tree)?;
-        let mut before = self.scope_digest(&s, &prior)?;
+        let mut before = self.scope_digest(&target_scope, &prior)?;
         let initial = before.clone();
         let mut rows = Vec::new();
         for (base, key, id, tree) in events {
             let current = self.trees.get(tree)?;
-            if !s.is_dir() && prior.get(&s.file) == current.get(&s.file) {
+            if !target_scope.is_dir()
+                && prior.get(&target_scope.file) == current.get(&target_scope.file)
+            {
                 continue;
             }
-            let after = self.scope_digest(&s, &current)?;
+            let after = self.scope_digest(&target_scope, &current)?;
             if after != before {
                 let revision = rows.len() + 1;
                 if wanted == Some(revision) {
-                    ensure!(!s.is_dir(), "specify a single file");
-                    let a = self.scope_text(&s, &prior)?;
-                    let b = self.scope_text(&s, &current)?;
+                    ensure!(!target_scope.is_dir(), "specify previous_text single file");
+                    let previous_text = self.scope_text(&target_scope, &prior)?;
+                    let current_text = self.scope_text(&target_scope, &current)?;
                     if self.json {
                         return output(
-                            json!({"scope":s.to_string(),"revision":revision,"clause":id,"before":a,"after":b}),
+                            json!({"scope":target_scope.to_string(),"revision":revision,"clause":id,"before":previous_text,"after":current_text}),
                         );
                     }
                     Self::unified(
-                        &s.to_string(),
-                        a.as_deref().unwrap_or_default(),
-                        b.as_deref().unwrap_or_default(),
+                        &target_scope.to_string(),
+                        previous_text.as_deref().unwrap_or_default(),
+                        current_text.as_deref().unwrap_or_default(),
                     );
                     return Ok(());
                 }
@@ -98,44 +101,49 @@ impl Core {
         }
         ensure!(wanted.is_none(), "unknown scope revision");
         output(
-            json!({"scope":s.to_string(),"initial":initial,"revision":rows.len(),"history":rows}),
+            json!({"scope":target_scope.to_string(),"initial":initial,"revision":rows.len(),"history":rows}),
         )
     }
-    fn scope_text(&self, s: &Scope, tree: &Tree) -> Result<Option<String>> {
-        let Some(blob) = tree.get(&s.file) else {
+    fn scope_text(&self, target_scope: &Scope, tree: &Tree) -> Result<Option<String>> {
+        let Some(blob) = tree.get(&target_scope.file) else {
             return Ok(None);
         };
         let src = self.objects.text(blob)?;
-        if let Some(symbol) = &s.symbol {
-            return Ok(s
+        if let Some(symbol) = &target_scope.symbol {
+            return Ok(target_scope
                 .elements(&src)?
                 .get(symbol)
                 .map(|span| src[span.clone()].to_owned()));
         }
-        if s.kind == ScopeKind::Comment {
-            return Ok(Some(scope::comment_text(&s.file, &src)?.join("\n")));
+        if target_scope.kind == ScopeKind::Comment {
+            return Ok(Some(
+                scope::comment_text(&target_scope.file, &src)?.join("\n"),
+            ));
         }
         Ok(Some(src))
     }
-    fn scope_digest(&self, s: &Scope, tree: &Tree) -> Result<Option<String>> {
-        if s.is_dir() {
-            let subset: BTreeMap<_, _> = tree.iter().filter(|(p, _)| s.matches_file(p)).collect();
+    fn scope_digest(&self, target_scope: &Scope, tree: &Tree) -> Result<Option<String>> {
+        if target_scope.is_dir() {
+            let subset: BTreeMap<_, _> = tree
+                .iter()
+                .filter(|(file_path, _)| target_scope.matches_file(file_path))
+                .collect();
             return Ok(Some(files::digest(&serde_json::to_vec(&subset)?)));
         }
-        let Some(blob) = tree.get(&s.file) else {
+        let Some(blob) = tree.get(&target_scope.file) else {
             return Ok(None);
         };
-        if let Some(symbol) = &s.symbol {
+        if let Some(symbol) = &target_scope.symbol {
             let src = self.objects.text(blob)?;
-            let spans = s.elements(&src)?;
+            let spans = target_scope.elements(&src)?;
             return Ok(spans
                 .get(symbol)
                 .map(|span| files::digest(src[span.clone()].as_bytes())));
         }
-        if s.kind == ScopeKind::Comment {
+        if target_scope.kind == ScopeKind::Comment {
             let src = self.objects.text(blob)?;
             return Ok(Some(files::digest(&serde_json::to_vec(
-                &scope::comment_text(&s.file, &src)?,
+                &scope::comment_text(&target_scope.file, &src)?,
             )?)));
         }
         Ok(Some(files::digest(&serde_json::to_vec(blob)?)))
