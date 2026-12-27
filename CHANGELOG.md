@@ -2,6 +2,19 @@
 
 このプロジェクトの主な変更履歴を記載します。バージョン番号は Semantic Versioning に準拠します。
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- **Group** で複数の Clause をまとめてレビューできます。`yhub hub integrate` で Group 内に変更を蓄積し、`yhub group verify` と `yhub group approve` を経て `yhub group merge` で Base に一度で反映できます。
+- **Scope の履歴と差分** を `yhub scope history` と `yhub scope diff` で確認できます。同じ関数を複数の Clause で変更しても各変更を追跡できます。
+- **Web UI** に Group ごとの一覧、統合差分、レビューコメント、左右のペインの幅調整を追加しました。
+- [PowerShell と Bash の実行例](docs/groups.md) を追加しました。
+
+### 更新時の注意
+
+既存の未所属 Clause も使用できます。Group を保存した管理領域を旧版の CLI や Web サーバーから更新しないでください。
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
