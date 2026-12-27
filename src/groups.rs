@@ -3,6 +3,9 @@ use super::*;
 
 #[derive(Subcommand)]
 pub(super) enum GroupCmd {
+    Verify {
+        group: String,
+    },
     Diff {
         group: String,
         #[arg(long)]
@@ -39,6 +42,76 @@ pub(super) enum GroupCmd {
 }
 
 impl Core {
+    /// 検査中にロックを解放するため、再取得後にも同じ入力であることを確認する。
+    fn group_ticket(&self, key: &str) -> Result<String> {
+        let g = self.group(key)?;
+        ensure!(g.merged.is_none(), "already merged");
+        ensure!(
+            g.anchor == self.state.base,
+            "group base changed; rebase first"
+        );
+        ensure!(
+            !g.steps.is_empty() && g.members.len() == g.steps.len(),
+            "integrate all members first"
+        );
+        ensure!(g.head() != g.anchor, "no changes");
+        for dep in &g.depends {
+            ensure!(self.group(dep)?.merged.is_some(), "blocked by group {dep}");
+        }
+        let mut inputs = Vec::new();
+        for id in &g.members {
+            let c = self.clause(id)?;
+            ensure!(matches!(c.status, Integrated), "not integrated: {id}");
+            self.visible_scopes(&c.scopes)?;
+            self.ready(id, &c.depends)?;
+            for check in &c.criteria_checks {
+                ensure!(
+                    self.state.checks.contains_key(check),
+                    "unknown check: {check}"
+                );
+            }
+            inputs.push(c);
+        }
+        Ok(files::digest(&serde_json::to_vec(&(
+            key,
+            self.state.revision,
+            &g.anchor,
+            &g.steps,
+            &g.members,
+            inputs,
+            &self.state.checks,
+            &self.ignore.patterns,
+            &self.state.hides,
+        ))?))
+    }
+    pub(super) fn verify_group(mut self, key: &str) -> Result<()> {
+        let ticket = self.group_ticket(key)?;
+        let g = self.group(key)?;
+        let tree = self.trees.get(g.head())?;
+        let mut checks = self.state.checks.clone();
+        checks.retain(|_, check| {
+            g.members
+                .iter()
+                .any(|id| check.matches(&self.state.clauses[id]))
+        });
+        let root = self.root.clone();
+        let ignore = self.ignore.clone();
+        let json = self.json;
+        self.state.groups.get_mut(key).unwrap().verified = None;
+        self.save()?;
+        drop(self);
+        let mut results = vec![];
+        run_checks(&root, &tree, &checks, &ignore, json, &mut results)?;
+        let (lock, state) = Core::locked_state(&root)?;
+        let mut current = Core::load(root, lock, state)?;
+        ensure!(
+            current.group_ticket(key)? == ticket,
+            "changed during verification"
+        );
+        current.state.groups.get_mut(key).unwrap().verified = Some(ticket.clone());
+        current.save()?;
+        output(json!({"ok":true,"ticket":ticket,"checks":results,"changes":current.changes(&tree)}))
+    }
     pub(super) fn integrate(&mut self, id: &str, accept: &str) -> Result<()> {
         self.select_group(id)?;
         let key = self.group_of(id).context("ungrouped clause")?.to_owned();
@@ -103,6 +176,7 @@ impl Core {
     pub(super) fn group_cmd(mut self, cmd: GroupCmd) -> Result<()> {
         use GroupCmd::*;
         let key = match cmd {
+            Verify { group } => return self.verify_group(&group),
             Diff { group, clause } => {
                 let g = self.group(&group)?;
                 let (before, after) = if let Some(id) = clause {

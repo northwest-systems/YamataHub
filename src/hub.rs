@@ -1027,6 +1027,9 @@ impl Core {
     }
     /// 稼働中の全作業の承認を取り消す。
     fn invalidate(&mut self) {
+        for g in self.state.groups.values_mut() {
+            g.verified = None;
+        }
         for c in self.state.clauses.values_mut() {
             if let Active { verified, .. } = &mut c.status {
                 *verified = None
