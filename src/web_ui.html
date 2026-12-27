@@ -1449,6 +1449,9 @@
         params.set('view', viewNames[sub])
         if (clauseFilter !== 'all') params.set('filter', clauseFilter)
         if (tab === 1 && editing) params.set('edit', '1')
+        for (const side of ['left', 'right']) {
+          if (requestedWidths[side] !== null) params.set(side, requestedWidths[side])
+        }
         const fragment = '#' + params.toString()
         if (fragment === location.hash) return
         if (mode === 'push') history.pushState(null, '', fragment)
@@ -1457,6 +1460,11 @@
 
       function restoreView(params, mode = 'replace') {
         if ($('dialog').open) $('dialog').close()
+        for (const side of ['left', 'right']) {
+          const width = Number(params.get(side))
+          requestedWidths[side] = Number.isInteger(width) && width >= minimumWidths[side] && width <= 16384
+            ? width : null
+        }
         const requestedClause = params.get('clause')
         current = db?.clauses.find((clause) => clause.id === requestedClause)?.id ??
           db?.clauses.find((clause) => clause.status === 'active')?.id ?? db?.clauses[0]?.id
@@ -2217,6 +2225,7 @@
           requestedWidths[side] = width === null ? null :
             Math.max(minimumWidths[side], Math.min(maximum, Math.round(width)))
           layoutPanes()
+          if (!dragStart) syncAddress()
         }
 
         splitter.onpointerdown = (event) => {
@@ -2232,6 +2241,7 @@
         splitter.onlostpointercapture = () => {
           dragStart = null
           splitter.classList.remove('dragging')
+          syncAddress()
         }
         splitter.ondblclick = () => setWidth(null)
         splitter.onkeydown = (event) => {
