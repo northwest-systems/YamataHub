@@ -732,6 +732,9 @@ impl Check {
 /// 保存するプロジェクトの論理状態。
 #[derive(Serialize, Deserialize, Default)]
 struct State {
+    /// 未所属の旧データもそのまま開けるよう、所属の正本はこの表だけに置く。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    groups: BTreeMap<String, ReviewGroup>,
     /// 登録元のディレクトリ。
     #[serde(default)]
     source: Option<PathBuf>,
@@ -751,6 +754,22 @@ struct State {
 
     /// 検査識別子と実行条件の対応表。
     checks: BTreeMap<String, Check>,
+}
+/// 各取り込みの不変なツリーを保持し、同じ関数への連続変更も追跡する。
+#[derive(Serialize, Deserialize, Clone)]
+struct ReviewGroup {
+    title: String,
+    anchor: String,
+    depends: Vec<String>,
+    members: Vec<String>,
+    steps: Vec<(String, String)>,
+    verified: Option<String>,
+    merged: Option<u64>,
+}
+impl ReviewGroup {
+    fn head(&self) -> &str {
+        self.steps.last().map_or(&self.anchor, |(_, tree)| tree)
+    }
 }
 /// 取り込み後も残す版の記録。
 #[derive(Serialize, Deserialize, Clone)]
@@ -2283,6 +2302,10 @@ impl Core {
     /// 版履歴、作業開始版、検証候補、退避内容から参照されないデータを回収する。
     fn gc(&self) -> Result<()> {
         let mut trees = BTreeSet::from([self.state.base.clone()]);
+        for group in self.state.groups.values() {
+            trees.insert(group.anchor.clone());
+            trees.extend(group.steps.iter().map(|(_, key)| key.clone()));
+        }
         for entry in &self.state.history {
             // 以前のバージョンで回収済みの版は参照できない。
             if self
