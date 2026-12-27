@@ -997,16 +997,16 @@ impl Core {
             .map(|(id, c)| self.review(id, c))
             .collect::<Result<Vec<_>>>()?;
         let mut history = Vec::new();
-        for h in &state.history {
-            let title = match &h.clause {
+        for history_entry in &state.history {
+            let title = match &history_entry.clause {
                 Some(id) => self.doc(id)?.title,
-                None => self.merged_group(h.revision).map_or_else(
+                None => self.merged_group(history_entry.revision).map_or_else(
                     || "初期版".into(),
                     |(key, review_group)| format!("Group {key} {}", review_group.title),
                 ),
             };
             history
-                .push(json!({"revision":h.revision,"tree":h.tree,"clause":h.clause,"title":title}));
+                .push(json!({"revision":history_entry.revision,"tree":history_entry.tree,"clause":history_entry.clause,"title":title}));
         }
         let checks:Vec<_>=state.checks.values().map(|c|{
             json!({"id":c.id,"targets":names(&c.targets),"expect":c.expect,"command":c.command})
@@ -1021,14 +1021,15 @@ impl Core {
     }
 }
 /// 受け取った操作をCLIと共通の検査・更新処理へ渡す。
-fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
-    let opt = |key: &str| v[key].as_str().map(str::to_owned);
-    let required = |k: &str| opt(k).with_context(|| format!("missing {k}"));
-    let list = |k: &str| -> Result<Vec<String>> {
-        if v[k].is_null() {
+fn action(request: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
+    let opt = |key: &str| request[key].as_str().map(str::to_owned);
+    let required =
+        |field_name: &str| opt(field_name).with_context(|| format!("missing {field_name}"));
+    let list = |field_name: &str| -> Result<Vec<String>> {
+        if request[field_name].is_null() {
             Ok(vec![])
         } else {
-            Ok(serde_json::from_value(v[k].clone())?)
+            Ok(serde_json::from_value(request[field_name].clone())?)
         }
     };
     let name = required("action")?;
@@ -1053,7 +1054,7 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             criteria_checks: list("criteria_checks")?,
         })
     };
-    let empty = |k: &str| v[k].as_array().is_some_and(Vec::is_empty);
+    let empty = |field_name: &str| request[field_name].as_array().is_some_and(Vec::is_empty);
     match name.as_str() {
         "hub_integrate" => core.integrate(&id()?, &required("accept")?)?,
         "group_verify" => {
@@ -1083,7 +1084,7 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
         })?,
         "clause_create" => {
             ensure!(!scopes()?.is_empty(), "missing scopes");
-            result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new(),v["group"].as_str().map(str::to_owned))?})
+            result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new(),request["group"].as_str().map(str::to_owned))?})
         }
         "clause_update" => {
             let clause_id = id()?;
@@ -1122,18 +1123,18 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             result = verify(core, &id()?)?;
         }
         "hub_merge" => core.merge(&id()?, &required("accept")?)?,
-        "hub_stack" => core.stack(&id()?, v["discard"] == true, None)?,
+        "hub_stack" => core.stack(&id()?, request["discard"] == true, None)?,
         "hide_set" => core.hide(
             HideCmd::Set {
                 key: required("key")?,
                 paths: list("paths")?,
-                hidden: v["hidden"] == true,
+                hidden: request["hidden"] == true,
             },
             true,
         )?,
         "hide_toggle" => core.hide(
             HideCmd::Keys(list("keys")?),
-            v["hidden"].as_bool().context("missing hidden")?,
+            request["hidden"].as_bool().context("missing hidden")?,
         )?,
         "hide_delete" => core.hide(
             HideCmd::Delete {
@@ -1151,7 +1152,7 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             target: list("targets")?,
             all_targets: empty("targets"),
             expect: opt("expect"),
-            clear_expect: v.get("expect") == Some(&Value::Null),
+            clear_expect: request.get("expect") == Some(&Value::Null),
             command: list("command")?,
         })?,
         "check_delete" => core.checks_cmd(CheckCmd::Delete { check_id: id()? })?,
@@ -1180,7 +1181,7 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
         "finding_create" => core.findings_cmd(
             FindingCmd::Create {
                 title: required("title")?,
-                kind: serde_json::from_value(v["kind"].clone())?,
+                kind: serde_json::from_value(request["kind"].clone())?,
                 body: opt("body").unwrap_or_default(),
                 scopes: scopes()?,
                 from_clause: opt("from_clause"),
@@ -1191,8 +1192,8 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
             FindingCmd::Update {
                 finding_id: id()?,
                 title: opt("title"),
-                kind: serde_json::from_value(v["kind"].clone())?,
-                status: serde_json::from_value(v["status"].clone())?,
+                kind: serde_json::from_value(request["kind"].clone())?,
+                status: serde_json::from_value(request["status"].clone())?,
                 body: opt("body"),
                 scopes: scopes()?,
             },
