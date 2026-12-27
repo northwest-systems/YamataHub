@@ -334,6 +334,45 @@ fn group_dependencies_new_function_and_approval() {
     p.ok(&["group", "rebase", &next]);
     assert!(p.activate(&consumer).join("new.py").exists());
 }
+/// 別のClauseが依存先を変更した場合、単体検証の成功だけでは取り込めない。
+#[test]
+fn group_verify_reruns_checks_on_combined_tree() {
+    let p = Project::with_files(&[("other.py", "x=1")]);
+    let g = p.ok(&["group", "create", "checks"]);
+    p.ok(&[
+        "check",
+        "create",
+        "--target",
+        "file:other.py",
+        "--",
+        "uv",
+        "run",
+        "--offline",
+        "--no-project",
+        "python",
+        "-B",
+        "-c",
+        "import app; assert app.a()==1",
+    ]);
+    for (name, body) in [
+        ("other.py", "x=2".to_string()),
+        ("app.py", SRC.replace("return 1", "return 2")),
+    ] {
+        let id = p.ok(&[
+            "clause",
+            "create",
+            "edit",
+            &format!("file:{name}"),
+            "--group",
+            &g,
+        ]);
+        fs::write(p.activate(&id).join(name), body).unwrap();
+        p.ok(&["hub", "integrate", &id, "--accept", &p.ticket(&id)]);
+    }
+    assert!(!p.run(&["group", "verify", &g]).status.success());
+    assert!(p.json(&["group", "show", &g])["verified"].is_null());
+    assert_eq!(p.json(&["base", "show"])["revision"], 0);
+}
 /// 同一ファイルの片方の関数だけを二度変更し、Baseへの反映回数と区別する。
 #[test]
 fn group_atomic_scope_history() {
