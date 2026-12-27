@@ -868,10 +868,45 @@ impl Core {
         Ok(row)
     }
     /// 最新の管理状態と退避差分を読み取る。
+    fn group_views(&self) -> Result<Value> {
+        let mut rows = json!({});
+        for (id, g) in &self.state.groups {
+            let before = self.trees.get(&g.anchor)?;
+            let after = self.trees.get(g.head())?;
+            let mut diffs = vec![];
+            for file in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+                if before.get(file) == after.get(file)
+                    || Self::is_path_hidden(&self.state.hides, file).is_some()
+                {
+                    continue;
+                }
+                let labels = g
+                    .members
+                    .iter()
+                    .filter(|id| {
+                        self.state.clauses[*id]
+                            .scopes
+                            .iter()
+                            .any(|s| s.matches_file(file))
+                    })
+                    .cloned()
+                    .collect();
+                diffs.push(diff(
+                    file,
+                    self.bytes(before.get(file))?.as_deref(),
+                    self.bytes(after.get(file))?.as_deref(),
+                    labels,
+                ));
+            }
+            rows[id] = json!({"title":g.title,"members":g.members,"depends":g.depends,"merged":g.merged,
+          "steps":g.steps.len(),"verified":g.verified,"stale":g.anchor!=self.state.base,"diffs":diffs});
+        }
+        Ok(rows)
+    }
     fn snapshot(&self) -> Result<Value> {
         let state = &self.state;
         let mut functions = BTreeMap::new();
-        for (p, b) in source {
+        for (p, b) in &self.base {
             if let Ok(map) = self.objects.text(b).and_then(|s| scope::bodies(p, &s)) {
                 functions.insert(
                     p,
@@ -951,7 +986,7 @@ impl Core {
         Ok(json!({
             "home":self.root,"source":state.source,"revision":state.revision,"base":state.base,
             "files":self.base.keys().collect::<Vec<_>>(),"functions":functions,
-            "history":history,"clauses":clauses,"drafts":drafts,
+            "history":history,"clauses":clauses,"drafts":drafts,"groups":self.group_views()?,
             "findings":findings,"checks":checks,"hides":hides
         }))
     }
@@ -991,6 +1026,25 @@ fn action(v: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)> {
     };
     let empty = |k: &str| v[k].as_array().is_some_and(Vec::is_empty);
     match name.as_str() {
+        "hub_integrate" => core.integrate(&id()?, &required("accept")?)?,
+        "group_verify" => {
+            core.json = true;
+            result = core.verify_group(&id()?)?;
+        }
+        "group_merge" => core.merge_group(&id()?, &required("accept")?)?,
+        "group_rebase" => core.group_cmd(groups::GroupCmd::Rebase { group: id()? })?,
+        "group_create" => core.group_cmd(groups::GroupCmd::Create {
+            title: required("title")?,
+            depends: list("depends")?,
+        })?,
+        "group_add" => core.group_cmd(groups::GroupCmd::Add {
+            group: id()?,
+            clauses: list("clauses")?,
+        })?,
+        "group_remove" => core.group_cmd(groups::GroupCmd::Remove {
+            group: id()?,
+            clause: clause()?,
+        })?,
         "clause_create" => {
             ensure!(!scopes()?.is_empty(), "missing scopes");
             result = json!({"id":core.create_clause(required("title")?,scopes()?,requirements()?,String::new(),v["group"].as_str().map(str::to_owned))?})

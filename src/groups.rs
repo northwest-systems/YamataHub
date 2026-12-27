@@ -119,7 +119,7 @@ impl Core {
             &self.state.hides,
         ))?))
     }
-    pub(super) fn verify_group(mut self, key: &str) -> Result<()> {
+    pub(super) fn verify_group(mut self, key: &str) -> Result<Value> {
         let ticket = self.group_ticket(key)?;
         let g = self.group(key)?;
         let tree = self.trees.get(g.head())?;
@@ -145,7 +145,7 @@ impl Core {
         );
         current.state.groups.get_mut(key).unwrap().verified = Some(ticket.clone());
         current.save()?;
-        output(json!({"ok":true,"ticket":ticket,"checks":results,"changes":current.changes(&tree)}))
+        Ok(json!({"ok":true,"ticket":ticket,"checks":results,"changes":current.changes(&tree)}))
     }
     pub(super) fn integrate(&mut self, id: &str, accept: &str) -> Result<()> {
         self.select_group(id)?;
@@ -215,7 +215,7 @@ impl Core {
                 self.merge_group(&group, &accept)?;
                 return output(json!({"ok":true,"revision":self.state.revision}));
             }
-            Verify { group } => return self.verify_group(&group),
+            Verify { group } => return output(self.verify_group(&group)?),
             Diff { group, clause } => {
                 let g = self.group(&group)?;
                 let (before, after) = if let Some(id) = clause {
