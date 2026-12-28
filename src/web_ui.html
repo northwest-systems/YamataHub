@@ -1425,7 +1425,7 @@
           '</code></div>'
         );
       }
-      function renderDiffs(files, split = false) {
+      function renderDiffs(files, split = false, groupReviewMode = false) {
         return files
           .map((d) => {
             let html = split
@@ -1460,7 +1460,7 @@
               '<strong>' +
               esc(d.file) +
               '</strong>' +
-              items(d.matched_scopes, (s) => '<code class="yh-scope">' + esc(s) + '</code>') +
+              items(d.matched_scopes, (scope) => groupReviewMode ? referenceTitle(scope) : '<code class="yh-scope">' + esc(scope) + '</code>') +
               '<span class="grow"></span>' +
               counts([d]) +
               '</div><div class="' +
@@ -1606,7 +1606,7 @@
         } else {
           html +=
             '<div class="bar"><b>比較: ' +
-            (clause.group ? 'Group ' + esc(clause.group) + (active
+            (clause.group ? 'Group ' + referenceTitle(clause.group, true) + (active
               ? ' r' + clause.group_start + ' → 作業中 Hub'
               : ' r' + (clause.group_step - 1) + ' → r' + clause.group_step)
               : active ? 'Base (rev ' + clause.start_revision + ') → 作業中 Hub (hubs/' + clause.id + '/)'
@@ -2085,7 +2085,7 @@
         return controls + items(groups, ([id, group]) => {
           const members = group.members.map((key) => rows.find((clause) => clause.id === key)).filter(Boolean);
           return '<details data-group="' + esc(id) + '"' + (collapsedGroups.has(id) ? '' : ' open') + '><summary style="padding:10px 0;cursor:pointer">' +
-            esc(group.title) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
+            referenceTitle(id, true) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
             '</summary>' + btn('Review', () => groupReview(id, group), 'soft', false, 'Group ' + id) +
             items(members, row) + '</details>';
         }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((clause) => !clause.group), row);
@@ -2122,7 +2122,7 @@
             btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
             '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
           '<p>統合差分　' + group.steps + ' / ' + group.members.length + '</p>' +
-          renderDiffs(group.diffs, sub === 1) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''));
+          renderDiffs(group.diffs, sub === 1, true) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''));
       }
 
       function inspector(clause) {
