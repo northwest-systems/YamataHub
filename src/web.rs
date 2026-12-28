@@ -791,7 +791,7 @@ impl Core {
                     if let Some(key) =
                         Self::is_path_hidden(&self.state.hides, scope.file.trim_end_matches('/'))
                     {
-                        blockers.push(format!("秘匿中 (key: {key}): unhide が必要"))
+                        blockers.push(format!("秘匿中 (key: {key}): 秘匿解除が必要です"))
                     }
                     if let Some(other) = self.conflict(id, std::slice::from_ref(scope)) {
                         blockers.push(format!("スコープ競合: {scope} ({other})"))

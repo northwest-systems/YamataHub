@@ -1611,7 +1611,7 @@
         if (!active) return html + '<p class="muted">現在、稼働中の作業フォルダはありません。</p>';
         return (
           html +
-          '<p class="muted">秘匿中 (hide) のファイルは作業フォルダに出力されず、検証時のみ一時領域で合流します。</p>' +
+          '<p class="muted">秘匿中のファイルは作業フォルダに出力されず、検証時のみ一時領域で合流します。</p>' +
           '<table class="yh-table"><thead><tr><th>ファイルパス</th><th style="width:140px">補足</th><th style="width:98px">状態</th></tr></thead><tbody>' +
           items(
             clause.work_files,
@@ -1860,7 +1860,7 @@
       }
       const toggleHideBtn = (keys, toHidden) =>
         change(
-          keys.length ? (toHidden ? 'hide' : 'unhide') : toHidden ? '全 hide' : '全 unhide',
+          keys.length ? (toHidden ? '秘匿' : '秘匿解除') : toHidden ? 'すべて秘匿' : 'すべて解除',
           'hide_toggle',
           { keys, hidden: toHidden },
           'ghost',
@@ -1887,7 +1887,7 @@
                   cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
                   act('hide_toggle', { keys: [h.key], hidden: !h.hidden });
                 },
-                'クリックで即時 hide / unhide 切替',
+                'クリックで秘匿状態を切り替えます',
                 state.read_only,
               ) +
               '</div><pre>' +
@@ -2583,7 +2583,7 @@
           if (c.status === 'stack') {
             for (const s of c.scopes) {
               if (hidden(pathOf(s)))
-                c.blockers.push('秘匿中 (key: ' + hidden(pathOf(s)).key + '): unhide が必要');
+                c.blockers.push('秘匿中 (key: ' + hidden(pathOf(s)).key + '): 秘匿解除が必要です');
               if (owner(s)) c.blockers.push('スコープ競合: ' + s + ' (' + owner(s).id + ')');
             }
             for (const id of c.depends)
