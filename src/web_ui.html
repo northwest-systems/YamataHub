@@ -1234,6 +1234,7 @@
         ['Rebase', '最新の Base に変更を再適用する'],
         ['Close', 'Group を保留する'],
         ['Reopen', 'Group を再開する'],
+        ['Attach', 'この Clause を Group に所属させる'],
         ['Detach', 'Clause を削除せずに Group から外す'],
         ['Group', 'Group を作成する'],
         ['Clause', 'Clause を作成する'],
@@ -2104,7 +2105,11 @@
         reviewGroupId = id;
         syncAddress('push');
         const available = db.clauses.filter((clause) => !clause.group && clause.status === 'stack');
-        const add = items(available, (clause) => change('＋ ' + clause.title, 'group_add', {id, clauses:[clause.id]}));
+        // 操作名と対象を分け、同名の Clause も ID で識別できるようにする。
+        const add = items(available, (clause) =>
+          '<div class="bar">' + change('Attach', 'group_add', {id, clauses: [clause.id]}) +
+          '<span>' + esc(clause.id) + ' ' + esc(clause.title) + '</span></div>',
+        );
         popup(group.title, '<p>' + esc(group.description) + '</p>' +
           items(group.comments, (comment) => '<p>' + esc(comment.body) + '</p>') +
           btn('＋ Comment', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
