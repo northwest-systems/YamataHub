@@ -1308,7 +1308,7 @@
         if (clause.status === 'integrated') return badge('統合済', 'accent');
         if (clause.status === 'merged') return badge('rev ' + clause.revision, 'ok', '取り込み済 rev ' + clause.revision);
         if (clause.status === 'active')
-          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent');
+          return badge(clause.verified ? '検証済' : '作業中', clause.verified ? 'ok' : 'accent');
         return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
       }
       function clauseRow(clause, isSelected) {
@@ -1528,7 +1528,7 @@
         if (clause.status === 'integrated') return badge('Group 統合済', 'accent');
         if (clause.status === 'merged') return badge('取込済', 'ok') + badge('rev ' + clause.revision, 'muted');
         if (clause.status === 'active')
-          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent');
+          return badge(clause.verified ? '検証済' : '作業中', clause.verified ? 'ok' : 'accent');
         return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
       }
 
@@ -1611,7 +1611,7 @@
         if (!active) return html + '<p class="muted">現在、稼働中の作業フォルダはありません。</p>';
         return (
           html +
-          '<p class="muted">秘匿中 (hide) のファイルは作業フォルダに出力されず、Verify 実行時のみ一時領域で合流します。</p>' +
+          '<p class="muted">秘匿中 (hide) のファイルは作業フォルダに出力されず、検証時のみ一時領域で合流します。</p>' +
           '<table class="yh-table"><thead><tr><th>ファイルパス</th><th style="width:140px">補足</th><th style="width:98px">状態</th></tr></thead><tbody>' +
           items(
             clause.work_files,
@@ -2088,7 +2088,7 @@
           esc(id) +
           '</span>' +
           badge(
-            active ? (clause.verified ? '承認済' : '作業中') : clause.status === 'stack' ? '待機中' : clause.status === 'integrated' ? '統合済' : 'rev ' + clause.revision,
+            active ? (clause.verified ? '検証済' : '作業中') : clause.status === 'stack' ? '待機中' : clause.status === 'integrated' ? '統合済' : 'rev ' + clause.revision,
             active ? (clause.verified ? 'ok' : 'accent') : clause.status === 'merged' ? 'ok' : 'muted',
           ) +
           '</div><div class="scroll">' +
@@ -2099,7 +2099,7 @@
               esc(id) +
               '/</code></small></p><div class="bar" style="margin-bottom:8px">' +
               change(
-                '✓ Verify',
+                '✓ 検証',
                 'hub_verify',
                 { id },
                 clause.verified ? 'ghost' : 'solid',
@@ -2107,7 +2107,8 @@
                 'yhub hub verify ' + id,
               ) +
               change(
-                clause.group ? 'Integrate ▸' : 'Merge ▸',
+                // Group への統合だけでは Base は更新されない。
+                clause.group ? 'Group に統合 ▸' : 'Base に取り込む ▸',
                 clause.group ? 'hub_integrate' : 'hub_merge',
                 { id, accept: clause.verified },
                 clause.verified ? 'solid' : 'ghost',
