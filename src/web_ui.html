@@ -1234,7 +1234,7 @@
         ['Rebase', '最新の Base に変更を再適用する'],
         ['Close', 'Group を保留する'],
         ['Reopen', 'Group を再開する'],
-        ['Remove', 'Group から Clause を外す'],
+        ['Detach', 'Clause を削除せずに Group から外す'],
         ['Group', 'Group を作成する'],
         ['Clause', 'Clause を作成する'],
         ['Comment', 'コメントを追加する'],
@@ -1258,7 +1258,7 @@
       ]);
       function btn(label, fn, variant = 'ghost', disabled = false, tip = label) {
         const [pre, txt, suf] = splitIcon(label);
-        const hint = actionHints.get(txt);
+        const hint = txt === 'Delete' && tip.startsWith('yhub clause delete ') ? 'Clause 自体を削除する' : actionHints.get(txt);
         const tooltip = hint && tip !== label ? hint + '\n' + tip : hint || tip;
         return (
           '<button type="button" class="yh-btn ' +
@@ -2185,7 +2185,7 @@
                   'yhub hub create ' + id,
                 ) +
                 btn('✎ Edit', () => edit(true), 'ghost') +
-                (clause.group ? change('Remove', 'group_remove', {id:clause.group, clause_id:id}) : '') +
+                (clause.group ? change('Detach', 'group_remove', {id:clause.group, clause_id:id}) : '') +
                 change('✕ Delete', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
                 '</div>'
               : '<div class="bar" style="margin-bottom:8px">' +
