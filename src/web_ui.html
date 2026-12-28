@@ -460,9 +460,10 @@
         grid-template-columns: var(--yh-w-bico) minmax(0, 1fr) var(--yh-w-bico);
         align-items: center;
         column-gap: 2px;
-        width: var(--yh-w-btn);
-        min-width: var(--yh-w-btn);
-        max-width: var(--yh-w-btn);
+        /* 短い操作名は標準幅にそろえ、長い操作名は親の幅まで広げる。 */
+        width: max-content;
+        min-width: min(100%, var(--yh-w-btn));
+        max-width: 100%;
         height: var(--yh-h-btn);
         min-height: var(--yh-h-btn);
         max-height: var(--yh-h-btn);
@@ -616,9 +617,9 @@
         background: var(--yh-bg-rail);
       }
       .yh-seg {
-        width: var(--yh-w-seg);
+        width: max-content;
         min-width: var(--yh-w-seg);
-        max-width: var(--yh-w-seg);
+        max-width: none;
         height: var(--yh-h-seg);
         min-height: var(--yh-h-seg);
         max-height: var(--yh-h-seg);
@@ -807,7 +808,7 @@
       /* 5. List Rows & Fixed Tables */
       .yh-list-row {
         display: grid;
-        grid-template-columns: var(--yh-w-badge) 6.6ch minmax(0, 1fr);
+        grid-template-columns: var(--yh-w-badge) minmax(0, 1fr);
         align-items: center;
         gap: 6px;
         padding: 5px 7px;
@@ -824,11 +825,6 @@
         background: var(--yh-accent-soft);
         border-color: var(--yh-border-strong);
         border-left-color: var(--yh-accent);
-      }
-      .yh-id {
-        color: var(--yh-accent);
-        font-weight: 700;
-        font-size: 11.5px;
       }
       .yh-ell {
         white-space: nowrap;
@@ -1221,13 +1217,50 @@
         }
         return [pre, txt, suf];
       }
+      // アイコンを除いた操作名で説明を引き、実行コマンドは次の行に残す。
+      const actionHints = new Map([
+        ['Verify', '変更を検証する'],
+        ['Stack', '差分を退避して待機状態に戻す'],
+        ['Activate', '作業フォルダを作成する。退避差分は別途 Apply で適用する'],
+        ['Integrate', 'Clause の変更を Group に統合する'],
+        ['Merge', '検証した変更を Base に取り込む'],
+        ['Discard', '作業中の変更を破棄する'],
+        ['Review', 'Group の統合差分を確認する'],
+        ['Rebase', '最新の Base に変更を再適用する'],
+        ['Close', 'Group を保留する'],
+        ['Reopen', 'Group を再開する'],
+        ['Attach', 'この Clause を Group に所属させる'],
+        ['Detach', 'Clause を削除せずに Group から外す'],
+        ['Group', 'Group を作成する'],
+        ['Clause', 'Clause を作成する'],
+        ['Comment', 'コメントを追加する'],
+        ['Create', 'Clause を作成する'],
+        ['Edit', '編集する'],
+        ['Delete', '削除する'],
+        ['Drafts', '退避差分を確認する'],
+        ['Note', 'メモを編集する'],
+        ['Apply', '退避差分を作業フォルダに適用する'],
+        ['Open', 'Clause を開く'],
+        ['Promote', '別件メモから Clause を作成する'],
+        ['Init', 'プロジェクトを登録する'],
+        ['Copy', 'コマンドをコピーする'],
+        ['Findings', '別件メモを開く'],
+        ['Export', 'Base を出力する'],
+        ['GC', '未参照データを整理する'],
+        ['Hide', '秘匿する'],
+        ['Unhide', '秘匿を解除する'],
+        ['Hide All', 'すべて秘匿する'],
+        ['Unhide All', 'すべての秘匿を解除する'],
+      ]);
       function btn(label, fn, variant = 'ghost', disabled = false, tip = label) {
         const [pre, txt, suf] = splitIcon(label);
+        const hint = txt === 'Delete' && tip.startsWith('yhub clause delete ') ? 'Clause 自体を削除する' : actionHints.get(txt);
+        const tooltip = hint && tip !== label ? hint + '\n' + tip : hint || tip;
         return (
           '<button type="button" class="yh-btn ' +
           variant +
           '" title="' +
-          esc(tip) +
+          esc(tooltip) +
           '" data-action="' +
           (handlers.push(fn) - 1) +
           '" ' +
@@ -1254,6 +1287,14 @@
           '</button>'
         );
       }
+      // タブとフィルターは元の日本語を title に残す。
+      const navigationLabels = new Map([
+        ['差分', 'Diff'], ['作成・編集', 'Editor'], ['秘匿・検査', 'Settings'],
+        ['退避差分', 'Drafts'], ['履歴・占有', 'History'],
+        ['上下比較', 'Unified'], ['左右比較', 'Split'], ['元コード', 'Source'], ['ファイル構成', 'Files'],
+        ['全件', 'All'], ['作業中', 'Active'], ['待機中', 'Stack'],
+        ['統合済', 'Integrated'], ['取込済', 'Merged'], ['ダーク', 'Dark'], ['ライト', 'Light'],
+      ]);
       function tabBtn(label, fn, active = false) {
         return (
           '<button type="button" class="yh-tab ' +
@@ -1263,7 +1304,7 @@
           '" data-action="' +
           (handlers.push(fn) - 1) +
           '"><span>' +
-          esc(label) +
+          esc(navigationLabels.get(label) || label) +
           '</span></button>'
         );
       }
@@ -1276,7 +1317,7 @@
           '" data-action="' +
           (handlers.push(fn) - 1) +
           '"><span>' +
-          esc(label) +
+          esc(navigationLabels.get(label) || label) +
           '</span></button>'
         );
       }
@@ -1308,7 +1349,7 @@
         if (clause.status === 'integrated') return badge('統合済', 'accent');
         if (clause.status === 'merged') return badge('rev ' + clause.revision, 'ok', '取り込み済 rev ' + clause.revision);
         if (clause.status === 'active')
-          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent');
+          return badge(clause.verified ? '検証済' : '作業中', clause.verified ? 'ok' : 'accent');
         return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
       }
       function clauseRow(clause, isSelected) {
@@ -1321,9 +1362,7 @@
           (handlers.push(() => select(clause.id)) - 1) +
           '">' +
           clauseStateBadge(clause) +
-          '<span class="yh-id">' +
-          esc(clause.id) +
-          '</span><span class="yh-ell">' +
+          '<span class="yh-ell">' +
           esc(clause.title) +
           '</span></div>'
         );
@@ -1386,7 +1425,7 @@
           '</code></div>'
         );
       }
-      function renderDiffs(files, split = false) {
+      function renderDiffs(files, split = false, groupReviewMode = false) {
         return files
           .map((d) => {
             let html = split
@@ -1421,7 +1460,7 @@
               '<strong>' +
               esc(d.file) +
               '</strong>' +
-              items(d.matched_scopes, (s) => '<code class="yh-scope">' + esc(s) + '</code>') +
+              items(d.matched_scopes, (scope) => groupReviewMode ? referenceTitle(scope) : '<code class="yh-scope">' + esc(scope) + '</code>') +
               '<span class="grow"></span>' +
               counts([d]) +
               '</div><div class="' +
@@ -1500,6 +1539,18 @@
         prefill = s;
         go(1, existing ? 'yhub clause update ' + current : 'yhub clause create ...');
       };
+      // ID は URL と操作に使い、参照先が見つからない場合のみ表示に使う。
+      function referenceTitle(identifier, isGroup = false) {
+        const record = isGroup ? db.groups?.[identifier] : db.clauses.find((clause) => clause.id === identifier);
+        return '<span title="' + esc(identifier) + '">' + esc(record?.title || identifier) + '</span>';
+      }
+      // 待機理由の参照部分だけを置き換え、パスやエラー本文は変更しない。
+      function blockerLabel(message) {
+        const waiting = message.match(/^(Group待ち|前提待ち): (\w+)$/);
+        if (waiting) return esc(waiting[1]) + ': ' + referenceTitle(waiting[2], waiting[1] === 'Group待ち');
+        const conflict = message.match(/^(スコープ競合: .+) \((\w+)\)$/);
+        return conflict ? esc(conflict[1]) + ' (' + referenceTitle(conflict[2]) + ')' : esc(message);
+      }
       const selected = () => db.clauses.find((c) => c.id === current);
       const hidden = (p) =>
         db.hides.find(
@@ -1528,7 +1579,7 @@
         if (clause.status === 'integrated') return badge('Group 統合済', 'accent');
         if (clause.status === 'merged') return badge('取込済', 'ok') + badge('rev ' + clause.revision, 'muted');
         if (clause.status === 'active')
-          return badge(clause.verified ? '承認済' : '作業中', clause.verified ? 'ok' : 'accent');
+          return badge(clause.verified ? '検証済' : '作業中', clause.verified ? 'ok' : 'accent');
         return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
       }
 
@@ -1536,7 +1587,7 @@
         if (!clause)
           return (
             '<p>Clause を選択するか、新しく作成してください。</p>' +
-            btn('＋ 作成', () => edit(), 'solid')
+            btn('＋ Create', () => edit(), 'solid')
           );
         const active = clause.status === 'active',
           stack = clause.status === 'stack';
@@ -1545,10 +1596,9 @@
         const reviewDiffs = savedDraft ? savedDraft.diffs : clause.diffs;
         let html =
           '<div class="bar" style="margin-bottom:6px">' +
-          badge(clause.id, 'accent') +
           statusBadges(clause) +
           items(clause.scopes, (scope) => '<code class="yh-scope">' + esc(scope) + '</code>') +
-          '</div><h2>' +
+          '</div><h2 title="' + esc(clause.id) + '">' +
           esc(clause.title) +
           '</h2><article>';
         if (stack) {
@@ -1557,13 +1607,13 @@
             esc(clause.id) +
             '/ を作成します）</span><span class="grow"></span>' +
             (savedDraft
-              ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('Draft確認', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+              ? badge('退避差分', 'accent', savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
               : '') +
             '</div>';
         } else {
           html +=
             '<div class="bar"><b>比較: ' +
-            (clause.group ? 'Group ' + esc(clause.group) + (active
+            (clause.group ? 'Group ' + referenceTitle(clause.group, true) + (active
               ? ' r' + clause.group_start + ' → 作業中 Hub'
               : ' r' + (clause.group_step - 1) + ' → r' + clause.group_step)
               : active ? 'Base (rev ' + clause.start_revision + ') → 作業中 Hub (hubs/' + clause.id + '/)'
@@ -1611,7 +1661,7 @@
         if (!active) return html + '<p class="muted">現在、稼働中の作業フォルダはありません。</p>';
         return (
           html +
-          '<p class="muted">秘匿中 (hide) のファイルは作業フォルダに出力されず、Verify 実行時のみ一時領域で合流します。</p>' +
+          '<p class="muted">秘匿中のファイルは作業フォルダに出力されず、検証時のみ一時領域で合流します。</p>' +
           '<table class="yh-table"><thead><tr><th>ファイルパス</th><th style="width:140px">補足</th><th style="width:98px">状態</th></tr></thead><tbody>' +
           items(
             clause.work_files,
@@ -1641,7 +1691,7 @@
         scopes: '予約スコープ',
         depends: '前提 Clause',
         criteria: '達成条件',
-        criteria_checks: '必須 Check',
+        criteria_checks: '必須検査',
         body: '本文',
         author: '投稿者',
         key: 'キー名 (例: test1)',
@@ -1691,7 +1741,7 @@
                       '" ' +
                       ((value || []).includes(x.id) ? 'checked' : '') +
                       '><span>' +
-                      esc(x.id + ' ' + x.title) +
+                      referenceTitle(x.id) +
                       '</span></label>',
                   ) +
                   '</div></div>'
@@ -1777,9 +1827,9 @@
           index +
           '">' +
           html +
-          '<div style="margin-top:8px"><button class="yh-btn solid" ' +
+          '<div style="margin-top:8px"><button title="入力内容を保存する" class="yh-btn solid" ' +
           (state.read_only ? 'disabled' : '') +
-          '><i class="b-ico" aria-hidden="true">✓</i><span class="b-txt">保存</span><i class="b-ico" aria-hidden="true"></i></button></div></form>'
+          '><i class="b-ico" aria-hidden="true">✓</i><span class="b-txt">Save</span><i class="b-ico" aria-hidden="true"></i></button></div></form>'
         );
       }
       document.onsubmit = (e) => {
@@ -1838,7 +1888,7 @@
           '<div class="row"><h2>' +
           (old ? 'Clause 編集 · ' + c.id : 'Clause 作成') +
           '</h2>' +
-          (c ? btn(old ? '＋ 新規作成' : '✎ 選択中編集', () => edit(!old), 'soft') : '') +
+          (c ? btn(old ? '＋ Create' : '✎ Edit', () => edit(!old), 'soft') : '') +
           '</div><div style="margin:6px 0"><small>クリックで予約スコープへ追加: </small><div class="bar" style="margin-top:4px">' +
           items(
             chips,
@@ -1860,7 +1910,7 @@
       }
       const toggleHideBtn = (keys, toHidden) =>
         change(
-          keys.length ? (toHidden ? 'hide' : 'unhide') : toHidden ? '全 hide' : '全 unhide',
+          keys.length ? (toHidden ? 'Hide' : 'Unhide') : toHidden ? 'Hide All' : 'Unhide All',
           'hide_toggle',
           { keys, hidden: toHidden },
           'ghost',
@@ -1887,7 +1937,7 @@
                   cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
                   act('hide_toggle', { keys: [h.key], hidden: !h.hidden });
                 },
-                'クリックで即時 hide / unhide 切替',
+                'クリックで秘匿状態を切り替えます',
                 state.read_only,
               ) +
               '</div><pre>' +
@@ -1897,8 +1947,8 @@
               ' 件: ' +
               esc(h.files.join(', ') || 'なし') +
               '</small><div class="bar" style="margin-top:8px">' +
-              btn('✎ 編集', () => popup('秘匿キー編集', form('hide_set', 'key paths hidden', h))) +
-              change('✕ 削除', 'hide_delete', { keys: [h.key] }, 'danger', false, 'yhub hide delete ' + h.key) +
+              btn('✎ Edit', () => popup('秘匿キー編集', form('hide_set', 'key paths hidden', h))) +
+              change('✕ Delete', 'hide_delete', { keys: [h.key] }, 'danger', false, 'yhub hide delete ' + h.key) +
               '</div></article>',
           ) +
           '</div><div><h2>検査 (yhub check)</h2>' +
@@ -1915,10 +1965,10 @@
               '</pre>' +
               (k.expect ? '<small>期待出力: ' + esc(k.expect) + '</small>' : '') +
               '<div class="bar" style="margin-top:8px">' +
-              btn('✎ 編集', () =>
+              btn('✎ Edit', () =>
                 popup('検査編集', form('check_update', 'targets expect command', k, { id: k.id })),
               ) +
-              change('✕ 削除', 'check_delete', { id: k.id }, 'danger', false, 'yhub check delete ' + k.id) +
+              change('✕ Delete', 'check_delete', { id: k.id }, 'danger', false, 'yhub check delete ' + k.id) +
               '</div></article>',
           ) +
           '</div></div>'
@@ -1932,20 +1982,20 @@
             db.drafts,
             (d) =>
               '<article><div class="bar" style="margin-bottom:8px">' +
-              badge(d.clause_id, 'accent') +
+              referenceTitle(d.clause_id) +
               '<span class="grow">' +
               esc(d.note || '(メモなし)') +
               '</span>' +
-              btn('✎ メモ', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id }))) +
+              btn('✎ Note', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id }))) +
               change(
-                '✓ 適用',
+                '✓ Apply',
                 'draft_apply',
                 { clause_id: d.clause_id, draft_id: d.id },
                 'solid',
                 !db.clauses.some((x) => x.id === d.clause_id && x.status === 'active'),
                 'yhub draft apply ' + d.clause_id + ' ' + d.id,
               ) +
-              change('✕ 削除', 'draft_delete', { id: d.id }, 'danger', false, 'yhub draft delete ' + d.id) +
+              change('✕ Delete', 'draft_delete', { id: d.id }, 'danger', false, 'yhub draft delete ' + d.id) +
               '</div>' +
               renderDiffs(d.diffs) +
               '</article>',
@@ -1965,7 +2015,7 @@
               '</td><td><code>' +
               esc(h.tree.slice(0, 12)) +
               '</code></td><td>' +
-              (h.clause ? btn('開く ▸', () => select(h.clause), 'ghost') : '<small>—</small>') +
+              (h.clause ? btn('Open ▸', () => select(h.clause), 'ghost') : '<small>—</small>') +
               '</td></tr>',
           ) +
           '</tbody></table><h2>スコープ占有表</h2><table class="yh-table"><thead><tr><th>対象パス / スコープ</th><th style="width:120px">補足</th><th style="width:98px">状態</th><th style="width:118px">操作</th></tr></thead><tbody>' +
@@ -1980,7 +2030,7 @@
                 (h
                   ? '<small class="warn">key: ' + esc(h.key) + '</small>'
                   : o
-                    ? '<small>Clause ' + esc(o.id) + '</small>'
+                    ? '<small>Clause ' + referenceTitle(o.id) + '</small>'
                     : '<small>予約可能</small>') +
                 '</td><td>' +
                 (h
@@ -1992,8 +2042,8 @@
                 (h
                   ? toggleHideBtn([h.key], false)
                   : o
-                    ? btn('移動 ▸', () => select(o.id), 'ghost')
-                    : btn('＋ 作成', () => edit(false, s), 'soft')) +
+                    ? btn('Open ▸', () => select(o.id), 'ghost')
+                    : btn('＋ Create', () => edit(false, s), 'soft')) +
                 '</td></tr>'
               );
             }),
@@ -2017,18 +2067,18 @@
                 '</b></div>' +
                 (f.body ? '<pre>' + esc(f.body) + '</pre>' : '') +
                 '<div class="bar">' +
-                btn('✎ 編集', () =>
+                btn('✎ Edit', () =>
                   popup(
                     'Finding 編集',
                     form('finding_update', 'title kind status body scopes', f, { id: f.id }),
                   ),
                 ) +
                 btn(
-                  '＋ Clause化',
+                  '＋ Promote',
                   () => popup('Clause へ昇格', form('finding_promote', 'scopes', f, { id: f.id })),
                   'soft',
                 ) +
-                change('✕ 削除', 'finding_delete', { id: f.id }, 'danger') +
+                change('✕ Delete', 'finding_delete', { id: f.id }, 'danger') +
                 '</div></article>',
             ),
         );
@@ -2042,8 +2092,8 @@
         return controls + items(groups, ([id, group]) => {
           const members = group.members.map((key) => rows.find((clause) => clause.id === key)).filter(Boolean);
           return '<details data-group="' + esc(id) + '"' + (collapsedGroups.has(id) ? '' : ' open') + '><summary style="padding:10px 0;cursor:pointer">' +
-            esc(group.title) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
-            '</summary>' + btn('レビュー ' + id, () => groupReview(id, group), 'soft') +
+            referenceTitle(id, true) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
+            '</summary>' + btn('Review', () => groupReview(id, group), 'soft', false, 'Group ' + id) +
             items(members, row) + '</details>';
         }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((clause) => !clause.group), row);
       }
@@ -2059,23 +2109,27 @@
         reviewGroupId = id;
         syncAddress('push');
         const available = db.clauses.filter((clause) => !clause.group && clause.status === 'stack');
-        const add = items(available, (clause) => change('＋ ' + clause.title, 'group_add', {id, clauses:[clause.id]}));
+        // 操作名と対象を分け、同名の Clause もホバー時の ID で識別できるようにする。
+        const add = items(available, (clause) =>
+          '<div class="bar">' + change('Attach', 'group_add', {id, clauses: [clause.id]}) +
+          referenceTitle(clause.id) + '</div>',
+        );
         popup(group.title, '<p>' + esc(group.description) + '</p>' +
           items(group.comments, (comment) => '<p>' + esc(comment.body) + '</p>') +
-          btn('＋ コメント', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
-          '<p>前提 ' + esc(group.depends.join(', ') || 'なし') + '</p>' +
-          (group.closed ? change('再開', 'group_reopen', {id}) : group.merged ? badge('rev ' + group.merged) :
+          btn('＋ Comment', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
+          '<p>前提 ' + (group.depends.map((identifier) => referenceTitle(identifier, true)).join(', ') || 'なし') + '</p>' +
+          (group.closed ? change('Reopen', 'group_reopen', {id}) : group.merged ? badge('rev ' + group.merged) :
             '<div class="bar">' +
             (group.stale ? change('Rebase', 'group_rebase', {id}) :
-              change('Verify Group', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
-            btn('Merge Group', () => {
+              change('Verify', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
+            btn('Merge', () => {
               if (confirm(group.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:group.verified});
             }, 'solid', state.read_only || !group.verified || group.stale) +
-            change('閉じる', 'group_close', {id}) +
+            change('Close', 'group_close', {id}) +
             btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
             '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
           '<p>統合差分　' + group.steps + ' / ' + group.members.length + '</p>' +
-          renderDiffs(group.diffs, sub === 1) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''));
+          renderDiffs(group.diffs, sub === 1, true) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''));
       }
 
       function inspector(clause) {
@@ -2084,15 +2138,15 @@
         const id = clause.id,
           active = clause.status === 'active';
         return (
-          '<div class="pane-head"><span class="pane-head-title">操作 · ' +
-          esc(id) +
+          '<div class="pane-head"><span class="pane-head-title yh-ell" title="' + esc(clause.title + ' · ' + id) + '">操作 · ' +
+          esc(clause.title) +
           '</span>' +
           badge(
-            active ? (clause.verified ? '承認済' : '作業中') : clause.status === 'stack' ? '待機中' : clause.status === 'integrated' ? '統合済' : 'rev ' + clause.revision,
+            active ? (clause.verified ? '検証済' : '作業中') : clause.status === 'stack' ? '待機中' : clause.status === 'integrated' ? '統合済' : 'rev ' + clause.revision,
             active ? (clause.verified ? 'ok' : 'accent') : clause.status === 'merged' ? 'ok' : 'muted',
           ) +
           '</div><div class="scroll">' +
-          items(clause.blockers, (blocker) => '<p class="warn">' + esc(blocker) + '</p>') +
+          items(clause.blockers, (blocker) => '<p class="warn">' + blockerLabel(blocker) + '</p>') +
           (clause.pending ? '<p class="warn">Base が先行更新されています</p>' : '') +
           (active
             ? '<p><small>作業先: <code>hubs/' +
@@ -2107,6 +2161,7 @@
                 'yhub hub verify ' + id,
               ) +
               change(
+                // Group への統合だけでは Base は更新されない。
                 clause.group ? 'Integrate ▸' : 'Merge ▸',
                 clause.group ? 'hub_integrate' : 'hub_merge',
                 { id, accept: clause.verified },
@@ -2114,9 +2169,9 @@
                 !clause.verified,
                 'yhub hub ' + (clause.group ? 'integrate ' : 'merge ') + id + ' --accept ' + (clause.verified || '<TICKET>'),
               ) +
-              change('Stack退避', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
+              change('Stack', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
               btn(
-                '✕ 破棄',
+                '✕ Discard',
                 () => {
                   if (confirm('作業中の変更を破棄しますか？')) {
                     cli = 'yhub hub stack ' + id + ' --discard';
@@ -2126,7 +2181,7 @@
                 'danger',
                 state.read_only,
               ) +
-              btn('✎ 編集', () => edit(true), 'ghost') +
+              btn('✎ Edit', () => edit(true), 'ghost') +
               '</div>'
             : clause.status === 'stack'
               ? '<div class="bar" style="margin-bottom:8px">' +
@@ -2138,13 +2193,13 @@
                   !!clause.blockers.length,
                   'yhub hub create ' + id,
                 ) +
-                btn('✎ 編集', () => edit(true), 'ghost') +
-                (clause.group ? change('所属解除', 'group_remove', {id:clause.group, clause_id:id}) : '') +
-                change('✕ 削除', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
+                btn('✎ Edit', () => edit(true), 'ghost') +
+                (clause.group ? change('Detach', 'group_remove', {id:clause.group, clause_id:id}) : '') +
+                change('✕ Delete', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
                 '</div>'
               : '<div class="bar" style="margin-bottom:8px">' +
                 (clause.status === 'integrated' ? badge('Group 統合済', 'accent') :
-                  badge('取込済', 'ok') + btn('✎ 編集', () => edit(true), 'ghost')) +
+                  badge('取込済', 'ok') + btn('✎ Edit', () => edit(true), 'ghost')) +
                 '</div>') +
           (clause.verified
             ? '<p class="ok"><small>チケット: <code>' + esc(clause.verified.slice(0, 16)) + '…</code></small></p>'
@@ -2153,14 +2208,14 @@
           '<article><h3>達成条件</h3>' +
           (items(clause.criteria, (criterion) => '<p>・' + esc(criterion) + '</p>') || '<small>指定なし</small>') +
           '<p style="margin-top:6px"><small>前提: ' +
-          esc(clause.depends.join(', ') || 'なし') +
-          '<br>該当 Check: ' +
+          (clause.depends.map((identifier) => referenceTitle(identifier)).join(', ') || 'なし') +
+          '<br>該当検査: ' +
           esc(clause.matching_checks.join(', ') || 'なし（スコープ検証のみ）') +
           '</small></p></article><div class="row"><h3>コメント (' +
           clause.comments.length +
           ')</h3>' +
           btn(
-            '＋ コメント',
+            '＋ Comment',
             () => popup('コメント追加', form('comment_create', 'author body', {}, { clause_id: id })),
             'soft',
           ) +
@@ -2173,10 +2228,10 @@
               '</small><p>' +
               esc(comment.body) +
               '</p><div class="bar">' +
-              btn('✎ 編集', () =>
+              btn('✎ Edit', () =>
                 popup('コメント編集', form('comment_update', 'body', comment, { clause_id: id, comment_id: comment.id })),
               ) +
-              change('✕ 削除', 'comment_delete', { clause_id: id, comment_id: comment.id }, 'danger') +
+              change('✕ Delete', 'comment_delete', { clause_id: id, comment_id: comment.id }, 'danger') +
               '</div></article>',
           ) +
           '</div>'
@@ -2306,7 +2361,7 @@
               '</option>',
           ) +
           '</select>' +
-          btn('＋ 初期化', () => popup('プロジェクト登録', form('init_project', 'source')), 'ghost') +
+          btn('＋ Init', () => popup('プロジェクト登録', form('init_project', 'source')), 'ghost') +
           iconBtn('↻', () => load(db?.home), '再読込') +
           '<span class="grow"></span>' +
           (db
@@ -2318,7 +2373,7 @@
                     cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
                     act('hide_toggle', { keys: [h.key], hidden: !h.hidden });
                   },
-                  'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key,
+                  '秘匿状態を切り替える\n' + 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key,
                   state.read_only,
                 ),
               ) +
@@ -2327,7 +2382,7 @@
             : '') +
           '<div class="ctrl-cluster"><div class="yh-segbar">' +
           segBtn(
-            'Dark',
+            'ダーク',
             () => {
               setTheme('dark', activeAccent);
               render();
@@ -2335,7 +2390,7 @@
             mode === 'dark',
           ) +
           segBtn(
-            'Light',
+            'ライト',
             () => {
               setTheme('light', activeAccent);
               render();
@@ -2363,17 +2418,17 @@
           '</div></header><div class="cli-bar"><div class="cli-cmd">' +
           esc(cli) +
           '</div>' +
-          btn('⎘ コピー', copyCli, 'soft') +
+          btn('⎘ Copy', copyCli, 'soft') +
           '</div>';
 
         $('#app').innerHTML =
           header +
           (!db
-            ? '<div class="scroll"><article>プロジェクトを選択するか、「＋ 初期化」から登録してください。</article></div>'
+            ? '<div class="scroll"><article>プロジェクトを選択するか、「＋ Init」から登録してください。</article></div>'
             : '<main><aside><div class="pane-head"><span class="pane-head-title">Clauses (' +
               db.clauses.length +
               ')</span>' +
-              btn('＋ 作成', () => edit(), 'solid') +
+              btn('＋ Create', () => edit(), 'solid') +
               '</div><div style="padding:6px 10px;border-bottom:1px solid var(--yh-border)"><div class="yh-segbar">' +
               items(filters, ([key, lbl]) =>
                 segBtn(
@@ -2392,7 +2447,7 @@
               '<div class="row" style="margin-top:10px"><small>別件 (' +
               db.findings.length +
               ')</small>' +
-              btn('＋ 別件メモ', findings, 'soft') +
+              btn('＋ Findings', findings, 'soft') +
               '</div></div></aside>' +
               paneSplitter('left', 'Clause 一覧の幅') +
               '<section><nav class="yh-tabbar">' +
@@ -2414,16 +2469,16 @@
               '<aside>' +
               inspector(selectedClause) +
               '</aside></main><footer>' +
-              kv('BASE', 'rev ' + db.revision) +
-              kv('TREE', db.base.slice(0, 12)) +
+              kv('Base', 'rev ' + db.revision) +
+              kv('ツリー', db.base.slice(0, 12)) +
               kv(
-                'HIDE',
+                '秘匿',
                 db.hides.filter((h) => h.hidden).length + ' / ' + db.hides.length + ' 秘匿中',
               ) +
               '<small>' +
               esc(db.source) +
               '</small><span class="grow"></span>' +
-              btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
+              btn('Export ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
               change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>');
         document.querySelectorAll('details[data-group]').forEach((panel) => {
@@ -2582,7 +2637,7 @@
           if (c.status === 'stack') {
             for (const s of c.scopes) {
               if (hidden(pathOf(s)))
-                c.blockers.push('秘匿中 (key: ' + hidden(pathOf(s)).key + '): unhide が必要');
+                c.blockers.push('秘匿中 (key: ' + hidden(pathOf(s)).key + '): 秘匿解除が必要です');
               if (owner(s)) c.blockers.push('スコープ競合: ' + s + ' (' + owner(s).id + ')');
             }
             for (const id of c.depends)
@@ -2727,7 +2782,7 @@
           if (demo) {
             if (!samples.size) {
               samples.set('cart', seed('cart'));
-              state = { version: '0.3.1', projects: [{ name: 'cart', home: 'cart' }] };
+              state = { version: '0.3.2', projects: [{ name: 'cart', home: 'cart' }] };
             }
             db = state.project = samples.get(home || 'cart');
             syncDemo();

@@ -155,7 +155,7 @@ Base は 1 版進み、`subtotal` は 2 版進みます。関数の第 2 版の�
 
 全件の統合が完了すると、対象の検査を統合版に対して再実行できます。検査が空の場合は別途動作確認してください。承認と取り込みをまとめる場合は `group merge GROUP --accept TICKET` を使います。Base の更新後は先に作業中の Hub を退避または統合し、`group rebase GROUP` で再適用して再検証します。競合すると Group 全体の更新が中止されます。
 
-Web では左の Group のレビューを開くと、統合差分を確認できます。各 Clause の Verify と Integrate を終えてから Verify Group と Merge Group を実行します。作業を保留するには `group close`、再開には `group reopen` を使います。
+Web では左の Group のレビューを開くと、統合差分を確認できます。各 Clause で「Verify」→「Integrate」の順に操作します。全件の統合後、Group のレビュー画面で「Verify」→「Merge」と進みます。作業を保留するには `group close`、再開には `group reopen` を使います。
 
 - 履歴はファイルパスとシンボル名から取得します。改名や移動を自動追跡しません。
 - コメントは本文と順序を比較します。コメント履歴と差分は単一ファイルを指定してください。
