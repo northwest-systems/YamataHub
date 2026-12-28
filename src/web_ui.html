@@ -617,9 +617,9 @@
         background: var(--yh-bg-rail);
       }
       .yh-seg {
-        width: var(--yh-w-seg);
+        width: max-content;
         min-width: var(--yh-w-seg);
-        max-width: var(--yh-w-seg);
+        max-width: none;
         height: var(--yh-h-seg);
         min-height: var(--yh-h-seg);
         max-height: var(--yh-h-seg);
@@ -1291,6 +1291,14 @@
           '</button>'
         );
       }
+      // タブとフィルターは元の日本語を title に残す。
+      const navigationLabels = new Map([
+        ['差分', 'Diff'], ['作成・編集', 'Editor'], ['秘匿・検査', 'Settings'],
+        ['退避差分', 'Drafts'], ['履歴・占有', 'History'],
+        ['上下比較', 'Unified'], ['左右比較', 'Split'], ['元コード', 'Source'], ['ファイル構成', 'Files'],
+        ['全件', 'All'], ['作業中', 'Active'], ['待機中', 'Stack'],
+        ['統合済', 'Integrated'], ['取込済', 'Merged'], ['ダーク', 'Dark'], ['ライト', 'Light'],
+      ]);
       function tabBtn(label, fn, active = false) {
         return (
           '<button type="button" class="yh-tab ' +
@@ -1300,7 +1308,7 @@
           '" data-action="' +
           (handlers.push(fn) - 1) +
           '"><span>' +
-          esc(label) +
+          esc(navigationLabels.get(label) || label) +
           '</span></button>'
         );
       }
@@ -1313,7 +1321,7 @@
           '" data-action="' +
           (handlers.push(fn) - 1) +
           '"><span>' +
-          esc(label) +
+          esc(navigationLabels.get(label) || label) +
           '</span></button>'
         );
       }
