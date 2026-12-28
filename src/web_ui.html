@@ -460,9 +460,10 @@
         grid-template-columns: var(--yh-w-bico) minmax(0, 1fr) var(--yh-w-bico);
         align-items: center;
         column-gap: 2px;
-        width: var(--yh-w-btn);
-        min-width: var(--yh-w-btn);
-        max-width: var(--yh-w-btn);
+        /* 短い操作名は標準幅にそろえ、長い操作名は親の幅まで広げる。 */
+        width: max-content;
+        min-width: min(100%, var(--yh-w-btn));
+        max-width: 100%;
         height: var(--yh-h-btn);
         min-height: var(--yh-h-btn);
         max-height: var(--yh-h-btn);
