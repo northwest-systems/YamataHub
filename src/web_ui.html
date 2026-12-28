@@ -1641,7 +1641,7 @@
         scopes: '予約スコープ',
         depends: '前提 Clause',
         criteria: '達成条件',
-        criteria_checks: '必須 Check',
+        criteria_checks: '必須チェック',
         body: '本文',
         author: '投稿者',
         key: 'キー名 (例: test1)',
@@ -2155,7 +2155,7 @@
           (items(clause.criteria, (criterion) => '<p>・' + esc(criterion) + '</p>') || '<small>指定なし</small>') +
           '<p style="margin-top:6px"><small>前提: ' +
           esc(clause.depends.join(', ') || 'なし') +
-          '<br>該当 Check: ' +
+          '<br>該当チェック: ' +
           esc(clause.matching_checks.join(', ') || 'なし（スコープ検証のみ）') +
           '</small></p></article><div class="row"><h3>コメント (' +
           clause.comments.length +
@@ -2328,7 +2328,7 @@
             : '') +
           '<div class="ctrl-cluster"><div class="yh-segbar">' +
           segBtn(
-            'Dark',
+            'ダーク',
             () => {
               setTheme('dark', activeAccent);
               render();
@@ -2336,7 +2336,7 @@
             mode === 'dark',
           ) +
           segBtn(
-            'Light',
+            'ライト',
             () => {
               setTheme('light', activeAccent);
               render();
@@ -2425,7 +2425,7 @@
               esc(db.source) +
               '</small><span class="grow"></span>' +
               btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
-              change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
+              change('未参照データを整理', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>');
         document.querySelectorAll('details[data-group]').forEach((panel) => {
           panel.ontoggle = () => {
