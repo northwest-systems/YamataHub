@@ -1553,11 +1553,11 @@
           '</h2><article>';
         if (stack) {
           html +=
-            '<div class="bar"><span>待機中（右ペインの「Activate」で作業フォルダ hubs/' +
+            '<div class="bar"><span>待機中（右ペインの「作業開始」で作業フォルダ hubs/' +
             esc(clause.id) +
             '/ を作成します）</span><span class="grow"></span>' +
             (savedDraft
-              ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('Draft確認', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+              ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('退避差分を確認', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
               : '') +
             '</div>';
         } else {
@@ -2114,7 +2114,7 @@
                 !clause.verified,
                 'yhub hub ' + (clause.group ? 'integrate ' : 'merge ') + id + ' --accept ' + (clause.verified || '<TICKET>'),
               ) +
-              change('Stack退避', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
+              change('退避して待機', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
               btn(
                 '✕ 破棄',
                 () => {
@@ -2131,7 +2131,7 @@
             : clause.status === 'stack'
               ? '<div class="bar" style="margin-bottom:8px">' +
                 change(
-                  'Activate ▸',
+                  '作業開始 ▸',
                   'hub_activate',
                   { id },
                   'solid',
