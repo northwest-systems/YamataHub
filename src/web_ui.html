@@ -2066,12 +2066,12 @@
           '<p>前提 ' + esc(group.depends.join(', ') || 'なし') + '</p>' +
           (group.closed ? change('再開', 'group_reopen', {id}) : group.merged ? badge('rev ' + group.merged) :
             '<div class="bar">' +
-            (group.stale ? change('Rebase', 'group_rebase', {id}) :
-              change('Verify Group', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
-            btn('Merge Group', () => {
+            (group.stale ? change('最新の Base に再適用', 'group_rebase', {id}) :
+              change('Group を検証', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
+            btn('Base に取り込む', () => {
               if (confirm(group.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:group.verified});
             }, 'solid', state.read_only || !group.verified || group.stale) +
-            change('閉じる', 'group_close', {id}) +
+            change('保留', 'group_close', {id}) +
             btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
             '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
           '<p>統合差分　' + group.steps + ' / ' + group.members.length + '</p>' +
