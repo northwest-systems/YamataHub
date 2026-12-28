@@ -1642,7 +1642,7 @@
         scopes: '予約スコープ',
         depends: '前提 Clause',
         criteria: '達成条件',
-        criteria_checks: '必須チェック',
+        criteria_checks: '必須検査',
         body: '本文',
         author: '投稿者',
         key: 'キー名 (例: test1)',
@@ -2156,7 +2156,7 @@
           (items(clause.criteria, (criterion) => '<p>・' + esc(criterion) + '</p>') || '<small>指定なし</small>') +
           '<p style="margin-top:6px"><small>前提: ' +
           esc(clause.depends.join(', ') || 'なし') +
-          '<br>該当チェック: ' +
+          '<br>該当検査: ' +
           esc(clause.matching_checks.join(', ') || 'なし（スコープ検証のみ）') +
           '</small></p></article><div class="row"><h3>コメント (' +
           clause.comments.length +
@@ -2416,10 +2416,10 @@
               '<aside>' +
               inspector(selectedClause) +
               '</aside></main><footer>' +
-              kv('BASE', 'rev ' + db.revision) +
-              kv('TREE', db.base.slice(0, 12)) +
+              kv('Base', 'rev ' + db.revision) +
+              kv('ツリー', db.base.slice(0, 12)) +
               kv(
-                'HIDE',
+                '秘匿',
                 db.hides.filter((h) => h.hidden).length + ' / ' + db.hides.length + ' 秘匿中',
               ) +
               '<small>' +
