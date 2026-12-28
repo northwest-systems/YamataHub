@@ -1225,7 +1225,7 @@
       // アイコンを除いた操作名で説明を引き、実行コマンドは次の行に残す。
       const actionHints = new Map([
         ['Verify', '変更を検証する'],
-        ['Stack', '差分を退避して待機状態に戻す'],
+        ['Stack', '差分をStack状態に戻す'],
         ['Activate', '作業フォルダを作成する。退避差分は別途 Apply で適用する'],
         ['Integrate', 'Clause の変更を Group に統合する'],
         ['Merge', '検証した変更を Base に取り込む'],
@@ -1590,11 +1590,11 @@
           '</h2><article>';
         if (stack) {
           html +=
-            '<div class="bar"><span>待機中（右ペインの「作業開始」で作業フォルダ hubs/' +
+            '<div class="bar"><span>待機中（右ペインの「Activate」で作業フォルダ hubs/' +
             esc(clause.id) +
             '/ を作成します）</span><span class="grow"></span>' +
             (savedDraft
-              ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('退避差分を確認', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+              ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
               : '') +
             '</div>';
         } else {
@@ -2080,7 +2080,7 @@
           const members = group.members.map((key) => rows.find((clause) => clause.id === key)).filter(Boolean);
           return '<details data-group="' + esc(id) + '"' + (collapsedGroups.has(id) ? '' : ' open') + '><summary style="padding:10px 0;cursor:pointer">' +
             esc(group.title) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
-            '</summary>' + btn('レビュー ' + id, () => groupReview(id, group), 'soft') +
+            '</summary>' + btn('Review', () => groupReview(id, group), 'soft', false, 'Group ' + id) +
             items(members, row) + '</details>';
         }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((clause) => !clause.group), row);
       }
@@ -2101,14 +2101,14 @@
           items(group.comments, (comment) => '<p>' + esc(comment.body) + '</p>') +
           btn('＋ コメント', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
           '<p>前提 ' + esc(group.depends.join(', ') || 'なし') + '</p>' +
-          (group.closed ? change('再開', 'group_reopen', {id}) : group.merged ? badge('rev ' + group.merged) :
+          (group.closed ? change('Reopen', 'group_reopen', {id}) : group.merged ? badge('rev ' + group.merged) :
             '<div class="bar">' +
-            (group.stale ? change('最新の Base に再適用', 'group_rebase', {id}) :
-              change('Group を検証', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
-            btn('Base に取り込む', () => {
+            (group.stale ? change('Rebase', 'group_rebase', {id}) :
+              change('Verify', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
+            btn('Merge', () => {
               if (confirm(group.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:group.verified});
             }, 'solid', state.read_only || !group.verified || group.stale) +
-            change('保留', 'group_close', {id}) +
+            change('Close', 'group_close', {id}) +
             btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
             '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
           '<p>統合差分　' + group.steps + ' / ' + group.members.length + '</p>' +
@@ -2136,7 +2136,7 @@
               esc(id) +
               '/</code></small></p><div class="bar" style="margin-bottom:8px">' +
               change(
-                '✓ 検証',
+                '✓ Verify',
                 'hub_verify',
                 { id },
                 clause.verified ? 'ghost' : 'solid',
@@ -2145,16 +2145,16 @@
               ) +
               change(
                 // Group への統合だけでは Base は更新されない。
-                clause.group ? 'Group に統合 ▸' : 'Base に取り込む ▸',
+                clause.group ? 'Integrate ▸' : 'Merge ▸',
                 clause.group ? 'hub_integrate' : 'hub_merge',
                 { id, accept: clause.verified },
                 clause.verified ? 'solid' : 'ghost',
                 !clause.verified,
                 'yhub hub ' + (clause.group ? 'integrate ' : 'merge ') + id + ' --accept ' + (clause.verified || '<TICKET>'),
               ) +
-              change('退避して待機', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
+              change('Stack', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
               btn(
-                '✕ 破棄',
+                '✕ Discard',
                 () => {
                   if (confirm('作業中の変更を破棄しますか？')) {
                     cli = 'yhub hub stack ' + id + ' --discard';
@@ -2169,7 +2169,7 @@
             : clause.status === 'stack'
               ? '<div class="bar" style="margin-bottom:8px">' +
                 change(
-                  '作業開始 ▸',
+                  'Activate ▸',
                   'hub_activate',
                   { id },
                   'solid',
@@ -2177,7 +2177,7 @@
                   'yhub hub create ' + id,
                 ) +
                 btn('✎ 編集', () => edit(true), 'ghost') +
-                (clause.group ? change('所属解除', 'group_remove', {id:clause.group, clause_id:id}) : '') +
+                (clause.group ? change('Remove', 'group_remove', {id:clause.group, clause_id:id}) : '') +
                 change('✕ 削除', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
                 '</div>'
               : '<div class="bar" style="margin-bottom:8px">' +
