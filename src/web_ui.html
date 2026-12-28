@@ -1544,6 +1544,13 @@
         const record = isGroup ? db.groups?.[identifier] : db.clauses.find((clause) => clause.id === identifier);
         return '<span title="' + esc(identifier) + '">' + esc(record?.title || identifier) + '</span>';
       }
+      // 待機理由の参照部分だけを置き換え、パスやエラー本文は変更しない。
+      function blockerLabel(message) {
+        const waiting = message.match(/^(Group待ち|前提待ち): (\w+)$/);
+        if (waiting) return esc(waiting[1]) + ': ' + referenceTitle(waiting[2], waiting[1] === 'Group待ち');
+        const conflict = message.match(/^(スコープ競合: .+) \((\w+)\)$/);
+        return conflict ? esc(conflict[1]) + ' (' + referenceTitle(conflict[2]) + ')' : esc(message);
+      }
       const selected = () => db.clauses.find((c) => c.id === current);
       const hidden = (p) =>
         db.hides.find(
@@ -1600,7 +1607,7 @@
             esc(clause.id) +
             '/ を作成します）</span><span class="grow"></span>' +
             (savedDraft
-              ? badge('退避差分 ' + savedDraft.id, 'accent') + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+              ? badge('退避差分', 'accent', savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
               : '') +
             '</div>';
         } else {
@@ -1975,7 +1982,7 @@
             db.drafts,
             (d) =>
               '<article><div class="bar" style="margin-bottom:8px">' +
-              badge(d.clause_id, 'accent') +
+              referenceTitle(d.clause_id) +
               '<span class="grow">' +
               esc(d.note || '(メモなし)') +
               '</span>' +
@@ -2023,7 +2030,7 @@
                 (h
                   ? '<small class="warn">key: ' + esc(h.key) + '</small>'
                   : o
-                    ? '<small>Clause ' + esc(o.id) + '</small>'
+                    ? '<small>Clause ' + referenceTitle(o.id) + '</small>'
                     : '<small>予約可能</small>') +
                 '</td><td>' +
                 (h
@@ -2139,7 +2146,7 @@
             active ? (clause.verified ? 'ok' : 'accent') : clause.status === 'merged' ? 'ok' : 'muted',
           ) +
           '</div><div class="scroll">' +
-          items(clause.blockers, (blocker) => '<p class="warn">' + esc(blocker) + '</p>') +
+          items(clause.blockers, (blocker) => '<p class="warn">' + blockerLabel(blocker) + '</p>') +
           (clause.pending ? '<p class="warn">Base が先行更新されています</p>' : '') +
           (active
             ? '<p><small>作業先: <code>hubs/' +
