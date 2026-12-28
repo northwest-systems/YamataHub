@@ -1573,7 +1573,7 @@
         if (!clause)
           return (
             '<p>Clause を選択するか、新しく作成してください。</p>' +
-            btn('＋ 作成', () => edit(), 'solid')
+            btn('＋ Create', () => edit(), 'solid')
           );
         const active = clause.status === 'active',
           stack = clause.status === 'stack';
@@ -1814,9 +1814,9 @@
           index +
           '">' +
           html +
-          '<div style="margin-top:8px"><button class="yh-btn solid" ' +
+          '<div style="margin-top:8px"><button title="入力内容を保存する" class="yh-btn solid" ' +
           (state.read_only ? 'disabled' : '') +
-          '><i class="b-ico" aria-hidden="true">✓</i><span class="b-txt">保存</span><i class="b-ico" aria-hidden="true"></i></button></div></form>'
+          '><i class="b-ico" aria-hidden="true">✓</i><span class="b-txt">Save</span><i class="b-ico" aria-hidden="true"></i></button></div></form>'
         );
       }
       document.onsubmit = (e) => {
@@ -1875,7 +1875,7 @@
           '<div class="row"><h2>' +
           (old ? 'Clause 編集 · ' + c.id : 'Clause 作成') +
           '</h2>' +
-          (c ? btn(old ? '＋ 新規作成' : '✎ 選択中編集', () => edit(!old), 'soft') : '') +
+          (c ? btn(old ? '＋ Create' : '✎ Edit', () => edit(!old), 'soft') : '') +
           '</div><div style="margin:6px 0"><small>クリックで予約スコープへ追加: </small><div class="bar" style="margin-top:4px">' +
           items(
             chips,
@@ -1897,7 +1897,7 @@
       }
       const toggleHideBtn = (keys, toHidden) =>
         change(
-          keys.length ? (toHidden ? '秘匿' : '秘匿解除') : toHidden ? 'すべて秘匿' : 'すべて解除',
+          keys.length ? (toHidden ? 'Hide' : 'Unhide') : toHidden ? 'Hide All' : 'Unhide All',
           'hide_toggle',
           { keys, hidden: toHidden },
           'ghost',
@@ -1934,8 +1934,8 @@
               ' 件: ' +
               esc(h.files.join(', ') || 'なし') +
               '</small><div class="bar" style="margin-top:8px">' +
-              btn('✎ 編集', () => popup('秘匿キー編集', form('hide_set', 'key paths hidden', h))) +
-              change('✕ 削除', 'hide_delete', { keys: [h.key] }, 'danger', false, 'yhub hide delete ' + h.key) +
+              btn('✎ Edit', () => popup('秘匿キー編集', form('hide_set', 'key paths hidden', h))) +
+              change('✕ Delete', 'hide_delete', { keys: [h.key] }, 'danger', false, 'yhub hide delete ' + h.key) +
               '</div></article>',
           ) +
           '</div><div><h2>検査 (yhub check)</h2>' +
@@ -1952,10 +1952,10 @@
               '</pre>' +
               (k.expect ? '<small>期待出力: ' + esc(k.expect) + '</small>' : '') +
               '<div class="bar" style="margin-top:8px">' +
-              btn('✎ 編集', () =>
+              btn('✎ Edit', () =>
                 popup('検査編集', form('check_update', 'targets expect command', k, { id: k.id })),
               ) +
-              change('✕ 削除', 'check_delete', { id: k.id }, 'danger', false, 'yhub check delete ' + k.id) +
+              change('✕ Delete', 'check_delete', { id: k.id }, 'danger', false, 'yhub check delete ' + k.id) +
               '</div></article>',
           ) +
           '</div></div>'
@@ -1973,16 +1973,16 @@
               '<span class="grow">' +
               esc(d.note || '(メモなし)') +
               '</span>' +
-              btn('✎ メモ', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id }))) +
+              btn('✎ Note', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id }))) +
               change(
-                '✓ 適用',
+                '✓ Apply',
                 'draft_apply',
                 { clause_id: d.clause_id, draft_id: d.id },
                 'solid',
                 !db.clauses.some((x) => x.id === d.clause_id && x.status === 'active'),
                 'yhub draft apply ' + d.clause_id + ' ' + d.id,
               ) +
-              change('✕ 削除', 'draft_delete', { id: d.id }, 'danger', false, 'yhub draft delete ' + d.id) +
+              change('✕ Delete', 'draft_delete', { id: d.id }, 'danger', false, 'yhub draft delete ' + d.id) +
               '</div>' +
               renderDiffs(d.diffs) +
               '</article>',
@@ -2002,7 +2002,7 @@
               '</td><td><code>' +
               esc(h.tree.slice(0, 12)) +
               '</code></td><td>' +
-              (h.clause ? btn('開く ▸', () => select(h.clause), 'ghost') : '<small>—</small>') +
+              (h.clause ? btn('Open ▸', () => select(h.clause), 'ghost') : '<small>—</small>') +
               '</td></tr>',
           ) +
           '</tbody></table><h2>スコープ占有表</h2><table class="yh-table"><thead><tr><th>対象パス / スコープ</th><th style="width:120px">補足</th><th style="width:98px">状態</th><th style="width:118px">操作</th></tr></thead><tbody>' +
@@ -2029,8 +2029,8 @@
                 (h
                   ? toggleHideBtn([h.key], false)
                   : o
-                    ? btn('移動 ▸', () => select(o.id), 'ghost')
-                    : btn('＋ 作成', () => edit(false, s), 'soft')) +
+                    ? btn('Open ▸', () => select(o.id), 'ghost')
+                    : btn('＋ Create', () => edit(false, s), 'soft')) +
                 '</td></tr>'
               );
             }),
@@ -2054,18 +2054,18 @@
                 '</b></div>' +
                 (f.body ? '<pre>' + esc(f.body) + '</pre>' : '') +
                 '<div class="bar">' +
-                btn('✎ 編集', () =>
+                btn('✎ Edit', () =>
                   popup(
                     'Finding 編集',
                     form('finding_update', 'title kind status body scopes', f, { id: f.id }),
                   ),
                 ) +
                 btn(
-                  '＋ Clause化',
+                  '＋ Promote',
                   () => popup('Clause へ昇格', form('finding_promote', 'scopes', f, { id: f.id })),
                   'soft',
                 ) +
-                change('✕ 削除', 'finding_delete', { id: f.id }, 'danger') +
+                change('✕ Delete', 'finding_delete', { id: f.id }, 'danger') +
                 '</div></article>',
             ),
         );
@@ -2099,7 +2099,7 @@
         const add = items(available, (clause) => change('＋ ' + clause.title, 'group_add', {id, clauses:[clause.id]}));
         popup(group.title, '<p>' + esc(group.description) + '</p>' +
           items(group.comments, (comment) => '<p>' + esc(comment.body) + '</p>') +
-          btn('＋ コメント', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
+          btn('＋ Comment', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
           '<p>前提 ' + esc(group.depends.join(', ') || 'なし') + '</p>' +
           (group.closed ? change('Reopen', 'group_reopen', {id}) : group.merged ? badge('rev ' + group.merged) :
             '<div class="bar">' +
@@ -2164,7 +2164,7 @@
                 'danger',
                 state.read_only,
               ) +
-              btn('✎ 編集', () => edit(true), 'ghost') +
+              btn('✎ Edit', () => edit(true), 'ghost') +
               '</div>'
             : clause.status === 'stack'
               ? '<div class="bar" style="margin-bottom:8px">' +
@@ -2176,13 +2176,13 @@
                   !!clause.blockers.length,
                   'yhub hub create ' + id,
                 ) +
-                btn('✎ 編集', () => edit(true), 'ghost') +
+                btn('✎ Edit', () => edit(true), 'ghost') +
                 (clause.group ? change('Remove', 'group_remove', {id:clause.group, clause_id:id}) : '') +
-                change('✕ 削除', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
+                change('✕ Delete', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
                 '</div>'
               : '<div class="bar" style="margin-bottom:8px">' +
                 (clause.status === 'integrated' ? badge('Group 統合済', 'accent') :
-                  badge('取込済', 'ok') + btn('✎ 編集', () => edit(true), 'ghost')) +
+                  badge('取込済', 'ok') + btn('✎ Edit', () => edit(true), 'ghost')) +
                 '</div>') +
           (clause.verified
             ? '<p class="ok"><small>チケット: <code>' + esc(clause.verified.slice(0, 16)) + '…</code></small></p>'
@@ -2198,7 +2198,7 @@
           clause.comments.length +
           ')</h3>' +
           btn(
-            '＋ コメント',
+            '＋ Comment',
             () => popup('コメント追加', form('comment_create', 'author body', {}, { clause_id: id })),
             'soft',
           ) +
@@ -2211,10 +2211,10 @@
               '</small><p>' +
               esc(comment.body) +
               '</p><div class="bar">' +
-              btn('✎ 編集', () =>
+              btn('✎ Edit', () =>
                 popup('コメント編集', form('comment_update', 'body', comment, { clause_id: id, comment_id: comment.id })),
               ) +
-              change('✕ 削除', 'comment_delete', { clause_id: id, comment_id: comment.id }, 'danger') +
+              change('✕ Delete', 'comment_delete', { clause_id: id, comment_id: comment.id }, 'danger') +
               '</div></article>',
           ) +
           '</div>'
@@ -2344,7 +2344,7 @@
               '</option>',
           ) +
           '</select>' +
-          btn('＋ 初期化', () => popup('プロジェクト登録', form('init_project', 'source')), 'ghost') +
+          btn('＋ Init', () => popup('プロジェクト登録', form('init_project', 'source')), 'ghost') +
           iconBtn('↻', () => load(db?.home), '再読込') +
           '<span class="grow"></span>' +
           (db
@@ -2356,7 +2356,7 @@
                     cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
                     act('hide_toggle', { keys: [h.key], hidden: !h.hidden });
                   },
-                  'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key,
+                  '秘匿状態を切り替える\n' + 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key,
                   state.read_only,
                 ),
               ) +
@@ -2401,17 +2401,17 @@
           '</div></header><div class="cli-bar"><div class="cli-cmd">' +
           esc(cli) +
           '</div>' +
-          btn('⎘ コピー', copyCli, 'soft') +
+          btn('⎘ Copy', copyCli, 'soft') +
           '</div>';
 
         $('#app').innerHTML =
           header +
           (!db
-            ? '<div class="scroll"><article>プロジェクトを選択するか、「＋ 初期化」から登録してください。</article></div>'
+            ? '<div class="scroll"><article>プロジェクトを選択するか、「＋ Init」から登録してください。</article></div>'
             : '<main><aside><div class="pane-head"><span class="pane-head-title">Clauses (' +
               db.clauses.length +
               ')</span>' +
-              btn('＋ 作成', () => edit(), 'solid') +
+              btn('＋ Create', () => edit(), 'solid') +
               '</div><div style="padding:6px 10px;border-bottom:1px solid var(--yh-border)"><div class="yh-segbar">' +
               items(filters, ([key, lbl]) =>
                 segBtn(
@@ -2430,7 +2430,7 @@
               '<div class="row" style="margin-top:10px"><small>別件 (' +
               db.findings.length +
               ')</small>' +
-              btn('＋ 別件メモ', findings, 'soft') +
+              btn('＋ Findings', findings, 'soft') +
               '</div></div></aside>' +
               paneSplitter('left', 'Clause 一覧の幅') +
               '<section><nav class="yh-tabbar">' +
@@ -2461,8 +2461,8 @@
               '<small>' +
               esc(db.source) +
               '</small><span class="grow"></span>' +
-              btn('Base出力 ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
-              change('未参照データを整理', 'gc', {}, 'ghost', false, 'yhub gc') +
+              btn('Export ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
+              change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>');
         document.querySelectorAll('details[data-group]').forEach((panel) => {
           panel.ontoggle = () => {
