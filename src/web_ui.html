@@ -1222,13 +1222,49 @@
         }
         return [pre, txt, suf];
       }
+      // アイコンを除いた操作名で説明を引き、実行コマンドは次の行に残す。
+      const actionHints = new Map([
+        ['Verify', '変更を検証する'],
+        ['Stack', '差分を退避して待機状態に戻す'],
+        ['Activate', '作業フォルダを作成する。退避差分は別途 Apply で適用する'],
+        ['Integrate', 'Clause の変更を Group に統合する'],
+        ['Merge', '検証した変更を Base に取り込む'],
+        ['Discard', '作業中の変更を破棄する'],
+        ['Review', 'Group の統合差分を確認する'],
+        ['Rebase', '最新の Base に変更を再適用する'],
+        ['Close', 'Group を保留する'],
+        ['Reopen', 'Group を再開する'],
+        ['Remove', 'Group から Clause を外す'],
+        ['Group', 'Group を作成する'],
+        ['Clause', 'Clause を作成する'],
+        ['Comment', 'コメントを追加する'],
+        ['Create', 'Clause を作成する'],
+        ['Edit', '編集する'],
+        ['Delete', '削除する'],
+        ['Drafts', '退避差分を確認する'],
+        ['Note', 'メモを編集する'],
+        ['Apply', '退避差分を作業フォルダに適用する'],
+        ['Open', 'Clause を開く'],
+        ['Promote', '別件メモから Clause を作成する'],
+        ['Init', 'プロジェクトを登録する'],
+        ['Copy', 'コマンドをコピーする'],
+        ['Findings', '別件メモを開く'],
+        ['Export', 'Base を出力する'],
+        ['GC', '未参照データを整理する'],
+        ['Hide', '秘匿する'],
+        ['Unhide', '秘匿を解除する'],
+        ['Hide All', 'すべて秘匿する'],
+        ['Unhide All', 'すべての秘匿を解除する'],
+      ]);
       function btn(label, fn, variant = 'ghost', disabled = false, tip = label) {
         const [pre, txt, suf] = splitIcon(label);
+        const hint = actionHints.get(txt);
+        const tooltip = hint && tip !== label ? hint + '\n' + tip : hint || tip;
         return (
           '<button type="button" class="yh-btn ' +
           variant +
           '" title="' +
-          esc(tip) +
+          esc(tooltip) +
           '" data-action="' +
           (handlers.push(fn) - 1) +
           '" ' +
