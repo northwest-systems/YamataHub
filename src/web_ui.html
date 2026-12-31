@@ -421,11 +421,18 @@
         cursor: default;
       }
       .revision-label {
-        display: block;
+        display: inline-flex;
+        align-items: center;
+        height: var(--yh-h-badge);
+        min-height: var(--yh-h-badge);
+        max-height: var(--yh-h-badge);
+        min-width: 0;
         color: var(--yh-fg-muted);
         font-variant-numeric: tabular-nums;
-        line-height: 1.6;
-        overflow-wrap: anywhere;
+        line-height: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .yh-badge.accent {
         color: var(--yh-accent);
@@ -842,23 +849,97 @@
       }
 
       /* 5. List Rows & Fixed Tables */
-      .group-summary {
-        padding: 10px 0 6px;
-        cursor: pointer;
-        overflow-wrap: anywhere;
+      details[data-group] {
+        width: 100%;
+        margin-top: 6px;
+        border-top: 1px solid var(--yh-border);
       }
-      .group-summary .group-state {
+      details[data-group] > .yh-btn {
+        margin: 0 0 6px 18px;
+      }
+      .yh-ref {
+        min-width: 0;
+      }
+      .group-summary {
+        list-style: none;
         display: grid;
-        justify-items: start;
-        gap: 5px;
-        margin: 7px 0 0 16px;
+        grid-template-columns: 12px minmax(0, 1fr);
+        grid-template-rows: 20px var(--yh-h-badge);
+        align-items: center;
+        column-gap: 4px;
+        row-gap: 4px;
+        width: 100%;
+        height: 58px;
+        min-height: 58px;
+        max-height: 58px;
+        padding: 6px 2px;
+        cursor: pointer;
+        overflow: hidden;
+        user-select: none;
+      }
+      .group-summary::-webkit-details-marker {
+        display: none;
+      }
+      .group-summary::before {
+        content: '▸';
+        grid-column: 1;
+        grid-row: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 12px;
+        height: 20px;
+        color: var(--yh-fg-muted);
+        font-size: 11px;
+        line-height: 1;
+      }
+      details[data-group][open] > .group-summary::before {
+        content: '▾';
+      }
+      .group-summary > .yh-ref {
+        grid-column: 2;
+        grid-row: 1;
+        display: block;
+        width: 100%;
+        height: 20px;
+        line-height: 20px;
+        color: var(--yh-fg-strong);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .group-state {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        min-width: 0;
+        height: var(--yh-h-badge);
+        min-height: var(--yh-h-badge);
+        max-height: var(--yh-h-badge);
+        margin: 0;
+        overflow: hidden;
+      }
+      .group-summary > .group-state {
+        grid-column: 2;
+        grid-row: 2;
       }
       .group-state progress {
-        width: min(100%, 180px);
+        flex: 1 1 36px;
+        min-width: 24px;
+        max-width: 72px;
         height: 7px;
         accent-color: var(--yh-accent);
       }
       .group-state small {
+        flex: 0 1 auto;
+        min-width: 0;
+        height: var(--yh-h-badge);
+        line-height: var(--yh-h-badge);
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
         font-variant-numeric: tabular-nums;
       }
       .yh-list-row {
@@ -1619,8 +1700,8 @@
 
       // 取り込み済みの版番号は状態タグや操作ボタンとは別の履歴情報として表示する。
       function revisionLabel(revision) {
-        return '<small class="revision-label" title="Baseに取り込んだ版番号">Base Revision #' +
-          esc(revision) + '</small>';
+        return '<small class="revision-label" title="Baseに取り込んだ版番号: Base Revision #' +
+          esc(revision) + '">Base Revision #' + esc(revision) + '</small>';
       }
       function clauseStateBadge(clause) {
         if (clause.status === 'integrated') return badge('Staged', 'accent', 'Groupに反映済み。Baseへの取り込み待ち');
@@ -1990,7 +2071,8 @@
       // 同名の候補を区別できるよう、参照先のIDをタイトルの前に表示する。
       function referenceTitle(identifier, isGroup = false) {
         const record = isGroup ? db.groups?.[identifier] : db.clauses.find((clause) => clause.id === identifier);
-        return '<span title="' + esc(identifier) + '">' + esc('[' + identifier + ']' + (record?.title ? ' ' + record.title : '')) + '</span>';
+        const label = '[' + identifier + ']' + (record?.title ? ' ' + record.title : '');
+        return '<span class="yh-ref" title="' + esc(label) + '">' + esc(label) + '</span>';
       }
       // 待機理由の参照部分だけを置き換え、パスやエラー本文は変更しない。
       function blockerLabel(message) {
@@ -2640,9 +2722,11 @@
       // 統合件数は絞り込み後の表示件数ではなく、Group全体の進捗を示す。
       function groupStatus(group) {
         if (group.merged) return badge('Merged', 'ok', 'Baseに取り込み済み') + revisionLabel(group.merged);
-        if (group.closed) return badge('Closed', 'muted', '保留中');
         const total = group.members.length;
         const done = group.steps;
+        if (group.closed)
+          return badge('Closed', 'muted', '保留中') +
+            '<small title="保留中 (' + done + '/' + total + ' Staged)">' + done + '/' + total + ' Staged</small>';
         const active = group.members.some((id) => db.clauses.some((clause) =>
           clause.id === id && clause.status === 'active'));
         const stateTag = total && done === total
@@ -2650,7 +2734,7 @@
           : active || done ? badge('Active', 'accent', '作業中') : badge('Pending', 'muted', '作業待ち');
         return stateTag +
           '<progress aria-label="Groupへの反映件数" max="' + Math.max(total, 1) +
-          '" value="' + done + '"></progress><small>' + done + '/' + total + ' Staged</small>';
+          '" value="' + done + '"></progress><small title="' + done + '/' + total + ' Staged">' + done + '/' + total + ' Staged</small>';
       }
       function groupRows(rows, currentClause) {
         const row = (clause) => clauseRow(clause, clause === currentClause);
@@ -2711,7 +2795,7 @@
             (group.closed
               ? '<div class="bar" style="margin-bottom:8px">' + change('Reopen', 'group_reopen', { id }) + '</div>'
               : group.merged
-                ? '<div class="operation-list">' + groupStatus(group) +
+                ? '<div class="operation-list"><div class="group-state">' + groupStatus(group) + '</div>' +
                   btn('Merge', () => {}, 'danger', true, '取り込み済み', 'このGroupはすでにBaseに取り込み済みです。') +
                   '</div>'
                 : '<div class="bar" style="margin-bottom:8px">' +
