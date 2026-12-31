@@ -1002,6 +1002,8 @@
         background: var(--yh-bg-app);
         cursor: pointer;
       }
+      .yh-list-row[hidden] { display: none !important; }
+      #clause-search { flex: none; width: calc(100% - 20px); margin: 0 10px 6px; }
       .yh-list-row:hover {
         background: var(--yh-bg-hover);
       }
@@ -1569,7 +1571,7 @@
           (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
         );
 
-      const mainTabs = ['差分', '作成・編集', '秘匿・検査', '退避差分', '履歴・占有'];
+      const mainTabs = ['差分', '作成・編集', '秘匿・検査', '退避差分', '履歴・占有', 'Findings'];
       const subTabs = ['上下比較', '左右比較', '元コード', 'ファイル構成'];
       const filters = [
         ['all', '全件'],
@@ -1875,6 +1877,34 @@
           clause.blockers?.length ? '競合・前提待ち' : '待機中',
         );
       }
+      const clauseQueries = new Map();
+      // 一覧だけを絞り込み、編集中のフォームと検索前のGroup開閉状態を保つ。
+      function bindClauseSearch(field) {
+        const list = field.nextElementSibling;
+        const message = field.previousElementSibling;
+        field.value = clauseQueries.get(db.home) || '';
+        function filterRows() {
+          const terms = field.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+          clauseQueries.set(db.home, field.value);
+          let matches = 0;
+          for (const row of list.querySelectorAll('.yh-list-row')) {
+            const title = row.title.toLowerCase();
+            row.hidden = !terms.every((term) => title.includes(term));
+            if (!row.hidden) matches++;
+          }
+          for (const group of list.querySelectorAll('details[data-group]')) {
+            group.hidden = terms.length > 0 && !group.querySelector('.yh-list-row:not([hidden])');
+            group.open = terms.length ? !group.hidden : !collapsedGroups.has(group.dataset.group);
+          }
+          const heading = list.querySelector(':scope > p[title]');
+          if (heading) heading.hidden = !list.querySelector(':scope > .yh-list-row:not([hidden])');
+          message.hidden = !terms.length || matches > 0 || !list.querySelector('.yh-list-row');
+          list.scrollTop = 0;
+        }
+        field.oninput = filterRows;
+        filterRows();
+      }
+
       function clauseRow(clause, isSelected) {
         return (
           '<div class="yh-list-row ' +
@@ -2095,7 +2125,7 @@
       }
 
       // 表示順が変わってもリンクの意味を保てるようにタブ名で記録する。
-      const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history'];
+      const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history', 'findings'];
       const viewNames = ['unified', 'split', 'context', 'files'];
       let loadSequence = 0;
       const pendingDetails = new Set();
@@ -2855,12 +2885,13 @@
           '</tbody></table>'
         );
       }
+      // Clauseの件数に影響されない中央タブで別件を管理する。入力は専用ダイアログで行う。
       function findings() {
-        cli = 'yhub finding list';
-        render();
-        popup(
-          '別件メモ (yhub finding)',
-          form('finding_create', 'title kind body scopes from_clause', { from_clause: current }) +
+        return '<h3>Findings (' + db.findings.length + ')</h3>' +
+          btn('＋ Create', () => popup('別件メモ作成',
+            form('finding_create', 'title kind body scopes from_clause', { from_clause: current })),
+            'solid', state.read_only, '別件メモを作成') +
+          (db.findings.length ?
             items(
               db.findings,
               (f) =>
@@ -2886,8 +2917,7 @@
                 ) +
                 change('✕ Delete', 'finding_delete', { id: f.id }, 'danger') +
                 '</div></article>',
-            ),
-        );
+            ) : '<p>別件メモはありません。</p>');
       }
       // 所属順を保ったまま絞り込み、空のGroupも編集できるようにする。
       // 統合件数は絞り込み後の表示件数ではなく、Group全体の進捗を示す。
@@ -3341,14 +3371,12 @@
                   clauseFilter === key,
                 ),
               ) +
-              '</div></div><div class="scroll">' +
+              '</div></div><small hidden role="status">該当するClauseはありません。</small>' +
+              '<input id="clause-search" class="yh-input" type="search" aria-label="Clause検索" placeholder="ID・タイトルで検索">' +
+              '<div class="scroll">' +
               (groupRows(visibleClauses, selectedClause) ||
                 '<small>該当する Clause はありません</small>') +
-              '<div class="row" style="margin-top:10px"><small title="別件メモ">Findings (' +
-              db.findings.length +
-              ')</small>' +
-              btn('＋ Findings', findings, 'soft') +
-              '</div></div></aside>' +
+              '</div></aside>' +
               paneSplitter('left', 'Clause 一覧の幅') +
               '<section><nav class="yh-tabbar">' +
               items(mainTabs, (tabLabel, tabIndex) =>
@@ -3357,13 +3385,13 @@
                   () =>
                     go(
                       tabIndex,
-                      'yhub ' + ['hub diff', 'clause list', 'hide list', 'draft list', 'base history'][tabIndex],
+                      'yhub ' + ['hub diff', 'clause list', 'hide list', 'draft list', 'base history', 'finding list'][tabIndex],
                     ),
                   tab === tabIndex,
                 ),
               ) +
               '</nav><div class="scroll">' +
-              [review, editor, settings, drafts, base][tab](selectedClause) +
+              [review, editor, settings, drafts, base, findings][tab](selectedClause) +
               '</div></section>' +
               paneSplitter('right', '操作欄の幅') +
               '<aside>' +
@@ -3383,9 +3411,11 @@
               btn('Export ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
               change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>');
+        const searchField = $('#clause-search');
+        if (searchField) bindClauseSearch(searchField);
         document.querySelectorAll('details[data-group]').forEach((panel) => {
           panel.ontoggle = () => {
-            if (!panel.isConnected) return;
+            if (!panel.isConnected || searchField?.value.trim()) return;
             const groupId = panel.dataset.group;
             // 初期描画で発生した toggle では、戻る・進むで移動したURLを書き換えない。
             if (panel.open === !collapsedGroups.has(groupId)) return;
@@ -3706,7 +3736,7 @@
           if (demo) {
             if (!samples.size) {
               samples.set('cart', seed('cart'));
-              state = { version: '0.4.0', projects: [{ name: 'cart', home: 'cart' }] };
+              state = { version: '0.4.1', projects: [{ name: 'cart', home: 'cart' }] };
             }
             db = state.project = samples.get(home || 'cart');
             syncDemo();
