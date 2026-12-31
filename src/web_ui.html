@@ -936,7 +936,11 @@
       .operation-row {
         display: inline-flex;
         align-items: center;
+        gap: 7px;
         flex: none;
+      }
+      .bar > .operation-row {
+        margin-right: 3px;
       }
       .operation-row > .yh-btn {
         width: var(--yh-w-btn);
@@ -953,7 +957,6 @@
         height: var(--yh-h-btn);
         min-height: var(--yh-h-btn);
         max-height: var(--yh-h-btn);
-        margin-left: -1px;
         padding: 0;
         border: 1px solid var(--yh-border-strong);
         background: var(--yh-bg-surface);
