@@ -414,9 +414,18 @@
         padding: 0 5px;
         font-size: 11px;
         font-weight: 700;
-        border: 1px solid var(--yh-border-strong);
+        border: 0;
+        border-radius: 999px !important;
         background: var(--yh-bg-raised);
         color: var(--yh-fg);
+        cursor: default;
+      }
+      .revision-label {
+        display: block;
+        color: var(--yh-fg-muted);
+        font-variant-numeric: tabular-nums;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
       }
       .yh-badge.accent {
         color: var(--yh-accent);
@@ -541,6 +550,24 @@
         color: var(--yh-bg-code);
         border-color: var(--yh-ng);
       }
+      /* 操作は矩形の枠とフォーカス、状態は丸いタグと記号で区別する。 */
+      .yh-btn {
+        border-radius: 3px !important;
+      }
+      .yh-btn.ghost:not(:hover) {
+        border-color: var(--yh-border-strong);
+        background: var(--yh-bg-raised);
+      }
+      .yh-btn:focus-visible {
+        outline: 2px solid var(--yh-accent);
+        outline-offset: 2px;
+      }
+      .yh-btn:disabled {
+        background: var(--yh-bg-raised);
+        border-color: var(--yh-border);
+        color: var(--yh-fg-muted);
+        cursor: not-allowed;
+      }
       .yh-btn:active:not(:disabled) {
         transform: translateY(1px);
       }
@@ -632,6 +659,15 @@
         background: transparent;
         color: var(--yh-fg-muted);
         cursor: pointer;
+      }
+      aside .yh-segbar {
+        display: flex;
+        width: 100%;
+      }
+      aside .yh-seg {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0 4px;
       }
       .yh-seg:last-child {
         border-right: 0;
@@ -806,6 +842,25 @@
       }
 
       /* 5. List Rows & Fixed Tables */
+      .group-summary {
+        padding: 10px 0 6px;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      .group-summary .group-state {
+        display: grid;
+        justify-items: start;
+        gap: 5px;
+        margin: 7px 0 0 16px;
+      }
+      .group-state progress {
+        width: min(100%, 180px);
+        height: 7px;
+        accent-color: var(--yh-accent);
+      }
+      .group-state small {
+        font-variant-numeric: tabular-nums;
+      }
       .yh-list-row {
         display: grid;
         grid-template-columns: var(--yh-w-badge) minmax(0, 1fr);
@@ -871,14 +926,139 @@
         text-overflow: ellipsis;
         vertical-align: middle;
       }
-      .scope-pick {
-        cursor: pointer;
+      .operation-list {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        margin-bottom: 8px;
       }
-      .scope-pick:hover {
+      .operation-row {
+        display: inline-flex;
+        align-items: center;
+        flex: none;
+      }
+      .operation-row > .yh-btn {
+        width: var(--yh-w-btn);
+        min-width: var(--yh-w-btn);
+        max-width: var(--yh-w-btn);
+      }
+      .operation-info {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        min-width: 24px;
+        max-width: 24px;
+        height: var(--yh-h-btn);
+        min-height: var(--yh-h-btn);
+        max-height: var(--yh-h-btn);
+        margin-left: -1px;
+        padding: 0;
+        border: 1px solid var(--yh-border-strong);
+        background: var(--yh-bg-surface);
+        color: var(--yh-fg-muted);
+        cursor: help;
+        font-family: var(--yh-font);
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        user-select: none;
+      }
+      .operation-info:hover,
+      .operation-info:focus-visible {
+        z-index: 1;
         border-color: var(--yh-accent);
+        color: var(--yh-accent);
+        background: var(--yh-accent-soft);
+        outline: none;
+      }
+      .yh-hint {
+        position: fixed;
+        z-index: 100;
+        width: max-content;
+        max-width: min(260px, calc(100vw - 16px));
+        margin: 0;
+        padding: 7px 9px;
         color: var(--yh-fg-strong);
+        background: var(--yh-bg-raised);
+        border: 1px solid var(--yh-accent);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        font-size: 11.5px;
+        line-height: 1.48;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+      }
+      .yh-hint[hidden] {
+        display: none;
+      }
+      .yh-hint strong {
+        color: var(--yh-warn);
+      }
+      .scope-picker {
+        margin: 12px 0;
+        min-width: 0;
+      }
+      .scope-list {
+        max-height: min(32vh, 340px);
+        overflow-y: auto;
+        margin-top: 6px;
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border);
+      }
+      .scope-list label.yh-check {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr);
+        margin: 0;
+        padding: 8px;
+        border-bottom: 1px solid var(--yh-border);
+        overflow-wrap: anywhere;
+        white-space: normal;
+      }
+      .scope-list label:hover,
+      .scope-list label:focus-within {
+        background: var(--yh-bg-surface);
+        outline: 1px solid var(--yh-accent);
+        outline-offset: -1px;
+      }
+      .scope-list input:checked + span {
+        color: var(--yh-accent);
+      }
+      .scope-list small {
+        display: block;
+        padding: 10px;
+      }
+      .scope-picker + form label.yh-check {
+        display: flex;
+        overflow-wrap: anywhere;
       }
 
+      /* 長い候補は縦に折り返し、最小行高の6件分を超えたら一覧内でスクロールする。 */
+      .dependency-list, .check-list, .scope-list {
+        --choice-height: 40px;
+        max-height: calc(6 * var(--choice-height));
+        overflow-y: auto;
+        overflow-wrap: anywhere;
+        padding: 0;
+      }
+      :is(.dependency-list, .check-list, .scope-list) label.yh-check {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        min-height: var(--choice-height);
+        margin: 0;
+        padding: 6px;
+        white-space: normal;
+      }
+      .dependency-list label[hidden] {
+        display: none !important;
+      }
+      .dependency-picker output {
+        display: block;
+        margin: 6px 0;
+      }
       .field-lbl {
         display: block;
         margin: 8px 0;
@@ -933,7 +1113,7 @@
       .yh-diff-split {
         gap: 0;
       }
-      .yh-diff-split > *:nth-child(even) {
+      .yh-diff-split > :nth-child(even of :not(.yh-context-fold)) {
         border-left: 1px solid var(--yh-border);
       }
       pre {
@@ -953,6 +1133,21 @@
         margin-bottom: 10px;
         background: var(--yh-bg-code);
         border: 1px solid var(--yh-border-strong);
+      }
+      .yh-context-fold {
+        grid-column: 1 / -1;
+        min-width: 0;
+      }
+      .yh-context-fold summary {
+        padding: 5px 10px;
+        cursor: pointer;
+        background: var(--yh-bg-raised);
+        color: var(--yh-accent);
+        font-size: 12px;
+        user-select: none;
+      }
+      .yh-context-fold summary:hover {
+        text-decoration: underline;
       }
       .yh-diff-hdr {
         display: flex;
@@ -974,13 +1169,16 @@
       }
       .yh-dline {
         display: grid;
-        grid-template-columns: 4ch 4ch 2.4ch minmax(0, 1fr);
+        font-family: ui-monospace, var(--yh-font);
+        grid-template-columns: repeat(2, var(--line-width, 5ch)) 2.4ch minmax(0, 1fr);
         border-left: 3px solid transparent;
         padding-right: 8px;
         font-size: 12px;
         line-height: 1.62;
       }
       .yh-dline i {
+        white-space: nowrap;
+        overflow-wrap: normal;
         user-select: none;
         font-style: normal;
         text-align: right;
@@ -1080,6 +1278,7 @@
     <div id="app"></div>
     <dialog></dialog>
     <div id="notice" role="status"></div>
+    <div id="yh-hint" class="yh-hint" role="tooltip" hidden></div>
     <script>
       class YhOrochiLogo extends HTMLElement {
         connectedCallback() {
@@ -1192,12 +1391,17 @@
       let handlers = [];
       const items = (arr, fn) => arr.map(fn).join('');
 
+      const stateIcons = new Map([
+        ['Active', '●'], ['Verified', '✓'], ['Blocked', '!'], ['Pending', '○'],
+        ['Staged', '◆'], ['Merged', '✓'], ['Closed', '–'],
+      ]);
       const badge = (text, tone = '', tip = text) =>
         '<span class="yh-badge ' +
         tone +
         '" title="' +
         esc(tip) +
         '"><span>' +
+        (stateIcons.has(text) ? '<span aria-hidden="true">' + stateIcons.get(text) + ' </span>' : '') +
         esc(text) +
         '</span></span>';
 
@@ -1222,7 +1426,7 @@
         ['Verify', '変更を検証する'],
         ['Stack', '差分を退避して待機状態に戻す'],
         ['Activate', '作業フォルダを作成する。退避差分は別途 Apply で適用する'],
-        ['Integrate', 'Clause の変更を Group に統合する'],
+        ['Stage', 'Clause の変更を Group に統合する'],
         ['Merge', '検証した変更を Base に取り込む'],
         ['Discard', '作業中の変更を破棄する'],
         ['Review', 'Group の統合差分を確認する'],
@@ -1239,7 +1443,10 @@
         ['Delete', '削除する'],
         ['Drafts', '退避差分を確認する'],
         ['Note', 'メモを編集する'],
+        ['Preview', '先行変更を維持した適用結果を確認する'],
         ['Apply', '退避差分を作業フォルダに適用する'],
+        ['Adapt', '先行変更と重ならない退避差分を適用する'],
+        ['Help', '操作と反映先の説明を開く'],
         ['Open', 'Clause を開く'],
         ['Promote', '別件メモから Clause を作成する'],
         ['Init', 'プロジェクトを登録する'],
@@ -1252,11 +1459,62 @@
         ['Hide All', 'すべて秘匿する'],
         ['Unhide All', 'すべての秘匿を解除する'],
       ]);
-      function btn(label, fn, variant = 'ghost', disabled = false, tip = label) {
+      // 操作そのものと説明を分け、実行できない状態でも反映先と理由を調べられるようにする。
+      const operationHelp = {
+        Activate: 'Clauseの予約範囲で作業用のHubを開きます。退避した変更は別途復元します。',
+        Verify: 'Hubの変更範囲と対象の検査を確認します。成功してもBaseは変わりません。Group画面では統合済みの全変更を検証します。',
+        Stage: '検証済みのHubを所属Groupに反映します。後続の作業はその内容を引き継ぎます。Baseは変わりません。',
+        Approve: 'CLIでGroupの検証結果を承認します（WebのMergeは承認と取り込みを同時に実行します）。',
+        Merge: '検証した単独Hub、または検証済みのGroupをBaseに取り込み、revisionを進めます。元フォルダへの出力は別の操作です。',
+        Rebase: '先行更新された最新のBaseに対して、Group内の統合済み変更を順番に再適用します。',
+        Close: '未取り込みのGroupを作業保持のまま保留します。稼働中のHubがある場合は先にStackまたはStageします。',
+        Reopen: '保留したGroupを再開し、編集や統合を続けられる状態に戻します。',
+        Detach: '待機中のClauseを削除せずに所属Groupから外します。',
+        Stack: '現在の差分をDraftに退避してHubを閉じ、予約を解除します。',
+        Discard: '編集中の変更を退避せずに破棄してHubを閉じます。',
+        Preview: '先行変更を維持して復元する場合の差分や競合を表示します。作業ファイルは変更しません。',
+        Apply: '退避した変更を元のClauseのHubに戻します。ファイル単位の変更で元の内容が違う場合は停止します。',
+        Adapt: '先行変更と重ならない退避差分をHubに復元します。競合時は書き込みません。まずPreviewで確認してください。',
+        Edit: '選択した項目の編集画面を開きます。',
+        Delete: '確認後に選択した項目を削除します。',
+      };
+      function showOperationGuide() {
+        popup(
+          '操作と反映先',
+          '<p>Pending は作業待ち、Active は作業中です。Stage で Group に反映した状態が Staged、Merge で Base に取り込んだ状態が Merged です。元フォルダへの書き出しは Export で行います。</p>' +
+            items(Object.entries(operationHelp), ([name, explanation]) =>
+              '<article><h3>' + esc(name) + '</h3><p>' + esc(explanation) + '</p></article>',
+            ),
+        );
+      }
+      function explainOperation(label, control, disabled, disabledReason = '') {
+        let reason = '';
+        if (disabled) {
+          if (state.read_only) reason = '閲覧専用です。';
+          else if (disabledReason) reason = disabledReason;
+          else if (label === 'Merge' || label === 'Stage')
+            reason = '有効な検証チケットがありません。Verifyを実行してください。';
+          else if (label === 'Activate')
+            reason = '上に表示された予約の競合や未完了の前提条件を解消してください。';
+          else reason = '対象のClauseをActivateしてください。';
+        }
+        return (
+          '<div class="operation-row">' +
+          control +
+          '<button type="button" class="operation-info" aria-label="' +
+          esc(label) +
+          ' の説明" data-hint-reason="' +
+          esc(reason) +
+          '" data-hint-body="' +
+          esc(operationHelp[label]) +
+          '">?</button></div>'
+        );
+      }
+      function btn(label, fn, variant = 'ghost', disabled = false, tip = label, disabledReason = '') {
         const [pre, txt, suf] = splitIcon(label);
         const hint = txt === 'Delete' && tip.startsWith('yhub clause delete ') ? 'Clause 自体を削除する' : actionHints.get(txt);
         const tooltip = hint && tip !== label ? hint + '\n' + tip : hint || tip;
-        return (
+        const control =
           '<button type="button" class="yh-btn ' +
           variant +
           '" title="' +
@@ -1271,8 +1529,9 @@
           esc(txt) +
           '</span><i class="b-ico" aria-hidden="true">' +
           esc(suf) +
-          '</i></button>'
-        );
+          '</i></button>';
+        if (!Object.hasOwn(operationHelp, label)) return control;
+        return explainOperation(label, control, disabled, disabledReason);
       }
       function iconBtn(glyph, fn, tip, disabled = false) {
         return (
@@ -1292,8 +1551,8 @@
         ['差分', 'Diff'], ['作成・編集', 'Editor'], ['秘匿・検査', 'Settings'],
         ['退避差分', 'Drafts'], ['履歴・占有', 'History'],
         ['上下比較', 'Unified'], ['左右比較', 'Split'], ['元コード', 'Source'], ['ファイル構成', 'Files'],
-        ['全件', 'All'], ['作業中', 'Active'], ['待機中', 'Stack'],
-        ['統合済', 'Integrated'], ['取込済', 'Merged'], ['ダーク', 'Dark'], ['ライト', 'Light'],
+        ['全件', 'All'], ['作業中', 'Active'], ['待機中', 'Pending'],
+        ['統合済', 'Staged'], ['取込済', 'Merged'], ['ダーク', 'Dark'], ['ライト', 'Light'],
       ]);
       function tabBtn(label, fn, active = false) {
         return (
@@ -1345,34 +1604,93 @@
         esc(v) +
         '</span></div>';
 
+      // 取り込み済みの版番号は状態タグや操作ボタンとは別の履歴情報として表示する。
+      function revisionLabel(revision) {
+        return '<small class="revision-label" title="Baseに取り込んだ版番号">Base Revision #' +
+          esc(revision) + '</small>';
+      }
       function clauseStateBadge(clause) {
-        if (clause.status === 'integrated') return badge('統合済', 'accent');
-        if (clause.status === 'merged') return badge('rev ' + clause.revision, 'ok', '取り込み済 rev ' + clause.revision);
+        if (clause.status === 'integrated') return badge('Staged', 'accent', 'Groupに反映済み。Baseへの取り込み待ち');
+        if (clause.status === 'merged') return badge('Merged', 'ok', 'Base Revision #' + clause.revision + ' に取り込み済み');
         if (clause.status === 'active')
-          return badge(clause.verified ? '検証済' : '作業中', clause.verified ? 'ok' : 'accent');
-        return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
+          return badge(
+            clause.verified ? 'Verified' : 'Active',
+            clause.verified ? 'ok' : 'accent',
+            clause.verified ? '検証済' : '作業中',
+          );
+        return badge(
+          clause.blockers?.length ? 'Blocked' : 'Pending',
+          clause.blockers?.length ? 'warn' : 'muted',
+          clause.blockers?.length ? '競合・前提待ち' : '待機中',
+        );
       }
       function clauseRow(clause, isSelected) {
         return (
           '<div class="yh-list-row ' +
           (isSelected ? 'selected' : '') +
           '" role="button" tabindex="0" title="' +
-          esc(clause.id + ' ' + clause.title) +
+          esc('[' + clause.id + '] ' + clause.title) +
           '" data-action="' +
           (handlers.push(() => select(clause.id)) - 1) +
           '">' +
           clauseStateBadge(clause) +
           '<span class="yh-ell">' +
-          esc(clause.title) +
+          esc('[' + clause.id + '] ' + clause.title) +
           '</span></div>'
         );
       }
+
+      function activeHintLayer(target) {
+        const dlg = target?.closest('dialog[open]');
+        return dlg ? dlg.querySelector('.yh-hint') : $('#yh-hint');
+      }
+      function hideHints() {
+        document.querySelectorAll('.yh-hint').forEach((el) => {
+          el.hidden = true;
+        });
+      }
+      function showHint(trigger) {
+        hideHints();
+        const tip = activeHintLayer(trigger);
+        if (!tip) return;
+        const reason = trigger.dataset.hintReason || '';
+        const body = trigger.dataset.hintBody || '';
+        tip.innerHTML = (reason ? '<strong>' + esc(reason) + '</strong><br>' : '') + esc(body);
+        tip.hidden = false;
+        const rowRect = (trigger.closest('.operation-row') || trigger).getBoundingClientRect();
+        const tipRect = tip.getBoundingClientRect();
+        const left = Math.max(8, Math.min(rowRect.left, window.innerWidth - tipRect.width - 8));
+        const below = rowRect.bottom + 5;
+        const top =
+          below + tipRect.height + 8 <= window.innerHeight || rowRect.top < tipRect.height + 12
+            ? below
+            : rowRect.top - tipRect.height - 5;
+        tip.style.left = Math.round(left) + 'px';
+        tip.style.top = Math.round(top) + 'px';
+      }
+      document.addEventListener('pointerover', (e) => {
+        const info = e.target.closest('.operation-info');
+        if (info) showHint(info);
+      });
+      document.addEventListener('pointerout', (e) => {
+        const info = e.target.closest('.operation-info');
+        if (info && !info.contains(e.relatedTarget) && document.activeElement !== info) hideHints();
+      });
+      document.addEventListener('focusin', (e) => {
+        const info = e.target.closest('.operation-info');
+        if (info) showHint(info);
+      });
+      document.addEventListener('focusout', (e) => {
+        if (e.target.closest('.operation-info')) hideHints();
+      });
+      window.addEventListener('scroll', hideHints, true);
 
       document.onclick = (e) => {
         const el = e.target.closest('[data-action]');
         if (el && !el.disabled) handlers[el.dataset.action]();
       };
       document.onkeydown = (e) => {
+        if (e.key === 'Escape') hideHints();
         if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.yh-list-row[data-action]')) {
           e.preventDefault();
           handlers[e.target.dataset.action]();
@@ -1425,16 +1743,51 @@
           '</code></div>'
         );
       }
+      // 変更に隣接する3行を残す。先頭・末尾には片側だけ、変更の間には両側に残す。
+      function renderContext(lines, start, end, split) {
+        const margin = 3;
+        const firstHidden = start === 0 ? start : Math.min(start + margin, end);
+        const afterHidden = end === lines.length ? end : Math.max(end - margin, start);
+        const rows = (from, to) =>
+          lines
+            .slice(from, to)
+            .map((line) => diffLine(line).repeat(split ? 2 : 1))
+            .join('');
+        if (afterHidden <= firstHidden) return rows(start, end);
+
+        // 長い未変更区間の行は、初めて開いたときだけ生成する。
+        const regionId = 'context-' + handlers.length;
+        const action =
+          handlers.push(() => {
+            const region = document.getElementById(regionId);
+            if (region && !region.hasChildNodes()) region.innerHTML = rows(firstHidden, afterHidden);
+          }) - 1;
+        return (
+          rows(start, firstHidden) +
+          '<details class="yh-context-fold"><summary data-action="' +
+          action +
+          '">未変更の ' +
+          (afterHidden - firstHidden) +
+          ' 行</summary><div id="' +
+          regionId +
+          '" class="' +
+          (split ? 'yh-diff-split' : 'unified') +
+          '"></div></details>' +
+          rows(afterHidden, end)
+        );
+      }
       function renderDiffs(files, split = false, groupReviewMode = false) {
         return files
           .map((d) => {
             let html = split
-              ? '<div class="yh-split-colhdr">変更前 (Base)</div><div class="yh-split-colhdr">変更後 (Hub)</div>'
+              ? '<div class="yh-split-colhdr" title="変更前">Base</div><div class="yh-split-colhdr" title="変更後">Hub</div>'
               : '';
             let i = 0;
             while (i < d.lines.length) {
               if (d.lines[i].tag === 'context') {
-                html += diffLine(d.lines[i++]).repeat(split ? 2 : 1);
+                const start = i;
+                while (i < d.lines.length && d.lines[i].tag === 'context') i++;
+                html += renderContext(d.lines, start, i, split);
                 continue;
               }
               const del = [],
@@ -1451,11 +1804,26 @@
                   del.map((l, j) => diffLine(l, add[j])).join('') +
                   add.map((l, j) => diffLine(l, del[j])).join('');
             }
+            // ファイル内の最大行番号に余白1桁を加え、旧・新の本文開始位置を揃える。
+            const maxLine = d.lines.reduce(
+              (largest, line) => Math.max(largest, line.old_ln ?? 0, line.new_ln ?? 0),
+              0,
+            );
+            const lineWidth = Math.max(4, String(maxLine).length + 1);
+            const statusMeta = {
+              modified: ['Modified', '変更'],
+              added: ['Added', '新規'],
+              deleted: ['Deleted', '削除'],
+              binary: ['Binary', 'バイナリ'],
+            }[d.status];
             return (
-              '<div class="yh-diff-box"><div class="yh-diff-hdr">' +
+              '<div class="yh-diff-box" style="--line-width:' +
+              lineWidth +
+              'ch"><div class="yh-diff-hdr">' +
               badge(
-                { modified: '変更', added: '新規', deleted: '削除', binary: 'バイナリ' }[d.status],
+                statusMeta[0],
                 d.status === 'added' ? 'ok' : d.status === 'deleted' ? 'ng' : 'info',
+                statusMeta[1],
               ) +
               '<strong>' +
               esc(d.file) +
@@ -1477,8 +1845,66 @@
       const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history'];
       const viewNames = ['unified', 'split', 'context', 'files'];
       let loadSequence = 0;
+      const pendingDetails = new Set();
       let collapsedGroups = new Set();
       let reviewGroupId = null;
+
+      async function ensureDetail({ clauseId, groupId, allDrafts } = {}) {
+        if (demo || !db) return;
+        const targetDb = db;
+        const clauseObj = clauseId && targetDb.clauses.find((c) => c.id === clauseId);
+        const savedDraft =
+          clauseObj?.status === 'stack' && targetDb.drafts.find((d) => d.clause_id === clauseId);
+        const needClause =
+          !!clauseObj &&
+          (clauseObj.detail_loaded === false || (savedDraft && savedDraft.detail_loaded === false));
+        const needGroup = !!groupId && targetDb.groups?.[groupId]?.detail_loaded === false;
+        const needDrafts = !!allDrafts && targetDb.drafts.some((d) => d.detail_loaded === false);
+        if (!needClause && !needGroup && !needDrafts) return;
+        const reqKey =
+          targetDb.home +
+          '|' +
+          (needClause ? clauseId : '') +
+          '|' +
+          (needGroup ? groupId : '') +
+          '|' +
+          (needDrafts ? 'drafts' : '');
+        if (pendingDetails.has(reqKey)) return;
+        pendingDetails.add(reqKey);
+        try {
+          const qs = new URLSearchParams({ home: targetDb.home });
+          if (needClause) qs.set('clause', clauseId);
+          if (needGroup) qs.set('group', groupId);
+          if (needDrafts) qs.set('drafts', '1');
+          const r = await fetch('/api/detail?' + qs.toString());
+          const data = await r.json();
+          if (!r.ok || !data.ok) throw Error(data.error || '詳細の取得に失敗しました');
+          if (db !== targetDb) return;
+          if (data.clause) {
+            const idx = targetDb.clauses.findIndex((c) => c.id === data.clause.id);
+            if (idx >= 0) targetDb.clauses[idx] = data.clause;
+          }
+          if (data.draft) {
+            const dIdx = targetDb.drafts.findIndex((d) => d.id === data.draft.id);
+            if (dIdx >= 0) targetDb.drafts[dIdx] = data.draft;
+          }
+          if (data.group && targetDb.groups?.[groupId]) {
+            Object.assign(targetDb.groups[groupId], data.group);
+          }
+          if (data.drafts) {
+            targetDb.drafts = data.drafts;
+          }
+          if (needGroup && reviewGroupId === groupId && $('dialog').open) {
+            groupReview(groupId, targetDb.groups[groupId], 'replace');
+          } else {
+            render('replace');
+          }
+        } catch (err) {
+          if (db === targetDb) notice(err.message);
+        } finally {
+          pendingDetails.delete(reqKey);
+        }
+      }
 
       function syncAddress(mode = 'replace') {
         if (!db) return;
@@ -1493,6 +1919,10 @@
         for (const side of ['left', 'right']) {
           if (requestedWidths[side] !== null) params.set(side, requestedWidths[side]);
         }
+        const expanded = Object.keys(db.groups || {}).filter(
+          (id) => db.groups[id].merged && !collapsedGroups.has(id),
+        );
+        if (expanded.length) params.set('expanded', expanded.sort().join(','));
         if (collapsedGroups.size) params.set('collapsed', [...collapsedGroups].sort().join(','));
         if (reviewGroupId) params.set('group', reviewGroupId);
         const fragment = '#' + params.toString();
@@ -1510,6 +1940,11 @@
         }
         const groupIds = new Set(Object.keys(db?.groups || {}));
         collapsedGroups = new Set((params.get('collapsed') || '').split(',').filter((key) => groupIds.has(key)));
+        // 初回は取り込み済みのグループを閉じる。ユーザーが開いたものはURLから復元する。
+        const expanded = new Set((params.get('expanded') || '').split(','));
+        for (const id of groupIds) {
+          if (db.groups[id].merged && !expanded.has(id)) collapsedGroups.add(id);
+        }
         reviewGroupId = groupIds.has(params.get('group')) ? params.get('group') : null;
         const requestedClause = params.get('clause');
         current = db?.clauses.find((clause) => clause.id === requestedClause)?.id ??
@@ -1539,10 +1974,10 @@
         prefill = s;
         go(1, existing ? 'yhub clause update ' + current : 'yhub clause create ...');
       };
-      // ID は URL と操作に使い、参照先が見つからない場合のみ表示に使う。
+      // 同名の候補を区別できるよう、参照先のIDをタイトルの前に表示する。
       function referenceTitle(identifier, isGroup = false) {
         const record = isGroup ? db.groups?.[identifier] : db.clauses.find((clause) => clause.id === identifier);
-        return '<span title="' + esc(identifier) + '">' + esc(record?.title || identifier) + '</span>';
+        return '<span title="' + esc(identifier) + '">' + esc('[' + identifier + ']' + (record?.title ? ' ' + record.title : '')) + '</span>';
       }
       // 待機理由の参照部分だけを置き換え、パスやエラー本文は変更しない。
       function blockerLabel(message) {
@@ -1576,11 +2011,20 @@
         db.clauses.find((c) => c.status === 'active' && c.scopes.some((t) => conflicts(t, s)));
 
       function statusBadges(clause) {
-        if (clause.status === 'integrated') return badge('Group 統合済', 'accent');
-        if (clause.status === 'merged') return badge('取込済', 'ok') + badge('rev ' + clause.revision, 'muted');
+        if (clause.status === 'integrated') return badge('Staged', 'accent', 'Groupに反映済み。Baseへの取り込み待ち');
+        if (clause.status === 'merged')
+          return badge('Merged', 'ok', '取り込み済') + revisionLabel(clause.revision);
         if (clause.status === 'active')
-          return badge(clause.verified ? '検証済' : '作業中', clause.verified ? 'ok' : 'accent');
-        return badge(clause.blockers?.length ? '競合待ち' : '待機中', clause.blockers?.length ? 'warn' : 'muted');
+          return badge(
+            clause.verified ? 'Verified' : 'Active',
+            clause.verified ? 'ok' : 'accent',
+            clause.verified ? '検証済' : '作業中',
+          );
+        return badge(
+          clause.blockers?.length ? 'Blocked' : 'Pending',
+          clause.blockers?.length ? 'warn' : 'muted',
+          clause.blockers?.length ? '競合・前提待ち' : '待機中',
+        );
       }
 
       function review(clause) {
@@ -1593,13 +2037,15 @@
           stack = clause.status === 'stack';
         // 前提待ちの作業はHubを作らず、最新の退避差分だけを表示する。
         const savedDraft = stack && db.drafts.find((draft) => draft.clause_id === clause.id);
+        const loadingClause = !demo && clause.detail_loaded === false;
+        const loadingDraft = !demo && savedDraft && savedDraft.detail_loaded === false;
         const reviewDiffs = savedDraft ? savedDraft.diffs : clause.diffs;
         let html =
           '<div class="bar" style="margin-bottom:6px">' +
           statusBadges(clause) +
           items(clause.scopes, (scope) => '<code class="yh-scope">' + esc(scope) + '</code>') +
           '</div><h2 title="' + esc(clause.id) + '">' +
-          esc(clause.title) +
+          esc('[' + clause.id + '] ' + clause.title) +
           '</h2><article>';
         if (stack) {
           html +=
@@ -1607,21 +2053,21 @@
             esc(clause.id) +
             '/ を作成します）</span><span class="grow"></span>' +
             (savedDraft
-              ? badge('退避差分', 'accent', savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+              ? badge('Draft', 'accent', '退避差分 ' + savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
               : '') +
             '</div>';
         } else {
           html +=
             '<div class="bar"><b>比較: ' +
             (clause.group ? 'Group ' + referenceTitle(clause.group, true) + (active
-              ? ' r' + clause.group_start + ' → 作業中 Hub'
-              : ' r' + (clause.group_step - 1) + ' → r' + clause.group_step)
-              : active ? 'Base (rev ' + clause.start_revision + ') → 作業中 Hub (hubs/' + clause.id + '/)'
-              : 'Base (rev ' + (clause.revision - 1) + ' → rev ' + clause.revision + ' 取り込み済差分)') +
-            '</b><span class="grow"></span><span>' +
-            clause.diffs.length +
-            ' ファイル</span>' +
-            counts(clause.diffs) +
+              ? ' 作業版 #' + clause.group_start + ' → 作業中 Hub'
+              : ' 作業版 #' + (clause.group_step - 1) + ' → 作業版 #' + clause.group_step)
+              : active ? 'Base (Revision #' + clause.start_revision + ') → 作業中 Hub (hubs/' + clause.id + '/)'
+              : 'Base (Revision #' + (clause.revision - 1) + ' → Revision #' + clause.revision + ' 取り込み済差分)') +
+            '</b><span class="grow"></span>' +
+            (loadingClause
+              ? '<span class="muted">読込中…</span>'
+              : '<span>' + clause.diffs.length + ' ファイル</span>' + counts(clause.diffs)) +
             '</div>';
         }
         html +=
@@ -1639,12 +2085,16 @@
           ) +
           '</div>';
         if (clause.error) html += '<p class="ng">' + esc(clause.error) + '</p>';
-        if (sub < 2)
+        if (sub < 2) {
+          if ((stack && loadingDraft) || (!stack && loadingClause))
+            return html + '<p class="muted">差分を読み込み中…</p>';
           return (
             html +
             (renderDiffs(reviewDiffs, sub === 1) ||
               (!stack && !clause.error ? '<p class="muted">変更はありません。</p>' : ''))
           );
+        }
+        if (loadingClause) return html + '<p class="muted">読み込み中…</p>';
         if (sub === 2)
           return (
             html +
@@ -1676,10 +2126,10 @@
                   : '<small>スコープ外・変更不可</small>') +
               '</td><td>' +
               (workFile.role === 'hidden'
-                ? badge('秘匿中', 'warn')
+                ? badge('Hidden', 'warn', '秘匿中')
                 : workFile.role === 'editable'
-                  ? badge('編集対象', 'accent')
-                  : badge('参照のみ', 'muted')) +
+                  ? badge('Editable', 'accent', '編集対象')
+                  : badge('Readonly', 'muted', '参照のみ')) +
               '</td></tr>',
           ) +
           '</tbody></table>'
@@ -1730,9 +2180,11 @@
           if (k === 'depends' && db?.clauses?.length) {
             const cands = db.clauses.filter((x) => x.id !== excludeId);
             return cands.length
-              ? '<div class="field-lbl">' +
-                  labels[k] +
-                  '<div>' +
+              ? '<div class="field-lbl dependency-picker">' +
+                  '<label>' + labels[k] +
+                  '<input class="yh-input" type="search" placeholder="ID・タイトルで検索" data-dependency-search></label>' +
+                  '<output aria-live="polite">全 ' + cands.length + ' 件</output>' +
+                  '<div class="dependency-list">' +
                   items(
                     cands,
                     (x) =>
@@ -1751,7 +2203,7 @@
             return (
               '<div class="field-lbl">' +
               labels[k] +
-              '<div>' +
+              '<div class="check-list">' +
               items(
                 db.checks,
                 (x) =>
@@ -1760,7 +2212,7 @@
                   '" ' +
                   ((value || []).includes(x.id) ? 'checked' : '') +
                   '><span>' +
-                  esc(x.id + ' (' + x.command.join(' ') + ')') +
+                  esc('[' + x.id + '] ' + x.command.join(' ')) +
                   '</span></label>',
               ) +
               '</div></div>'
@@ -1832,11 +2284,35 @@
           '><i class="b-ico" aria-hidden="true">✓</i><span class="b-txt">Save</span><i class="b-ico" aria-hidden="true"></i></button></div></form>'
         );
       }
+      // 検索は表示だけを切り替える。非表示のチェックもフォーム送信時に保持する。
+      document.addEventListener('input', (event) => {
+        const picker = event.target.closest('.dependency-picker')
+        if (!picker) return
+        const search = picker.querySelector('[data-dependency-search]')
+        const terms = search.value.trim().toLowerCase().split(/\s+/)
+        const list = picker.querySelector('.dependency-list')
+        let matches = 0
+        let selectedCount = 0
+        for (const choice of list.children) {
+          const checkbox = choice.querySelector('input')
+          const text = (checkbox.value + ' ' + choice.textContent).toLowerCase()
+          choice.hidden = !terms.every((term) => text.includes(term))
+          if (!choice.hidden) matches++
+          if (checkbox.checked) selectedCount++
+        }
+        picker.querySelector('output').textContent =
+          '選択中 ' + selectedCount + ' 件　' + (matches ? '表示 ' + matches + ' 件' : '該当なし')
+        if (event.target === search) list.scrollTop = 0
+      })
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.target.matches('[data-dependency-search]')) event.preventDefault()
+      })
       document.onsubmit = (e) => {
         e.preventDefault();
         handlers[e.target.dataset.submit](e.target);
       };
       function popup(title, html) {
+        hideHints();
         const d = $('dialog');
         d.innerHTML =
           '<div class="pane-head"><span class="pane-head-title">' +
@@ -1845,10 +2321,10 @@
           iconBtn('✕', () => d.close(), '閉じる') +
           '</div><div class="dlg-body">' +
           html +
-          '</div>';
+          '</div><div class="yh-hint" role="tooltip" hidden></div>';
         d.showModal();
       }
-      function change(label, name, args, variant = 'ghost', disabled = false, cmdText = '') {
+      function change(label, name, args, variant = 'ghost', disabled = false, cmdText = '', disabledReason = '') {
         return btn(
           label,
           () => {
@@ -1860,6 +2336,7 @@
           variant,
           state.read_only || disabled,
           cmdText || label,
+          disabledReason,
         );
       }
       function allCandidateScopes() {
@@ -1867,39 +2344,92 @@
         for (const p of db.files) {
           const kind = p.endsWith('.md') || p.startsWith('docs/') ? 'doc:' : 'file:';
           list.push(kind + p);
+          if (p.startsWith('tests/')) list.push('test:' + p);
           for (const fn of db.functions[p] || []) list.push(fn);
         }
         return list;
       }
-      function appendScopeChip(s) {
-        const ta = document.querySelector('form textarea[name="scopes"]');
-        if (!ta) return;
-        const cur = ta.value
-          .split(/\r?\n/)
-          .map((x) => x.trim())
-          .filter(Boolean);
-        if (!cur.includes(s)) cur.push(s);
-        ta.value = cur.join('\n');
+      // 予約欄を選択内容の基準にする。検索で候補を隠しても送信する値は変えない。
+      function bindScopePicker(picker) {
+        const field = picker.nextElementSibling.querySelector('textarea[name="scopes"]');
+        const search = picker.querySelector('input[type="search"]');
+        const kind = picker.querySelector('select');
+        const selectedOnly = picker.querySelector('[data-selected-only]');
+        const list = picker.querySelector('.scope-list');
+        const candidates = new Set(allCandidateScopes());
+        const readScopes = () =>
+          new Set(
+            field.value
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter(Boolean),
+          );
+
+        function refreshScopes() {
+          const selected = readScopes();
+          const terms = search.value.trim().toLowerCase().split(/\s+/);
+          const visible = [...new Set([...candidates, ...selected])].filter((scope) => {
+            if (selectedOnly.checked && !selected.has(scope)) return false;
+            const text = scope.toLowerCase();
+            return text.startsWith(kind.value) && terms.every((term) => text.includes(term));
+          });
+          picker.querySelector('output').textContent =
+            '選択中 ' + selected.size + ' 件　表示 ' + visible.length + ' 件';
+          const focused = list.contains(document.activeElement) ? document.activeElement.value : null;
+          list.innerHTML =
+            visible
+              .map(
+                (scope) =>
+                  '<label class="yh-check"><input type="checkbox" value="' +
+                  esc(scope) +
+                  '"' +
+                  (selected.has(scope) ? ' checked' : '') +
+                  '><span>' +
+                  esc(scope) +
+                  '</span></label>',
+              )
+              .join('') || '<small>該当するスコープはありません</small>';
+          if (focused !== null) {
+            const next = [...list.querySelectorAll('input')].find((input) => input.value === focused);
+            const focusTarget = next || selectedOnly;
+            focusTarget.focus({ preventScroll: true });
+          }
+        }
+
+        list.onchange = (event) => {
+          const selected = readScopes();
+          const input = event.target;
+          if (input.checked) selected.add(input.value);
+          else selected.delete(input.value);
+          field.value = [...selected].join('\n');
+          refreshScopes();
+        };
+        search.oninput =
+          kind.onchange =
+          selectedOnly.onchange =
+            () => {
+              refreshScopes();
+              list.scrollTop = 0;
+            };
+        field.oninput = refreshScopes;
+        refreshScopes();
       }
       function editor(c) {
         const old = editing && c;
-        const chips = allCandidateScopes();
         return (
           '<div class="row"><h2>' +
           (old ? 'Clause 編集 · ' + c.id : 'Clause 作成') +
           '</h2>' +
           (c ? btn(old ? '＋ Create' : '✎ Edit', () => edit(!old), 'soft') : '') +
-          '</div><div style="margin:6px 0"><small>クリックで予約スコープへ追加: </small><div class="bar" style="margin-top:4px">' +
-          items(
-            chips,
-            (s) =>
-              '<code class="yh-scope scope-pick" data-action="' +
-              (handlers.push(() => appendScopeChip(s)) - 1) +
-              '">＋ ' +
-              esc(s) +
-              '</code>',
-          ) +
-          '</div></div>' +
+          '</div><div class="scope-picker">' +
+          '<label class="field-lbl">スコープを検索<input type="search" class="yh-input" placeholder="ファイル名・関数名（空白で絞り込み）"></label>' +
+          '<label class="field-lbl">種類<select><option value="">すべての種類</option>' +
+          '<option value="file:">ファイル</option><option value="fn:">関数</option>' +
+          '<option value="doc:">文書</option><option value="test:">テスト</option>' +
+          '<option value="comment:">コメント</option></select></label>' +
+          '<div><label class="yh-check"><input type="checkbox" data-selected-only><span>選択中のみ表示</span></label></div>' +
+          '<output aria-live="polite"></output>' +
+          '<div class="scope-list" role="group" aria-label="予約スコープ候補（複数選択可）"></div></div>' +
           form(
             old ? 'clause_update' : 'clause_create',
             'title scopes depends criteria criteria_checks',
@@ -1928,10 +2458,10 @@
               '<article><div class="row"><span class="bar"><b>' +
               esc(h.key) +
               '</b>' +
-              badge(h.hidden ? '秘匿中' : '表示中', h.hidden ? 'warn' : 'ok') +
+              badge(h.hidden ? 'Hidden' : 'Visible', h.hidden ? 'warn' : 'ok', h.hidden ? '秘匿中' : '表示中') +
               '</span>' +
               toggleSwitch(
-                h.key + ': ' + (h.hidden ? '秘匿中' : '表示中'),
+                h.key + ': ' + (h.hidden ? 'Hidden' : 'Visible'),
                 h.hidden,
                 () => {
                   cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
@@ -1980,25 +2510,35 @@
           (c?.status === 'active' ? form('draft_create', 'note', {}, { clause_id: c.id }) : '') +
           (items(
             db.drafts,
-            (d) =>
-              '<article><div class="bar" style="margin-bottom:8px">' +
-              referenceTitle(d.clause_id) +
-              '<span class="grow">' +
-              esc(d.note || '(メモなし)') +
-              '</span>' +
-              btn('✎ Note', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id }))) +
-              change(
-                '✓ Apply',
-                'draft_apply',
-                { clause_id: d.clause_id, draft_id: d.id },
-                'solid',
-                !db.clauses.some((x) => x.id === d.clause_id && x.status === 'active'),
-                'yhub draft apply ' + d.clause_id + ' ' + d.id,
-              ) +
-              change('✕ Delete', 'draft_delete', { id: d.id }, 'danger', false, 'yhub draft delete ' + d.id) +
-              '</div>' +
-              renderDiffs(d.diffs) +
-              '</article>',
+            (d) => {
+              const inactive = !db.clauses.some((clause) => clause.id === d.clause_id && clause.status === 'active');
+              return (
+                '<article><div class="bar" style="margin-bottom:8px">' +
+                referenceTitle(d.clause_id) +
+                '<span class="grow">' +
+                esc(d.note || '(メモなし)') +
+                '</span>' +
+                btn('Edit', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id })), 'ghost', state.read_only) +
+                items(['Preview', 'Apply', 'Adapt'], (operation) => {
+                  const action = 'draft_' + operation.toLowerCase();
+                  const options = operation === 'Preview' ? ' --adapt --dry-run' : operation === 'Adapt' ? ' --adapt' : '';
+                  return change(
+                    operation,
+                    action,
+                    { clause_id: d.clause_id, draft_id: d.id },
+                    operation === 'Apply' ? 'solid' : 'soft',
+                    inactive,
+                    'yhub draft apply ' + d.clause_id + ' ' + d.id + options,
+                  );
+                }) +
+                change('Delete', 'draft_delete', { id: d.id }, 'danger', false, 'yhub draft delete ' + d.id) +
+                '</div>' +
+                (!demo && d.detail_loaded === false
+                  ? '<p class="muted">差分を読み込み中…</p>'
+                  : renderDiffs(d.diffs)) +
+                '</article>'
+              );
+            },
           ) || '<p class="muted">退避差分はありません。</p>')
         );
       }
@@ -2009,7 +2549,7 @@
             [...db.history].reverse(),
             (h) =>
               '<tr><td>' +
-              badge('rev ' + h.revision, 'accent') +
+              revisionLabel(h.revision) +
               '</td><td>' +
               esc(h.title) +
               '</td><td><code>' +
@@ -2034,10 +2574,10 @@
                     : '<small>予約可能</small>') +
                 '</td><td>' +
                 (h
-                  ? badge('秘匿中', 'warn')
+                  ? badge('Hidden', 'warn', '秘匿中')
                   : o
-                    ? badge('専有中', 'accent')
-                    : badge('空き', 'ok')) +
+                    ? badge('Active', 'accent', '専有中')
+                    : badge('Free', 'ok', '空き')) +
                 '</td><td>' +
                 (h
                   ? toggleHideBtn([h.key], false)
@@ -2084,18 +2624,41 @@
         );
       }
       // 所属順を保ったまま絞り込み、空のGroupも編集できるようにする。
+      // 統合件数は絞り込み後の表示件数ではなく、Group全体の進捗を示す。
+      function groupStatus(group) {
+        if (group.merged) return badge('Merged', 'ok', 'Baseに取り込み済み') + revisionLabel(group.merged);
+        if (group.closed) return badge('Closed', 'muted', '保留中');
+        const total = group.members.length;
+        const done = group.steps;
+        const active = group.members.some((id) => db.clauses.some((clause) =>
+          clause.id === id && clause.status === 'active'));
+        const stateTag = total && done === total
+          ? badge('Staged', 'accent', '全件がGroupに反映済み。Base取り込み待ち')
+          : active || done ? badge('Active', 'accent', '作業中') : badge('Pending', 'muted', '作業待ち');
+        return stateTag +
+          '<progress aria-label="Groupへの反映件数" max="' + Math.max(total, 1) +
+          '" value="' + done + '"></progress><small>' + done + '/' + total + ' Staged</small>';
+      }
       function groupRows(rows, currentClause) {
         const row = (clause) => clauseRow(clause, clause === currentClause);
-        if (demo) return items(rows, row);
-        const groups = Object.entries(db.groups || {});
+        if (demo && !db.groups) return items(rows, row);
+        // フィルター適用後のClauseだけで所属を判定し、空のGroupはAllにだけ残す。
+        const visibleById = new Map(rows.map((clause) => [clause.id, clause]));
+        const ungrouped = rows.filter((clause) => !clause.group);
+        const groups = Object.entries(db.groups || {}).filter(([, group]) =>
+          clauseFilter === 'all' || group.members.some((id) => visibleById.has(id)),
+        );
         const controls = btn('＋ Group', () => popup('Group 作成', form('group_create', 'title body')), 'soft', state.read_only);
+        if (!groups.length && !ungrouped.length) {
+          return controls + '<p class="muted">該当するClauseはありません。</p>';
+        }
         return controls + items(groups, ([id, group]) => {
-          const members = group.members.map((key) => rows.find((clause) => clause.id === key)).filter(Boolean);
-          return '<details data-group="' + esc(id) + '"' + (collapsedGroups.has(id) ? '' : ' open') + '><summary style="padding:10px 0;cursor:pointer">' +
-            referenceTitle(id, true) + '　' + badge(group.closed ? '終了' : group.merged ? 'rev ' + group.merged : group.steps + '/' + group.members.length) +
+          const members = group.members.map((key) => visibleById.get(key)).filter(Boolean);
+          return '<details data-group="' + esc(id) + '"' + (collapsedGroups.has(id) ? '' : ' open') + '><summary class="group-summary">' +
+            referenceTitle(id, true) + '<span class="group-state">' + groupStatus(group) + '</span>' +
             '</summary>' + btn('Review', () => groupReview(id, group), 'soft', false, 'Group ' + id) +
             items(members, row) + '</details>';
-        }) + (groups.length ? '<p>未所属</p>' : '') + items(rows.filter((clause) => !clause.group), row);
+        }) + (groups.length && ungrouped.length ? '<p class="muted" title="未所属">Ungrouped</p>' : '') + items(ungrouped, row);
       }
 
       $('dialog').addEventListener('close', () => {
@@ -2105,55 +2668,121 @@
         }
       });
 
-      function groupReview(id, group) {
+      function groupReview(id, group, historyMode = 'push') {
         reviewGroupId = id;
-        syncAddress('push');
+        syncAddress(historyMode);
         const available = db.clauses.filter((clause) => !clause.group && clause.status === 'stack');
         // 操作名と対象を分け、同名の Clause もホバー時の ID で識別できるようにする。
-        const add = items(available, (clause) =>
-          '<div class="bar">' + change('Attach', 'group_add', {id, clauses: [clause.id]}) +
-          referenceTitle(clause.id) + '</div>',
-        );
-        popup(group.title, '<p>' + esc(group.description) + '</p>' +
-          items(group.comments, (comment) => '<p>' + esc(comment.body) + '</p>') +
-          btn('＋ Comment', () => popup('Group コメント', form('group_comment', 'body', {}, {id})), 'soft', state.read_only) +
-          '<p>前提 ' + (group.depends.map((identifier) => referenceTitle(identifier, true)).join(', ') || 'なし') + '</p>' +
-          (group.closed ? change('Reopen', 'group_reopen', {id}) : group.merged ? badge('rev ' + group.merged) :
+        const add = items(
+          available,
+          (clause) =>
             '<div class="bar">' +
-            (group.stale ? change('Rebase', 'group_rebase', {id}) :
-              change('Verify', 'group_verify', {id}, 'soft', !group.steps || group.steps !== group.members.length)) +
-            btn('Merge', () => {
-              if (confirm(group.title + ' を Base に取り込みますか？')) act('group_merge', {id, accept:group.verified});
-            }, 'solid', state.read_only || !group.verified || group.stale) +
-            change('Close', 'group_close', {id}) +
-            btn('＋ Clause', () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, {group:id})), 'ghost', state.read_only) +
-            '</div>' + (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
-          '<p>統合差分　' + group.steps + ' / ' + group.members.length + '</p>' +
-          renderDiffs(group.diffs, sub === 1, true) + (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''));
+            change('Attach', 'group_add', { id, clauses: [clause.id] }) +
+            referenceTitle(clause.id) +
+            '</div>',
+        );
+        const hasActiveMember = group.members.some((memberId) =>
+          db.clauses.some((c) => c.id === memberId && c.status === 'active'),
+        );
+        const loadingGroup = !demo && group.detail_loaded === false;
+        popup(
+          group.title,
+          '<p>' +
+            esc(group.description) +
+            '</p>' +
+            items(group.comments, (comment) => '<p>' + esc(comment.body) + '</p>') +
+            btn('＋ Comment', () => popup('Group コメント', form('group_comment', 'body', {}, { id })), 'soft', state.read_only) +
+            '<p>前提 ' +
+            (group.depends.map((identifier) => referenceTitle(identifier, true)).join(', ') || 'なし') +
+            '</p>' +
+            (group.closed
+              ? '<div class="bar" style="margin-bottom:8px">' + change('Reopen', 'group_reopen', { id }) + '</div>'
+              : group.merged
+                ? '<div class="operation-list">' + groupStatus(group) +
+                  btn('Merge', () => {}, 'danger', true, '取り込み済み', 'このGroupはすでにBaseに取り込み済みです。') +
+                  '</div>'
+                : '<div class="bar" style="margin-bottom:8px">' +
+                  (group.stale
+                    ? change(
+                        'Rebase',
+                        'group_rebase',
+                        { id },
+                        'soft',
+                        hasActiveMember,
+                        'yhub group rebase ' + id,
+                        hasActiveMember ? '稼働中の所属Clauseを先にStackまたはStageしてください。' : '',
+                      )
+                    : change(
+                        'Verify',
+                        'group_verify',
+                        { id },
+                        'soft',
+                        !group.steps || group.steps !== group.members.length,
+                        'yhub group verify ' + id,
+                        'すべての所属ClauseでStageを実行してください。',
+                      )) +
+                  btn(
+                    'Merge',
+                    () => {
+                      if (confirm(group.title + ' を Base に取り込みますか？'))
+                        act('group_merge', { id, accept: group.verified });
+                    },
+                    'danger',
+                    state.read_only || !group.verified || group.stale,
+                    'yhub group merge ' + id + ' --accept ' + (group.verified || '<TICKET>'),
+                    group.stale
+                      ? 'Baseが先行更新されています。先にRebaseを実行してください。'
+                      : '有効な検証チケットがありません。Verifyを実行してください。',
+                  ) +
+                  change(
+                    'Close',
+                    'group_close',
+                    { id },
+                    'ghost',
+                    hasActiveMember,
+                    'yhub group close ' + id,
+                    hasActiveMember ? '稼働中の所属Clauseを先にStackまたはStageしてください。' : '',
+                  ) +
+                  btn(
+                    '＋ Clause',
+                    () => popup('Clause 作成', form('clause_create', 'title scopes depends', {}, { group: id })),
+                    'ghost',
+                    state.read_only,
+                  ) +
+                  '</div>' +
+                  (add ? '<p>待機中のClauseを追加</p>' + add : '')) +
+            '<p>統合差分　' +
+            group.steps +
+            ' / ' +
+            group.members.length +
+            '</p>' +
+            (loadingGroup
+              ? '<p class="muted">統合差分を読み込み中…</p>'
+              : renderDiffs(group.diffs, sub === 1, true)) +
+            (log['group:' + id] ? '<pre>' + esc(log['group:' + id]) + '</pre>' : ''),
+        );
+        if (loadingGroup) ensureDetail({ groupId: id });
       }
 
       function inspector(clause) {
         if (!clause)
-          return '<div class="pane-head"><span class="pane-head-title">操作</span></div><div class="scroll"><small>未選択</small></div>';
+          return '<div class="pane-head"><span class="pane-head-title" title="操作">Actions</span></div><div class="scroll"><small>未選択</small></div>';
         const id = clause.id,
           active = clause.status === 'active';
         return (
-          '<div class="pane-head"><span class="pane-head-title yh-ell" title="' + esc(clause.title + ' · ' + id) + '">操作 · ' +
-          esc(clause.title) +
+          '<div class="pane-head"><span class="pane-head-title yh-ell" title="' + esc(clause.title + ' · ' + id) + '">Actions · ' +
+          esc('[' + clause.id + '] ' + clause.title) +
           '</span>' +
-          badge(
-            active ? (clause.verified ? '検証済' : '作業中') : clause.status === 'stack' ? '待機中' : clause.status === 'integrated' ? '統合済' : 'rev ' + clause.revision,
-            active ? (clause.verified ? 'ok' : 'accent') : clause.status === 'merged' ? 'ok' : 'muted',
-          ) +
+          clauseStateBadge(clause) +
           '</div><div class="scroll">' +
           items(clause.blockers, (blocker) => '<p class="warn">' + blockerLabel(blocker) + '</p>') +
           (clause.pending ? '<p class="warn">Base が先行更新されています</p>' : '') +
           (active
             ? '<p><small>作業先: <code>hubs/' +
               esc(id) +
-              '/</code></small></p><div class="bar" style="margin-bottom:8px">' +
+              '/</code></small></p><div class="operation-list">' +
               change(
-                '✓ Verify',
+                'Verify',
                 'hub_verify',
                 { id },
                 clause.verified ? 'ghost' : 'solid',
@@ -2161,17 +2790,17 @@
                 'yhub hub verify ' + id,
               ) +
               change(
-                // Group への統合だけでは Base は更新されない。
-                clause.group ? 'Integrate ▸' : 'Merge ▸',
+                // Group への統合だけでは Base は更新されない。Base 変更の Merge は色でも区別する。
+                clause.group ? 'Stage' : 'Merge',
                 clause.group ? 'hub_integrate' : 'hub_merge',
                 { id, accept: clause.verified },
-                clause.verified ? 'solid' : 'ghost',
+                clause.group ? (clause.verified ? 'solid' : 'ghost') : 'danger',
                 !clause.verified,
                 'yhub hub ' + (clause.group ? 'integrate ' : 'merge ') + id + ' --accept ' + (clause.verified || '<TICKET>'),
               ) +
               change('Stack', 'hub_stack', { id, discard: false }, 'soft', false, 'yhub hub stack ' + id) +
               btn(
-                '✕ Discard',
+                'Discard',
                 () => {
                   if (confirm('作業中の変更を破棄しますか？')) {
                     cli = 'yhub hub stack ' + id + ' --discard';
@@ -2181,37 +2810,38 @@
                 'danger',
                 state.read_only,
               ) +
-              btn('✎ Edit', () => edit(true), 'ghost') +
+              btn('Edit', () => edit(true), 'ghost') +
               '</div>'
             : clause.status === 'stack'
-              ? '<div class="bar" style="margin-bottom:8px">' +
+              ? '<div class="operation-list">' +
                 change(
-                  'Activate ▸',
+                  'Activate',
                   'hub_activate',
                   { id },
                   'solid',
                   !!clause.blockers.length,
                   'yhub hub create ' + id,
                 ) +
-                btn('✎ Edit', () => edit(true), 'ghost') +
-                (clause.group ? change('Detach', 'group_remove', {id:clause.group, clause_id:id}) : '') +
-                change('✕ Delete', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
+                btn('Edit', () => edit(true), 'ghost') +
+                (clause.group ? change('Detach', 'group_remove', { id: clause.group, clause_id: id }, 'ghost', false, 'yhub group remove ' + clause.group + ' ' + id) : '') +
+                change('Delete', 'clause_delete', { id }, 'danger', false, 'yhub clause delete ' + id) +
                 '</div>'
-              : '<div class="bar" style="margin-bottom:8px">' +
-                (clause.status === 'integrated' ? badge('Group 統合済', 'accent') :
-                  badge('取込済', 'ok') + btn('✎ Edit', () => edit(true), 'ghost')) +
-                '</div>') +
+              : clause.status === 'integrated'
+                ? '<p class="muted">Group に統合済みです（左ペインの Review から検証・取り込みを行います）。</p>'
+                : '<div class="operation-list">' +
+                  btn('Edit', () => edit(true), 'ghost') +
+                  '</div>') +
           (clause.verified
             ? '<p class="ok"><small>チケット: <code>' + esc(clause.verified.slice(0, 16)) + '…</code></small></p>'
             : '') +
           (log[id] ? '<pre>' + esc(log[id]) + '</pre>' : '') +
-          '<article><h3>達成条件</h3>' +
+          '<article><h3 title="達成条件">Criteria</h3>' +
           (items(clause.criteria, (criterion) => '<p>・' + esc(criterion) + '</p>') || '<small>指定なし</small>') +
           '<p style="margin-top:6px"><small>前提: ' +
           (clause.depends.map((identifier) => referenceTitle(identifier)).join(', ') || 'なし') +
           '<br>該当検査: ' +
           esc(clause.matching_checks.join(', ') || 'なし（スコープ検証のみ）') +
-          '</small></p></article><div class="row"><h3>コメント (' +
+          '</small></p></article><div class="row"><h3 title="コメント">Comments (' +
           clause.comments.length +
           ')</h3>' +
           btn(
@@ -2335,6 +2965,7 @@
       }
 
       function render(modeForHistory = 'replace') {
+        hideHints();
         handlers = [];
         db = state.project;
         const selectedClause = db && selected();
@@ -2346,9 +2977,9 @@
         const header =
           '<header><div class="brand"><yh-orochi-logo size="24"></yh-orochi-logo><strong>YamataHub</strong></div>' +
           badge('v' + state.version, 'accent') +
-          (demo ? badge('デモ', 'warn') : '') +
-          (state.read_only ? badge('閲覧専用', 'warn') : '') +
-          '<select id="project" class="yh-ctrl" aria-label="プロジェクト"><option value="">プロジェクト選択</option>' +
+          (demo ? badge('Demo', 'warn', 'デモモード') : '') +
+          (state.read_only ? badge('Read-Only', 'warn', '閲覧専用') : '') +
+          '<select id="project" class="yh-ctrl" aria-label="プロジェクト"><option value="">Select Project</option>' +
           items(
             state.projects,
             (p) =>
@@ -2362,12 +2993,13 @@
           ) +
           '</select>' +
           btn('＋ Init', () => popup('プロジェクト登録', form('init_project', 'source')), 'ghost') +
+          btn('Help', showOperationGuide, 'soft') +
           iconBtn('↻', () => load(db?.home), '再読込') +
           '<span class="grow"></span>' +
           (db
             ? items(db.hides.slice(0, 2), (h) =>
                 toggleSwitch(
-                  h.key + ': ' + (h.hidden ? '秘匿中' : '表示中'),
+                  h.key + ': ' + (h.hidden ? 'Hidden' : 'Visible'),
                   h.hidden,
                   () => {
                     cli = 'yhub ' + (!h.hidden ? 'hide ' : 'unhide ') + h.key;
@@ -2444,7 +3076,7 @@
               '</div></div><div class="scroll">' +
               (groupRows(visibleClauses, selectedClause) ||
                 '<small>該当する Clause はありません</small>') +
-              '<div class="row" style="margin-top:10px"><small>別件 (' +
+              '<div class="row" style="margin-top:10px"><small title="別件メモ">Findings (' +
               db.findings.length +
               ')</small>' +
               btn('＋ Findings', findings, 'soft') +
@@ -2469,11 +3101,11 @@
               '<aside>' +
               inspector(selectedClause) +
               '</aside></main><footer>' +
-              kv('Base', 'rev ' + db.revision) +
-              kv('ツリー', db.base.slice(0, 12)) +
+              kv('Base', 'Revision #' + db.revision) +
+              kv('Tree', db.base.slice(0, 12)) +
               kv(
-                '秘匿',
-                db.hides.filter((h) => h.hidden).length + ' / ' + db.hides.length + ' 秘匿中',
+                'Hidden',
+                db.hides.filter((h) => h.hidden).length + ' / ' + db.hides.length,
               ) +
               '<small>' +
               esc(db.source) +
@@ -2492,12 +3124,18 @@
             syncAddress();
           };
         });
+        const picker = document.querySelector('.scope-picker');
+        if (picker) bindScopePicker(picker);
         document.querySelectorAll('.pane-splitter').forEach(bindSplitter);
         layoutPanes();
         $('#project').onchange = (event) => {
           if (event.target.value) load(event.target.value, new URLSearchParams(), 'push');
         };
         syncAddress(modeForHistory);
+        if (!demo && db) {
+          if (tab === 0 && selectedClause) ensureDetail({ clauseId: selectedClause.id });
+          else if (tab === 3) ensureDetail({ allDrafts: true });
+        }
       }
 
       function seed(source) {
@@ -2731,6 +3369,9 @@
       }
       async function act(action, args) {
         try {
+          if (demo && ['draft_preview', 'draft_adapt'].includes(action)) {
+            throw Error('先行変更との比較には稼働中のHubが必要です');
+          }
           const old = db;
           let result;
           if (demo) {
@@ -2740,7 +3381,15 @@
             const r = await fetch('/api/action', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'X-Yhub-Client': '1' },
-              body: JSON.stringify({ home: db?.home, action, ...args }),
+              body: JSON.stringify({
+                home: db?.home,
+                lite: true,
+                view_clause: current,
+                view_group: reviewGroupId,
+                view_drafts: tab === 3,
+                action,
+                ...args,
+              }),
             });
             const data = await r.json();
             if (!data.ok) {
@@ -2756,8 +3405,13 @@
             db = state.project;
           }
           $('dialog').close();
+          if (action === 'draft_preview') {
+            popup('Adapt 適用予定の差分', '<pre>' + esc(result.diff || '変更はありません') + '</pre>');
+            return;
+          }
           reviewGroupId = null;
           if (action === 'init_project') collapsedGroups.clear();
+          if (action === 'group_merge') collapsedGroups.add(args.id);
           if (action === 'group_verify') log['group:' + args.id] = JSON.stringify(result.checks, null, 2);
           if (action === 'hub_verify') log[current] = JSON.stringify(result.checks, null, 2);
           if (action === 'clause_create' || action === 'finding_promote')
@@ -2782,13 +3436,18 @@
           if (demo) {
             if (!samples.size) {
               samples.set('cart', seed('cart'));
-              state = { version: '0.3.2', projects: [{ name: 'cart', home: 'cart' }] };
+              state = { version: '0.3.3', projects: [{ name: 'cart', home: 'cart' }] };
             }
             db = state.project = samples.get(home || 'cart');
             syncDemo();
           } else {
             const fetchState = async (projectHome) => {
-              const response = await fetch('/api/state' + (projectHome ? '?home=' + encodeURIComponent(projectHome) : ''));
+              const qs = new URLSearchParams({ lite: '1' });
+              if (projectHome) qs.set('home', projectHome);
+              if (params.get('clause')) qs.set('clause', params.get('clause'));
+              if (params.get('group')) qs.set('group', params.get('group'));
+              if (params.get('tab') === 'drafts') qs.set('drafts', '1');
+              const response = await fetch('/api/state?' + qs.toString());
               const snapshot = await response.json();
               if (!response.ok) throw Error(snapshot.error);
               return snapshot;

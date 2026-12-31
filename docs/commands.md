@@ -132,7 +132,38 @@ Clause の状態は **`stack`（待機中・スコープ予約なし）**、**`a
 | `hub merge [CLAUSE_ID] --accept <TICKET>` | 検証した候補とチケットが一致する場合に Base を更新して `merged`（`history` 記録）にし、`hubs/<CLAUSE_ID>/` を回収します（シェル統合時は自動で Base フォルダに戻ります）。 |
 | `hub delete [CLAUSE_ID] [--discard]`（別名: `stack`） | スコープ内の編集差分があれば `drafts/` に退避した上で `hubs/<CLAUSE_ID>/` を削除し、Clause を `stack` に巻き戻します（`--discard` 指定時は退避せず破棄して戻します）。 |
 
+## Workbench で操作の反映先を確認する
+
+ヘッダーの **Help** で操作一覧を開きます。Hub・Group・Draft の操作ボタン横の `?` にポインターを合わせるか、Tab キーでフォーカスすると、画面レイアウトを動かさずにポップアップヒントで説明を読めます。無効な操作でも `?` から理由（未検証、全メンバー未統合、Base 先行更新など）を確認できます。
+
+| 操作 | 反映先と効果 |
+| --- | --- |
+| Verify | 変更と検査結果を確かめる。Base は変わらない |
+| Integrate | 個別の Hub を Group に反映する。後続の Hub が先行変更を引き継ぐ |
+| Approve | CLI で Group 全体の検証結果を承認する。Base はまだ変わらない |
+| Merge | 検証済みの単独 Hub または検証・承認済みの Group を Base へ取り込む。元フォルダへの出力は別操作 |
+
 ## 退避差分の管理（`draft` CRUD）
+
+### 先行変更を維持して復元する
+
+通常の Apply はファイル全体を予約した場合、退避時の元ファイルと現在の内容が違うと停止します。
+別の行だけが編集されたときは、稼働中の Hub で次の順に確認します。識別子は例です。
+
+```powershell
+yhub draft apply b0cf40 1a1203 --adapt --dry-run
+yhub draft apply b0cf40 1a1203 --adapt
+yhub hub diff b0cf40
+yhub hub verify b0cf40
+```
+
+Preview（`--adapt --dry-run`）は現在の作業コピーに加わる差分を表示し、作業ファイルを更新しません。
+Adapt は元の行を基準に先行変更と退避変更を並べ、同一編集は一度だけ、重ならない編集は両方残します。
+適用時には再計算するので、プレビュー後に内容が変わった場合はもう一度確認してください。
+
+重複範囲の異なる変更、同じ位置への異なる挿入、削除との衝突、バイナリや実行属性の競合は自動解決しません。
+競合時は `yhub draft show 1a1203` と `yhub hub diff b0cf40` を照合し、現在の Hub 内で必要な変更だけを編集して再検証します。
+関数予約には従来の関数単位の判定を使います。適用しただけでは Base は変わりません。
 
 `git stash` と同様に、退避した差分は `hub create` で最新 Base を開いたあと `draft apply` で適用します。再開経路を通常の作業開始と統一しており、退避元から対象関数やファイルが変わっていて衝突する場合や現在の予約スコープ外になる場合は、1 ファイルも書き換えずに `draft apply` を失敗させます。
 
@@ -142,7 +173,7 @@ Clause の状態は **`stack`（待機中・スコープ予約なし）**、**`a
 | `draft list [--clause <CLAUSE_ID>]` | 退避済みの draft を新しい順に一覧表示します。 |
 | `draft show <DRAFT_ID>` | 指定した draft の詳細と差分（unified diff）を表示します。 |
 | `draft update <DRAFT_ID> --note <TEXT>` | draft の補足メモを更新します。 |
-| `draft apply [CLAUSE_ID] [<DRAFT_ID>]` | `active` な `hubs/<CLAUSE_ID>/` に draft（省略時はその Clause の最新）を適用します。 |
+| `draft apply [CLAUSE_ID] [<DRAFT_ID>] [--adapt] [--dry-run]` | `active` な `hubs/<CLAUSE_ID>/` に draft（省略時はその Clause の最新）を適用します。 |
 | `draft delete <DRAFT_ID>` | 指定した draft を削除します。 |
 
 ## スコープ外の別件メモ（`finding` CRUD / `promote`）

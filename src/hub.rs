@@ -626,6 +626,12 @@ enum DraftCmd {
         clause_id: Option<String>,
         /// 退避差分の識別子。
         draft_id: Option<String>,
+        /// 重ならない先行変更を保持して復元する。
+        #[arg(long)]
+        adapt: bool,
+        /// 書き込まずに適用予定の差分を表示する。
+        #[arg(long)]
+        dry_run: bool,
     },
     /// 退避差分を削除する。
     Delete {
@@ -1322,12 +1328,50 @@ impl Core {
         Ok(Some(key))
     }
     /// 全変更の予約と元の内容を確認し、関数はファイルごとに末尾から置換する。
-    fn apply(&mut self, id: &str, d: Draft) -> Result<()> {
+    fn draft_plan(&self, id: &str, d: &Draft, adapt: bool) -> Result<(Tree, Tree)> {
         ensure!(d.clause_id == id, "wrong clause");
         let (current, _) = self.inspect(id, false)?;
         let scopes = &self.clause(id)?.scopes;
-        let next = scope::apply_changes(scopes, &current, &d.changes, &self.objects)?;
+        let next = if adapt {
+            scope::restore_changes(scopes, &current, &d.changes, &self.objects, true)?
+        } else {
+            scope::apply_changes(scopes, &current, &d.changes, &self.objects)?
+        };
         files::validate_tree(&next)?;
+        Ok((current, next))
+    }
+
+    /// 適用時と同じ計算結果を使用し、作業ファイルと検証状態は変更しない。
+    fn draft_preview(&self, id: &str, draft: &Draft, adapt: bool) -> Result<String> {
+        let (current, next) = self.draft_plan(id, draft, adapt)?;
+        let mut preview = String::new();
+        for file in current.keys().chain(next.keys()).collect::<BTreeSet<_>>() {
+            if current.get(file) == next.get(file) {
+                continue;
+            }
+            self.require_visible(file)?;
+            let read = |tree: &Tree| -> Result<String> {
+                Ok(tree
+                    .get(file)
+                    .map(|blob| self.objects.text(blob))
+                    .transpose()?
+                    .unwrap_or_default())
+            };
+            let before = read(&current)?;
+            let after = read(&next)?;
+            preview.push_str(&format!("=== {file} ===\n"));
+            preview.push_str(
+                &similar::TextDiff::from_lines(&before, &after)
+                    .unified_diff()
+                    .header(file, file)
+                    .to_string(),
+            );
+        }
+        Ok(preview)
+    }
+
+    fn apply(&mut self, id: &str, draft: Draft, adapt: bool) -> Result<()> {
+        let (current, next) = self.draft_plan(id, &draft, adapt)?;
         let work = self.work(id);
         let tmp = self.temp_hub()?;
         let updates: Tree = next
@@ -1489,6 +1533,8 @@ impl Core {
             Apply {
                 clause_id,
                 draft_id,
+                adapt,
+                dry_run,
             } => {
                 let (clause_id, draft_id) = match (clause_id, draft_id) {
                     (Some(arg), None)
@@ -1515,7 +1561,15 @@ impl Core {
                         .find(|d| d.clause_id == clause_id)
                         .context("no draft")?,
                 };
-                self.apply(&clause_id, d)?;
+                if dry_run {
+                    let preview = self.draft_preview(&clause_id, &d, adapt)?;
+                    if self.json {
+                        return output(json!({"ok":true,"dry_run":true,"diff":preview}));
+                    }
+                    print!("{preview}");
+                } else {
+                    self.apply(&clause_id, d, adapt)?;
+                }
             }
         }
         Ok(())
@@ -3157,7 +3211,9 @@ fn execute(Cli { home, action, json }: Cli) -> Result<()> {
                         | ClauseCmd::Comment(CommentCmd::Update { .. } | CommentCmd::Delete { .. })
                 )
                 | Action::Draft(
-                    DraftCmd::Update { .. } | DraftCmd::Delete { .. } | DraftCmd::Apply { .. }
+                    DraftCmd::Update { .. }
+                        | DraftCmd::Delete { .. }
+                        | DraftCmd::Apply { dry_run: false, .. }
                 )
                 | Action::Hub(HubCmd::Delete { .. })
         );
