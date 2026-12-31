@@ -207,13 +207,31 @@
       header,
       footer {
         flex: none;
-        padding: 6px 12px;
+        flex-wrap: nowrap;
+        height: 40px;
+        min-height: 40px;
+        max-height: 40px;
+        padding: 0 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
         background: var(--yh-bg-rail);
         border-bottom: 1px solid var(--yh-border);
+      }
+      header::-webkit-scrollbar,
+      footer::-webkit-scrollbar,
+      .bar.nowrap-bar::-webkit-scrollbar {
+        display: none;
       }
       footer {
         border-bottom: 0;
         border-top: 1px solid var(--yh-border);
+      }
+      footer > small {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .brand {
         display: inline-flex;
@@ -247,7 +265,10 @@
       .cli-bar {
         flex: none;
         flex-wrap: nowrap;
-        padding: 4px 12px;
+        height: 35px;
+        min-height: 35px;
+        max-height: 35px;
+        padding: 0 12px;
         background: var(--yh-bg-code);
         border-bottom: 1px solid var(--yh-border);
       }
@@ -334,20 +355,34 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: nowrap;
         gap: 8px;
-        padding: 6px 10px;
+        height: 38px;
+        min-height: 38px;
+        max-height: 38px;
+        padding: 0 10px;
         background: var(--yh-bg-raised);
         border-bottom: 1px solid var(--yh-border);
         font-weight: 700;
         color: var(--yh-fg-strong);
       }
       .pane-head-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
+        position: relative;
+        display: block;
+        flex: 1 1 auto;
+        min-width: 0;
+        padding-left: 10px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .pane-head-title::before {
         content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
         width: 3px;
         height: 13px;
         background: var(--yh-accent);
@@ -610,15 +645,17 @@
       /* 3. Tab: 96px x 30px & Segment: 58px x 24px */
       .yh-tabbar {
         flex: none;
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, var(--yh-w-tab));
         gap: 0;
+        overflow: hidden;
         background: var(--yh-bg-rail);
         border-bottom: 1px solid var(--yh-border);
       }
       .yh-tab {
-        width: var(--yh-w-tab);
-        min-width: var(--yh-w-tab);
+        width: 100%;
+        min-width: 0;
         max-width: var(--yh-w-tab);
         height: var(--yh-h-tab);
         min-height: var(--yh-h-tab);
@@ -1210,9 +1247,72 @@
         resize: vertical;
       }
       .row {
+        flex-wrap: nowrap;
         justify-content: space-between;
+        min-height: 38px;
         padding: 6px 0;
         border-bottom: 1px solid var(--yh-border);
+      }
+      .row > :is(b, h2, h3, small) {
+        min-width: 0;
+        margin-bottom: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bar.nowrap-bar {
+        flex-wrap: nowrap;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+      }
+      .bar.nowrap-bar > .yh-ref {
+        display: block;
+        flex: 0 1 240px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .review-scopes {
+        height: 24px;
+        min-height: 24px;
+        max-height: 24px;
+      }
+      .review-scopes > .yh-scope {
+        flex: none;
+      }
+      .review-title {
+        height: 22px;
+        min-height: 22px;
+        max-height: 22px;
+        line-height: 22px;
+      }
+      .review-compare {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        min-height: 48px;
+        max-height: 48px;
+      }
+      .review-compare > .bar {
+        width: 100%;
+        height: 26px;
+        min-height: 26px;
+        max-height: 26px;
+        flex-wrap: nowrap;
+        overflow: hidden;
+      }
+      .review-compare .yh-ell {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .review-compare .review-counts {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
       }
       small,
       .muted {
@@ -1279,12 +1379,36 @@
       .yh-diff-hdr {
         display: flex;
         align-items: center;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 8px;
-        padding: 5px 8px;
+        height: 34px;
+        min-height: 34px;
+        max-height: 34px;
+        padding: 0 8px;
+        overflow: hidden;
         background: var(--yh-bg-raised);
         border-bottom: 1px solid var(--yh-border);
         font-weight: 700;
+      }
+      .yh-diff-hdr > strong {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .yh-diff-hdr > .yh-ref {
+        display: block;
+        flex: 0 1 200px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .yh-diff-hdr > .yh-scope {
+        flex: 0 1 200px;
+      }
+      .yh-diff-hdr > span:last-child {
+        flex: none;
+        white-space: nowrap;
       }
       .yh-split-colhdr {
         padding: 4px 8px;
@@ -1952,7 +2076,9 @@
                 d.status === 'added' ? 'ok' : d.status === 'deleted' ? 'ng' : 'info',
                 statusMeta[1],
               ) +
-              '<strong>' +
+              '<strong title="' +
+              esc(d.file) +
+              '">' +
               esc(d.file) +
               '</strong>' +
               items(d.matched_scopes, (scope) => groupReviewMode ? referenceTitle(scope) : '<code class="yh-scope">' + esc(scope) + '</code>') +
@@ -2168,35 +2294,37 @@
         const loadingClause = !demo && clause.detail_loaded === false;
         const loadingDraft = !demo && savedDraft && savedDraft.detail_loaded === false;
         const reviewDiffs = savedDraft ? savedDraft.diffs : clause.diffs;
+        const headingText = '[' + clause.id + '] ' + clause.title;
         let html =
-          '<div class="bar" style="margin-bottom:6px">' +
+          '<div class="bar nowrap-bar review-scopes" style="margin-bottom:6px">' +
           statusBadges(clause) +
-          items(clause.scopes, (scope) => '<code class="yh-scope">' + esc(scope) + '</code>') +
-          '</div><h2 title="' + esc(clause.id) + '">' +
-          esc('[' + clause.id + '] ' + clause.title) +
-          '</h2><article>';
+          items(clause.scopes, (scope) => '<code class="yh-scope" title="' + esc(scope) + '">' + esc(scope) + '</code>') +
+          '</div><h2 class="review-title yh-ell" title="' + esc(headingText) + '">' +
+          esc(headingText) +
+          '</h2><article class="review-compare">';
         if (stack) {
+          const waitMsg = '待機中（右ペインの「Activate」で作業フォルダ hubs/' + clause.id + '/ を作成します）';
           html +=
-            '<div class="bar"><span>待機中（右ペインの「Activate」で作業フォルダ hubs/' +
-            esc(clause.id) +
-            '/ を作成します）</span><span class="grow"></span>' +
+            '<div class="bar"><span class="yh-ell" title="' + esc(waitMsg) + '">' +
+            esc(waitMsg) +
+            '</span>' +
             (savedDraft
-              ? badge('Draft', 'accent', '退避差分 ' + savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+              ? '<span class="review-counts">' + badge('Draft', 'accent', '退避差分 ' + savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft') + '</span>'
               : '') +
             '</div>';
         } else {
           html +=
-            '<div class="bar"><b>比較: ' +
+            '<div class="bar"><b class="yh-ell">比較: ' +
             (clause.group ? 'Group ' + referenceTitle(clause.group, true) + (active
               ? ' 作業版 #' + clause.group_start + ' → 作業中 Hub'
               : ' 作業版 #' + (clause.group_step - 1) + ' → 作業版 #' + clause.group_step)
               : active ? 'Base (Revision #' + clause.start_revision + ') → 作業中 Hub (hubs/' + clause.id + '/)'
               : 'Base (Revision #' + (clause.revision - 1) + ' → Revision #' + clause.revision + ' 取り込み済差分)') +
-            '</b><span class="grow"></span>' +
+            '</b><span class="review-counts">' +
             (loadingClause
               ? '<span class="muted">読込中…</span>'
               : '<span>' + clause.diffs.length + ' ファイル</span>' + counts(clause.diffs)) +
-            '</div>';
+            '</span></div>';
         }
         html +=
           '</article><div class="yh-tabbar" style="border:1px solid var(--yh-border);margin-bottom:10px">' +
@@ -2445,7 +2573,9 @@
         hideHints();
         const d = $('dialog');
         d.innerHTML =
-          '<div class="pane-head"><span class="pane-head-title">' +
+          '<div class="pane-head"><span class="pane-head-title" title="' +
+          esc(title) +
+          '">' +
           esc(title) +
           '</span>' +
           iconBtn('✕', () => d.close(), '閉じる') +
@@ -2645,9 +2775,11 @@
             (d) => {
               const inactive = !db.clauses.some((clause) => clause.id === d.clause_id && clause.status === 'active');
               return (
-                '<article><div class="bar" style="margin-bottom:8px">' +
+                '<article><div class="bar nowrap-bar" style="margin-bottom:8px">' +
                 referenceTitle(d.clause_id) +
-                '<span class="grow">' +
+                '<span class="grow yh-ell" title="' +
+                esc(d.note || '(メモなし)') +
+                '">' +
                 esc(d.note || '(メモなし)') +
                 '</span>' +
                 btn('Edit', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id })), 'ghost', state.read_only) +
@@ -2734,7 +2866,9 @@
               (f) =>
                 '<article><div class="row">' +
                 badge(f.status, f.status === 'open' ? 'warn' : 'ok') +
-                '<b class="grow" style="margin-left:8px">' +
+                '<b class="grow yh-ell" style="margin-left:8px" title="' +
+                esc(f.title) +
+                '">' +
                 esc(f.title) +
                 '</b></div>' +
                 (f.body ? '<pre>' + esc(f.body) + '</pre>' : '') +
@@ -2810,7 +2944,7 @@
         const add = items(
           available,
           (clause) =>
-            '<div class="bar">' +
+            '<div class="bar nowrap-bar">' +
             change('Attach', 'group_add', { id, clauses: [clause.id] }) +
             referenceTitle(clause.id) +
             '</div>',
@@ -3241,7 +3375,9 @@
                 'Hidden',
                 db.hides.filter((h) => h.hidden).length + ' / ' + db.hides.length,
               ) +
-              '<small>' +
+              '<small title="' +
+              esc(db.source) +
+              '">' +
               esc(db.source) +
               '</small><span class="grow"></span>' +
               btn('Export ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
