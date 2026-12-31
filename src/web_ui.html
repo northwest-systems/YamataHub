@@ -11,7 +11,7 @@
         --yh-h-badge: 22px;
         --yh-w-btn: 100px;
         --yh-h-btn: 26px;
-        --yh-w-bico: 15px;
+        --yh-w-bico: 11px;
         --yh-w-icon: 26px;
         --yh-w-tab: 96px;
         --yh-h-tab: 30px;
@@ -207,13 +207,31 @@
       header,
       footer {
         flex: none;
-        padding: 6px 12px;
+        flex-wrap: nowrap;
+        height: 40px;
+        min-height: 40px;
+        max-height: 40px;
+        padding: 0 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
         background: var(--yh-bg-rail);
         border-bottom: 1px solid var(--yh-border);
+      }
+      header::-webkit-scrollbar,
+      footer::-webkit-scrollbar,
+      .bar.nowrap-bar::-webkit-scrollbar {
+        display: none;
       }
       footer {
         border-bottom: 0;
         border-top: 1px solid var(--yh-border);
+      }
+      footer > small {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .brand {
         display: inline-flex;
@@ -247,7 +265,10 @@
       .cli-bar {
         flex: none;
         flex-wrap: nowrap;
-        padding: 4px 12px;
+        height: 35px;
+        min-height: 35px;
+        max-height: 35px;
+        padding: 0 12px;
         background: var(--yh-bg-code);
         border-bottom: 1px solid var(--yh-border);
       }
@@ -334,20 +355,34 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: nowrap;
         gap: 8px;
-        padding: 6px 10px;
+        height: 38px;
+        min-height: 38px;
+        max-height: 38px;
+        padding: 0 10px;
         background: var(--yh-bg-raised);
         border-bottom: 1px solid var(--yh-border);
         font-weight: 700;
         color: var(--yh-fg-strong);
       }
       .pane-head-title {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
+        position: relative;
+        display: block;
+        flex: 1 1 auto;
+        min-width: 0;
+        padding-left: 10px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .pane-head-title::before {
         content: '';
+        position: absolute;
+        left: 0;
+        top: 50%;
+        transform: translateY(-50%);
         width: 3px;
         height: 13px;
         background: var(--yh-accent);
@@ -421,11 +456,18 @@
         cursor: default;
       }
       .revision-label {
-        display: block;
+        display: inline-flex;
+        align-items: center;
+        height: var(--yh-h-badge);
+        min-height: var(--yh-h-badge);
+        max-height: var(--yh-h-badge);
+        min-width: 0;
         color: var(--yh-fg-muted);
         font-variant-numeric: tabular-nums;
-        line-height: 1.6;
-        overflow-wrap: anywhere;
+        line-height: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .yh-badge.accent {
         color: var(--yh-accent);
@@ -468,16 +510,15 @@
         display: inline-grid;
         grid-template-columns: var(--yh-w-bico) minmax(0, 1fr) var(--yh-w-bico);
         align-items: center;
-        column-gap: 2px;
-        /* 短い操作名は標準幅にそろえ、長い操作名は親の幅まで広げる。 */
-        width: max-content;
-        min-width: min(100%, var(--yh-w-btn));
-        max-width: 100%;
+        column-gap: 1px;
+        width: var(--yh-w-btn);
+        min-width: var(--yh-w-btn);
+        max-width: var(--yh-w-btn);
         height: var(--yh-h-btn);
         min-height: var(--yh-h-btn);
         max-height: var(--yh-h-btn);
         flex: none;
-        padding: 0 3px;
+        padding: 0 2px;
         font-family: var(--yh-font);
         font-variant-numeric: tabular-nums slashed-zero;
         font-feature-settings: 'zero' 1;
@@ -604,15 +645,17 @@
       /* 3. Tab: 96px x 30px & Segment: 58px x 24px */
       .yh-tabbar {
         flex: none;
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, var(--yh-w-tab));
         gap: 0;
+        overflow: hidden;
         background: var(--yh-bg-rail);
         border-bottom: 1px solid var(--yh-border);
       }
       .yh-tab {
-        width: var(--yh-w-tab);
-        min-width: var(--yh-w-tab);
+        width: 100%;
+        min-width: 0;
         max-width: var(--yh-w-tab);
         height: var(--yh-h-tab);
         min-height: var(--yh-h-tab);
@@ -644,9 +687,9 @@
         background: var(--yh-bg-rail);
       }
       .yh-seg {
-        width: max-content;
+        width: var(--yh-w-seg);
         min-width: var(--yh-w-seg);
-        max-width: none;
+        max-width: var(--yh-w-seg);
         height: var(--yh-h-seg);
         min-height: var(--yh-h-seg);
         max-height: var(--yh-h-seg);
@@ -661,12 +704,14 @@
         cursor: pointer;
       }
       aside .yh-segbar {
-        display: flex;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         width: 100%;
       }
       aside .yh-seg {
-        flex: 1 1 auto;
+        width: 100%;
         min-width: 0;
+        max-width: none;
         padding: 0 4px;
       }
       .yh-seg:last-child {
@@ -810,13 +855,19 @@
       .yh-kv {
         display: inline-flex;
         align-items: center;
+        flex: none;
+        width: 176px;
+        min-width: 176px;
+        max-width: 176px;
         height: 24px;
+        min-height: 24px;
+        max-height: 24px;
         border: 1px solid var(--yh-border);
         background: var(--yh-bg-code);
       }
       .yh-kv-k {
-        width: 8ch;
-        flex: 0 0 8ch;
+        width: 62px;
+        flex: 0 0 62px;
         height: 100%;
         display: inline-flex;
         align-items: center;
@@ -831,8 +882,8 @@
         text-overflow: ellipsis;
       }
       .yh-kv-v {
-        width: 15ch;
-        flex: 0 0 15ch;
+        flex: 1 1 auto;
+        min-width: 0;
         padding: 0 7px;
         color: var(--yh-fg-strong);
         font-size: 11.5px;
@@ -842,23 +893,97 @@
       }
 
       /* 5. List Rows & Fixed Tables */
-      .group-summary {
-        padding: 10px 0 6px;
-        cursor: pointer;
-        overflow-wrap: anywhere;
+      details[data-group] {
+        width: 100%;
+        margin-top: 6px;
+        border-top: 1px solid var(--yh-border);
       }
-      .group-summary .group-state {
+      details[data-group] > .yh-btn {
+        margin: 0 0 6px 18px;
+      }
+      .yh-ref {
+        min-width: 0;
+      }
+      .group-summary {
+        list-style: none;
         display: grid;
-        justify-items: start;
-        gap: 5px;
-        margin: 7px 0 0 16px;
+        grid-template-columns: 12px minmax(0, 1fr);
+        grid-template-rows: 20px var(--yh-h-badge);
+        align-items: center;
+        column-gap: 4px;
+        row-gap: 4px;
+        width: 100%;
+        height: 58px;
+        min-height: 58px;
+        max-height: 58px;
+        padding: 6px 2px;
+        cursor: pointer;
+        overflow: hidden;
+        user-select: none;
+      }
+      .group-summary::-webkit-details-marker {
+        display: none;
+      }
+      .group-summary::before {
+        content: '▸';
+        grid-column: 1;
+        grid-row: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 12px;
+        height: 20px;
+        color: var(--yh-fg-muted);
+        font-size: 11px;
+        line-height: 1;
+      }
+      details[data-group][open] > .group-summary::before {
+        content: '▾';
+      }
+      .group-summary > .yh-ref {
+        grid-column: 2;
+        grid-row: 1;
+        display: block;
+        width: 100%;
+        height: 20px;
+        line-height: 20px;
+        color: var(--yh-fg-strong);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .group-state {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        min-width: 0;
+        height: var(--yh-h-badge);
+        min-height: var(--yh-h-badge);
+        max-height: var(--yh-h-badge);
+        margin: 0;
+        overflow: hidden;
+      }
+      .group-summary > .group-state {
+        grid-column: 2;
+        grid-row: 2;
       }
       .group-state progress {
-        width: min(100%, 180px);
+        flex: 1 1 36px;
+        min-width: 24px;
+        max-width: 72px;
         height: 7px;
         accent-color: var(--yh-accent);
       }
       .group-state small {
+        flex: 0 1 auto;
+        min-width: 0;
+        height: var(--yh-h-badge);
+        line-height: var(--yh-h-badge);
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
         font-variant-numeric: tabular-nums;
       }
       .yh-list-row {
@@ -866,6 +991,10 @@
         grid-template-columns: var(--yh-w-badge) minmax(0, 1fr);
         align-items: center;
         gap: 6px;
+        width: 100%;
+        height: 34px;
+        min-height: 34px;
+        max-height: 34px;
         padding: 5px 7px;
         margin-bottom: 4px;
         border: 1px solid var(--yh-border);
@@ -887,6 +1016,9 @@
         text-overflow: ellipsis;
         color: var(--yh-fg-strong);
       }
+      .yh-list-row > .yh-ell {
+        line-height: 22px;
+      }
 
       .yh-table {
         width: 100%;
@@ -897,7 +1029,10 @@
       }
       .yh-table th,
       .yh-table td {
-        padding: 5px 8px;
+        height: 36px;
+        min-height: 36px;
+        max-height: 36px;
+        padding: 4px 8px;
         border-bottom: 1px solid var(--yh-border);
         border-right: 1px solid var(--yh-border);
         white-space: nowrap;
@@ -907,6 +1042,9 @@
         vertical-align: middle;
       }
       .yh-table th {
+        height: 32px;
+        min-height: 32px;
+        max-height: 32px;
         background: var(--yh-bg-raised);
         color: var(--yh-accent);
         font-size: 11.5px;
@@ -1047,23 +1185,36 @@
         overflow-wrap: anywhere;
       }
 
-      /* 長い候補は縦に折り返し、最小行高の6件分を超えたら一覧内でスクロールする。 */
+      /* 候補行は改行させず固定高で揃え、6件分を超えたら一覧内でスクロールする。 */
       .dependency-list, .check-list, .scope-list {
-        --choice-height: 40px;
+        --choice-height: 34px;
         max-height: calc(6 * var(--choice-height));
         overflow-y: auto;
-        overflow-wrap: anywhere;
         padding: 0;
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border);
       }
       :is(.dependency-list, .check-list, .scope-list) label.yh-check {
         display: grid;
         grid-template-columns: 16px minmax(0, 1fr);
         align-items: center;
         gap: 8px;
+        width: 100%;
+        height: var(--choice-height);
         min-height: var(--choice-height);
+        max-height: var(--choice-height);
         margin: 0;
-        padding: 6px;
-        white-space: normal;
+        padding: 0 8px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      :is(.dependency-list, .check-list, .scope-list) label.yh-check > span,
+      :is(.dependency-list, .check-list, .scope-list) .yh-ref {
+        display: block;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .dependency-list label[hidden] {
         display: none !important;
@@ -1096,9 +1247,72 @@
         resize: vertical;
       }
       .row {
+        flex-wrap: nowrap;
         justify-content: space-between;
+        min-height: 38px;
         padding: 6px 0;
         border-bottom: 1px solid var(--yh-border);
+      }
+      .row > :is(b, h2, h3, small) {
+        min-width: 0;
+        margin-bottom: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bar.nowrap-bar {
+        flex-wrap: nowrap;
+        min-width: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+      }
+      .bar.nowrap-bar > .yh-ref {
+        display: block;
+        flex: 0 1 240px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .review-scopes {
+        height: 24px;
+        min-height: 24px;
+        max-height: 24px;
+      }
+      .review-scopes > .yh-scope {
+        flex: none;
+      }
+      .review-title {
+        height: 22px;
+        min-height: 22px;
+        max-height: 22px;
+        line-height: 22px;
+      }
+      .review-compare {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        min-height: 48px;
+        max-height: 48px;
+      }
+      .review-compare > .bar {
+        width: 100%;
+        height: 26px;
+        min-height: 26px;
+        max-height: 26px;
+        flex-wrap: nowrap;
+        overflow: hidden;
+      }
+      .review-compare .yh-ell {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .review-compare .review-counts {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
       }
       small,
       .muted {
@@ -1165,12 +1379,36 @@
       .yh-diff-hdr {
         display: flex;
         align-items: center;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 8px;
-        padding: 5px 8px;
+        height: 34px;
+        min-height: 34px;
+        max-height: 34px;
+        padding: 0 8px;
+        overflow: hidden;
         background: var(--yh-bg-raised);
         border-bottom: 1px solid var(--yh-border);
         font-weight: 700;
+      }
+      .yh-diff-hdr > strong {
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .yh-diff-hdr > .yh-ref {
+        display: block;
+        flex: 0 1 200px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .yh-diff-hdr > .yh-scope {
+        flex: 0 1 200px;
+      }
+      .yh-diff-hdr > span:last-child {
+        flex: none;
+        white-space: nowrap;
       }
       .yh-split-colhdr {
         padding: 4px 8px;
@@ -1619,8 +1857,8 @@
 
       // 取り込み済みの版番号は状態タグや操作ボタンとは別の履歴情報として表示する。
       function revisionLabel(revision) {
-        return '<small class="revision-label" title="Baseに取り込んだ版番号">Base Revision #' +
-          esc(revision) + '</small>';
+        return '<small class="revision-label" title="Baseに取り込んだ版番号: Base Revision #' +
+          esc(revision) + '">Base Revision #' + esc(revision) + '</small>';
       }
       function clauseStateBadge(clause) {
         if (clause.status === 'integrated') return badge('Staged', 'accent', 'Groupに反映済み。Baseへの取り込み待ち');
@@ -1838,7 +2076,9 @@
                 d.status === 'added' ? 'ok' : d.status === 'deleted' ? 'ng' : 'info',
                 statusMeta[1],
               ) +
-              '<strong>' +
+              '<strong title="' +
+              esc(d.file) +
+              '">' +
               esc(d.file) +
               '</strong>' +
               items(d.matched_scopes, (scope) => groupReviewMode ? referenceTitle(scope) : '<code class="yh-scope">' + esc(scope) + '</code>') +
@@ -1990,7 +2230,8 @@
       // 同名の候補を区別できるよう、参照先のIDをタイトルの前に表示する。
       function referenceTitle(identifier, isGroup = false) {
         const record = isGroup ? db.groups?.[identifier] : db.clauses.find((clause) => clause.id === identifier);
-        return '<span title="' + esc(identifier) + '">' + esc('[' + identifier + ']' + (record?.title ? ' ' + record.title : '')) + '</span>';
+        const label = '[' + identifier + ']' + (record?.title ? ' ' + record.title : '');
+        return '<span class="yh-ref" title="' + esc(label) + '">' + esc(label) + '</span>';
       }
       // 待機理由の参照部分だけを置き換え、パスやエラー本文は変更しない。
       function blockerLabel(message) {
@@ -2053,35 +2294,37 @@
         const loadingClause = !demo && clause.detail_loaded === false;
         const loadingDraft = !demo && savedDraft && savedDraft.detail_loaded === false;
         const reviewDiffs = savedDraft ? savedDraft.diffs : clause.diffs;
+        const headingText = '[' + clause.id + '] ' + clause.title;
         let html =
-          '<div class="bar" style="margin-bottom:6px">' +
+          '<div class="bar nowrap-bar review-scopes" style="margin-bottom:6px">' +
           statusBadges(clause) +
-          items(clause.scopes, (scope) => '<code class="yh-scope">' + esc(scope) + '</code>') +
-          '</div><h2 title="' + esc(clause.id) + '">' +
-          esc('[' + clause.id + '] ' + clause.title) +
-          '</h2><article>';
+          items(clause.scopes, (scope) => '<code class="yh-scope" title="' + esc(scope) + '">' + esc(scope) + '</code>') +
+          '</div><h2 class="review-title yh-ell" title="' + esc(headingText) + '">' +
+          esc(headingText) +
+          '</h2><article class="review-compare">';
         if (stack) {
+          const waitMsg = '待機中（右ペインの「Activate」で作業フォルダ hubs/' + clause.id + '/ を作成します）';
           html +=
-            '<div class="bar"><span>待機中（右ペインの「Activate」で作業フォルダ hubs/' +
-            esc(clause.id) +
-            '/ を作成します）</span><span class="grow"></span>' +
+            '<div class="bar"><span class="yh-ell" title="' + esc(waitMsg) + '">' +
+            esc(waitMsg) +
+            '</span>' +
             (savedDraft
-              ? badge('Draft', 'accent', '退避差分 ' + savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft')
+              ? '<span class="review-counts">' + badge('Draft', 'accent', '退避差分 ' + savedDraft.id) + btn('Drafts', () => go(3, 'yhub draft list --clause ' + clause.id), 'soft') + '</span>'
               : '') +
             '</div>';
         } else {
           html +=
-            '<div class="bar"><b>比較: ' +
+            '<div class="bar"><b class="yh-ell">比較: ' +
             (clause.group ? 'Group ' + referenceTitle(clause.group, true) + (active
               ? ' 作業版 #' + clause.group_start + ' → 作業中 Hub'
               : ' 作業版 #' + (clause.group_step - 1) + ' → 作業版 #' + clause.group_step)
               : active ? 'Base (Revision #' + clause.start_revision + ') → 作業中 Hub (hubs/' + clause.id + '/)'
               : 'Base (Revision #' + (clause.revision - 1) + ' → Revision #' + clause.revision + ' 取り込み済差分)') +
-            '</b><span class="grow"></span>' +
+            '</b><span class="review-counts">' +
             (loadingClause
               ? '<span class="muted">読込中…</span>'
               : '<span>' + clause.diffs.length + ' ファイル</span>' + counts(clause.diffs)) +
-            '</div>';
+            '</span></div>';
         }
         html +=
           '</article><div class="yh-tabbar" style="border:1px solid var(--yh-border);margin-bottom:10px">' +
@@ -2220,7 +2463,9 @@
               items(
                 db.checks,
                 (x) =>
-                  '<label class="yh-check"><input type="checkbox" name="cc_chk" value="' +
+                  '<label class="yh-check" title="' +
+                  esc('[' + x.id + '] ' + x.command.join(' ')) +
+                  '"><input type="checkbox" name="cc_chk" value="' +
                   esc(x.id) +
                   '" ' +
                   ((value || []).includes(x.id) ? 'checked' : '') +
@@ -2328,7 +2573,9 @@
         hideHints();
         const d = $('dialog');
         d.innerHTML =
-          '<div class="pane-head"><span class="pane-head-title">' +
+          '<div class="pane-head"><span class="pane-head-title" title="' +
+          esc(title) +
+          '">' +
           esc(title) +
           '</span>' +
           iconBtn('✕', () => d.close(), '閉じる') +
@@ -2393,7 +2640,9 @@
             visible
               .map(
                 (scope) =>
-                  '<label class="yh-check"><input type="checkbox" value="' +
+                  '<label class="yh-check" title="' +
+                  esc(scope) +
+                  '"><input type="checkbox" value="' +
                   esc(scope) +
                   '"' +
                   (selected.has(scope) ? ' checked' : '') +
@@ -2526,9 +2775,11 @@
             (d) => {
               const inactive = !db.clauses.some((clause) => clause.id === d.clause_id && clause.status === 'active');
               return (
-                '<article><div class="bar" style="margin-bottom:8px">' +
+                '<article><div class="bar nowrap-bar" style="margin-bottom:8px">' +
                 referenceTitle(d.clause_id) +
-                '<span class="grow">' +
+                '<span class="grow yh-ell" title="' +
+                esc(d.note || '(メモなし)') +
+                '">' +
                 esc(d.note || '(メモなし)') +
                 '</span>' +
                 btn('Edit', () => popup('メモ編集', form('draft_update', 'note', d, { id: d.id })), 'ghost', state.read_only) +
@@ -2615,7 +2866,9 @@
               (f) =>
                 '<article><div class="row">' +
                 badge(f.status, f.status === 'open' ? 'warn' : 'ok') +
-                '<b class="grow" style="margin-left:8px">' +
+                '<b class="grow yh-ell" style="margin-left:8px" title="' +
+                esc(f.title) +
+                '">' +
                 esc(f.title) +
                 '</b></div>' +
                 (f.body ? '<pre>' + esc(f.body) + '</pre>' : '') +
@@ -2640,9 +2893,11 @@
       // 統合件数は絞り込み後の表示件数ではなく、Group全体の進捗を示す。
       function groupStatus(group) {
         if (group.merged) return badge('Merged', 'ok', 'Baseに取り込み済み') + revisionLabel(group.merged);
-        if (group.closed) return badge('Closed', 'muted', '保留中');
         const total = group.members.length;
         const done = group.steps;
+        if (group.closed)
+          return badge('Closed', 'muted', '保留中') +
+            '<small title="保留中 (' + done + '/' + total + ' Staged)">' + done + '/' + total + ' Staged</small>';
         const active = group.members.some((id) => db.clauses.some((clause) =>
           clause.id === id && clause.status === 'active'));
         const stateTag = total && done === total
@@ -2650,7 +2905,7 @@
           : active || done ? badge('Active', 'accent', '作業中') : badge('Pending', 'muted', '作業待ち');
         return stateTag +
           '<progress aria-label="Groupへの反映件数" max="' + Math.max(total, 1) +
-          '" value="' + done + '"></progress><small>' + done + '/' + total + ' Staged</small>';
+          '" value="' + done + '"></progress><small title="' + done + '/' + total + ' Staged">' + done + '/' + total + ' Staged</small>';
       }
       function groupRows(rows, currentClause) {
         const row = (clause) => clauseRow(clause, clause === currentClause);
@@ -2689,7 +2944,7 @@
         const add = items(
           available,
           (clause) =>
-            '<div class="bar">' +
+            '<div class="bar nowrap-bar">' +
             change('Attach', 'group_add', { id, clauses: [clause.id] }) +
             referenceTitle(clause.id) +
             '</div>',
@@ -2711,7 +2966,7 @@
             (group.closed
               ? '<div class="bar" style="margin-bottom:8px">' + change('Reopen', 'group_reopen', { id }) + '</div>'
               : group.merged
-                ? '<div class="operation-list">' + groupStatus(group) +
+                ? '<div class="operation-list"><div class="group-state">' + groupStatus(group) + '</div>' +
                   btn('Merge', () => {}, 'danger', true, '取り込み済み', 'このGroupはすでにBaseに取り込み済みです。') +
                   '</div>'
                 : '<div class="bar" style="margin-bottom:8px">' +
@@ -3120,7 +3375,9 @@
                 'Hidden',
                 db.hides.filter((h) => h.hidden).length + ' / ' + db.hides.length,
               ) +
-              '<small>' +
+              '<small title="' +
+              esc(db.source) +
+              '">' +
               esc(db.source) +
               '</small><span class="grow"></span>' +
               btn('Export ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
