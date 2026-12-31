@@ -11,7 +11,7 @@
         --yh-h-badge: 22px;
         --yh-w-btn: 100px;
         --yh-h-btn: 26px;
-        --yh-w-bico: 15px;
+        --yh-w-bico: 11px;
         --yh-w-icon: 26px;
         --yh-w-tab: 96px;
         --yh-h-tab: 30px;
@@ -475,16 +475,15 @@
         display: inline-grid;
         grid-template-columns: var(--yh-w-bico) minmax(0, 1fr) var(--yh-w-bico);
         align-items: center;
-        column-gap: 2px;
-        /* 短い操作名は標準幅にそろえ、長い操作名は親の幅まで広げる。 */
-        width: max-content;
-        min-width: min(100%, var(--yh-w-btn));
-        max-width: 100%;
+        column-gap: 1px;
+        width: var(--yh-w-btn);
+        min-width: var(--yh-w-btn);
+        max-width: var(--yh-w-btn);
         height: var(--yh-h-btn);
         min-height: var(--yh-h-btn);
         max-height: var(--yh-h-btn);
         flex: none;
-        padding: 0 3px;
+        padding: 0 2px;
         font-family: var(--yh-font);
         font-variant-numeric: tabular-nums slashed-zero;
         font-feature-settings: 'zero' 1;
@@ -651,9 +650,9 @@
         background: var(--yh-bg-rail);
       }
       .yh-seg {
-        width: max-content;
+        width: var(--yh-w-seg);
         min-width: var(--yh-w-seg);
-        max-width: none;
+        max-width: var(--yh-w-seg);
         height: var(--yh-h-seg);
         min-height: var(--yh-h-seg);
         max-height: var(--yh-h-seg);
@@ -668,12 +667,14 @@
         cursor: pointer;
       }
       aside .yh-segbar {
-        display: flex;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
         width: 100%;
       }
       aside .yh-seg {
-        flex: 1 1 auto;
+        width: 100%;
         min-width: 0;
+        max-width: none;
         padding: 0 4px;
       }
       .yh-seg:last-child {
@@ -817,13 +818,19 @@
       .yh-kv {
         display: inline-flex;
         align-items: center;
+        flex: none;
+        width: 176px;
+        min-width: 176px;
+        max-width: 176px;
         height: 24px;
+        min-height: 24px;
+        max-height: 24px;
         border: 1px solid var(--yh-border);
         background: var(--yh-bg-code);
       }
       .yh-kv-k {
-        width: 8ch;
-        flex: 0 0 8ch;
+        width: 62px;
+        flex: 0 0 62px;
         height: 100%;
         display: inline-flex;
         align-items: center;
@@ -838,8 +845,8 @@
         text-overflow: ellipsis;
       }
       .yh-kv-v {
-        width: 15ch;
-        flex: 0 0 15ch;
+        flex: 1 1 auto;
+        min-width: 0;
         padding: 0 7px;
         color: var(--yh-fg-strong);
         font-size: 11.5px;
@@ -947,6 +954,10 @@
         grid-template-columns: var(--yh-w-badge) minmax(0, 1fr);
         align-items: center;
         gap: 6px;
+        width: 100%;
+        height: 34px;
+        min-height: 34px;
+        max-height: 34px;
         padding: 5px 7px;
         margin-bottom: 4px;
         border: 1px solid var(--yh-border);
@@ -968,6 +979,9 @@
         text-overflow: ellipsis;
         color: var(--yh-fg-strong);
       }
+      .yh-list-row > .yh-ell {
+        line-height: 22px;
+      }
 
       .yh-table {
         width: 100%;
@@ -978,7 +992,10 @@
       }
       .yh-table th,
       .yh-table td {
-        padding: 5px 8px;
+        height: 36px;
+        min-height: 36px;
+        max-height: 36px;
+        padding: 4px 8px;
         border-bottom: 1px solid var(--yh-border);
         border-right: 1px solid var(--yh-border);
         white-space: nowrap;
@@ -988,6 +1005,9 @@
         vertical-align: middle;
       }
       .yh-table th {
+        height: 32px;
+        min-height: 32px;
+        max-height: 32px;
         background: var(--yh-bg-raised);
         color: var(--yh-accent);
         font-size: 11.5px;
@@ -1128,23 +1148,36 @@
         overflow-wrap: anywhere;
       }
 
-      /* 長い候補は縦に折り返し、最小行高の6件分を超えたら一覧内でスクロールする。 */
+      /* 候補行は改行させず固定高で揃え、6件分を超えたら一覧内でスクロールする。 */
       .dependency-list, .check-list, .scope-list {
-        --choice-height: 40px;
+        --choice-height: 34px;
         max-height: calc(6 * var(--choice-height));
         overflow-y: auto;
-        overflow-wrap: anywhere;
         padding: 0;
+        background: var(--yh-bg-code);
+        border: 1px solid var(--yh-border);
       }
       :is(.dependency-list, .check-list, .scope-list) label.yh-check {
         display: grid;
         grid-template-columns: 16px minmax(0, 1fr);
         align-items: center;
         gap: 8px;
+        width: 100%;
+        height: var(--choice-height);
         min-height: var(--choice-height);
+        max-height: var(--choice-height);
         margin: 0;
-        padding: 6px;
-        white-space: normal;
+        padding: 0 8px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      :is(.dependency-list, .check-list, .scope-list) label.yh-check > span,
+      :is(.dependency-list, .check-list, .scope-list) .yh-ref {
+        display: block;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .dependency-list label[hidden] {
         display: none !important;
@@ -2302,7 +2335,9 @@
               items(
                 db.checks,
                 (x) =>
-                  '<label class="yh-check"><input type="checkbox" name="cc_chk" value="' +
+                  '<label class="yh-check" title="' +
+                  esc('[' + x.id + '] ' + x.command.join(' ')) +
+                  '"><input type="checkbox" name="cc_chk" value="' +
                   esc(x.id) +
                   '" ' +
                   ((value || []).includes(x.id) ? 'checked' : '') +
@@ -2475,7 +2510,9 @@
             visible
               .map(
                 (scope) =>
-                  '<label class="yh-check"><input type="checkbox" value="' +
+                  '<label class="yh-check" title="' +
+                  esc(scope) +
+                  '"><input type="checkbox" value="' +
                   esc(scope) +
                   '"' +
                   (selected.has(scope) ? ' checked' : '') +
