@@ -406,6 +406,30 @@
         font-size: 11px;
         color: var(--yh-fg-muted);
       }
+      .pane-subbar,
+      .pane-foot {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
+        gap: 8px;
+        width: 100%;
+        height: 38px;
+        min-height: 38px;
+        max-height: 38px;
+        padding: 0 10px;
+      }
+      .pane-subbar {
+        background: var(--yh-bg-surface);
+        border-bottom: 1px solid var(--yh-border);
+      }
+      .pane-foot {
+        background: var(--yh-bg-raised);
+        border-top: 1px solid var(--yh-border);
+        font-weight: 700;
+        color: var(--yh-fg-strong);
+      }
 
       /* ==========================================================================
          APPROVED FIXED-WIDTH COMPONENTS
@@ -3329,7 +3353,7 @@
               db.clauses.length +
               ')</span>' +
               btn('＋ Create', () => edit(), 'solid') +
-              '</div><div style="padding:6px 10px;border-bottom:1px solid var(--yh-border)"><div class="yh-segbar">' +
+              '</div><div class="pane-subbar"><div class="yh-segbar">' +
               items(filters, ([key, lbl]) =>
                 segBtn(
                   lbl,
@@ -3344,11 +3368,11 @@
               '</div></div><div class="scroll">' +
               (groupRows(visibleClauses, selectedClause) ||
                 '<small>該当する Clause はありません</small>') +
-              '<div class="row" style="margin-top:10px"><small title="別件メモ">Findings (' +
+              '</div><div class="pane-foot"><span class="pane-head-title" title="別件メモ">Findings (' +
               db.findings.length +
-              ')</small>' +
+              ')</span>' +
               btn('＋ Findings', findings, 'soft') +
-              '</div></div></aside>' +
+              '</div></aside>' +
               paneSplitter('left', 'Clause 一覧の幅') +
               '<section><nav class="yh-tabbar">' +
               items(mainTabs, (tabLabel, tabIndex) =>
