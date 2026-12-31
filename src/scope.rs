@@ -540,6 +540,17 @@ pub fn apply_changes(
     changes: &[DraftChange],
     objects: &Objects,
 ) -> Result<Tree> {
+    restore_changes(scopes, current, changes, objects, false)
+}
+
+/// Adapt 時も対象と権限を確認し、全ファイルを検査し終えるまで作業コピーは変更しない。
+pub fn restore_changes(
+    scopes: &[Scope],
+    current: &Tree,
+    changes: &[DraftChange],
+    objects: &Objects,
+    adapt: bool,
+) -> Result<Tree> {
     let mut next = current.clone();
     let mut groups = BTreeMap::new();
     for change in changes {
@@ -554,6 +565,28 @@ pub fn apply_changes(
                     scopes.iter().any(|s| s.covers(*kind, file, None)),
                     "outside scope: {file}"
                 );
+                if adapt && current.get(file) != old.as_ref() {
+                    let conflict = format!("draft conflict on {file}");
+                    let original = old.as_ref().context(conflict.clone())?;
+                    let live = current.get(file).context(conflict.clone())?;
+                    let saved = new.as_ref().context(conflict.clone())?;
+                    ensure!(
+                        original.executable == live.executable
+                            && original.executable == saved.executable,
+                        "{conflict}: mode changed"
+                    );
+                    kind.verify_whole(file, Some(original), Some(saved), objects)?;
+                    let combined = adapt_text(
+                        &objects.text(original).context(conflict.clone())?,
+                        &objects.text(live).context(conflict.clone())?,
+                        &objects.text(saved).context(conflict.clone())?,
+                    )
+                    .with_context(|| conflict)?;
+                    let merged = objects.put(combined.as_bytes(), live.executable)?;
+                    kind.verify_whole(file, Some(live), Some(&merged), objects)?;
+                    next.insert(file.clone(), merged);
+                    continue;
+                }
                 ensure!(
                     current.get(file) == old.as_ref(),
                     "draft conflict on {file}"
@@ -612,6 +645,46 @@ pub fn apply_changes(
         next.insert(file.clone(), objects.put(src.as_bytes(), blob.executable)?);
     }
     Ok(next)
+}
+
+/// 先行編集を残すため、両方の編集区間を共通の元ファイルの行番号で比較する。
+/// 同じ場所への異なる挿入や、置換範囲内への挿入は順序を推測せず拒否する。
+fn adapt_text(original: &str, current: &str, saved: &str) -> Result<String> {
+    ensure!(
+        ![original, current, saved]
+            .iter()
+            .any(|text| text.contains('\0')),
+        "binary file"
+    );
+    let mut edits = Vec::new();
+    for version in [current, saved] {
+        let diff = similar::TextDiff::from_lines(original, version);
+        for operation in diff.ops() {
+            if operation.tag() != similar::DiffTag::Equal {
+                let replacement = diff.new_slices()[operation.new_range()].concat();
+                edits.push((operation.old_range(), replacement));
+            }
+        }
+    }
+    edits.sort_by_key(|(range, _)| (range.start, range.end));
+    edits.dedup();
+    let lines: Vec<_> = original.split_inclusive('\n').collect();
+    let mut result = String::new();
+    let mut cursor = 0;
+    let mut insertion = None;
+    for (range, replacement) in edits {
+        ensure!(
+            range.start >= cursor && insertion != Some(range.start),
+            "overlapping changes at line {}",
+            range.start + 1
+        );
+        result.push_str(&lines[cursor..range.start].concat());
+        result.push_str(&replacement);
+        cursor = range.end;
+        insertion = range.is_empty().then_some(range.start);
+    }
+    result.push_str(&lines[cursor..].concat());
+    Ok(result)
 }
 
 #[cfg(test)]

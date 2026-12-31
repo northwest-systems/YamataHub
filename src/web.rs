@@ -1,11 +1,13 @@
 //! ローカルブラウザから共通の管理処理を呼び出す。
 use super::*;
 use std::{
+    collections::HashMap,
     io::{BufRead, BufReader, Read, Write},
     net::{IpAddr, SocketAddr, TcpListener, TcpStream},
+    ops::Range,
     process::Stdio,
     sync::{
-        Arc, RwLock,
+        Arc, Mutex, OnceLock, RwLock,
         atomic::{AtomicBool, Ordering},
     },
     time::Duration,
@@ -593,15 +595,12 @@ fn route(
     let value = match (method, path) {
         ("GET", "/") => return Ok(("200 OK", include_str!("web_ui.html").into())),
         ("GET", "/api/state") => {
-            let home = query
-                .split('&')
-                .find_map(|p| p.strip_prefix("home="))
-                .filter(|s| !s.is_empty())
-                .map(decode)
-                .transpose()?
-                .map(PathBuf::from)
-                .or(initial);
-            snapshot(home, ro)?
+            let (home, view) = parse_view_query(query, initial)?;
+            snapshot_with(home, ro, &view)?
+        }
+        ("GET", "/api/detail") => {
+            let (home, view) = parse_view_query(query, initial)?;
+            detail_response(home.context("missing home")?, &view)?
         }
         ("POST", "/api/action") => {
             ensure!(length <= 8 * 1024 * 1024, "request too large");
@@ -617,19 +616,109 @@ fn route(
                 ));
             }
             let (home, result) = action(&v, initial)?;
-            json!({"ok":true,"result":result,"state":snapshot(Some(home),ro)?})
+            let view = view_from_action(&v, &result);
+            json!({"ok":true,"result":result,"state":snapshot_with(Some(home),ro,&view)?})
         }
         _ => return Ok(("404 Not Found", "{}".into())),
     };
     Ok(("200 OK", value.to_string()))
+}
+/// 一覧取得時に詳細差分を含める範囲を指定する条件。
+#[derive(Default)]
+struct ViewQuery {
+    /// true の場合は未選択項目の重い差分・元コード生成を省略する。
+    lite: bool,
+    /// 詳細を含める Clause ID。
+    clause: Option<String>,
+    /// 統合差分を含める Group ID。
+    group: Option<String>,
+    /// 全退避差分の diffs を含めるかどうか。
+    drafts: bool,
+}
+/// URL クエリ文字列から対象プロジェクトと詳細取得対象を取り出す。
+fn parse_view_query(query: &str, initial: Option<PathBuf>) -> Result<(Option<PathBuf>, ViewQuery)> {
+    let mut home = None;
+    let mut view = ViewQuery::default();
+    for part in query.split('&').filter(|part| !part.is_empty()) {
+        if let Some((key, raw)) = part.split_once('=') {
+            if raw.is_empty() {
+                continue;
+            }
+            let val = decode(raw)?;
+            match key {
+                "home" => home = Some(PathBuf::from(val)),
+                "lite" => view.lite = val == "1" || val == "true",
+                "clause" => view.clause = Some(val),
+                "group" => view.group = Some(val),
+                "drafts" => view.drafts = val == "1" || val == "true",
+                _ => (),
+            }
+        }
+    }
+    Ok((home.or(initial), view))
+}
+/// POST /api/action の要求と結果から直後に表示する詳細対象を引き継ぐ。
+fn view_from_action(request: &Value, result: &Value) -> ViewQuery {
+    let lite = request["lite"] == true;
+    if !lite {
+        return ViewQuery::default();
+    }
+    let created = result["id"].as_str().map(str::to_owned);
+    let clause = created.or_else(|| request["view_clause"].as_str().map(str::to_owned));
+    let action_name = request["action"].as_str().unwrap_or_default();
+    let group = request["view_group"]
+        .as_str()
+        .map(str::to_owned)
+        .or_else(|| {
+            action_name
+                .starts_with("group_")
+                .then(|| request["id"].as_str().map(str::to_owned))
+                .flatten()
+        });
+    ViewQuery {
+        lite: true,
+        clause,
+        group,
+        drafts: request["view_drafts"] == true,
+    }
 }
 /// 選択した管理領域をロックして開く。
 fn open(home: PathBuf) -> Result<Core> {
     let (lock, state) = Core::locked_state(&home)?;
     Core::load(home, lock, state)
 }
+/// 指定された Clause・Group・退避差分の詳細だけをオンデマンドで返す。
+fn detail_response(home: PathBuf, view: &ViewQuery) -> Result<Value> {
+    let core = open(home)?;
+    let mut out = json!({"ok": true});
+    if let Some(id) = &view.clause {
+        let clause = core.clause(id)?;
+        out["clause"] = core.review_clause(id, clause, true)?;
+        if matches!(clause.status, Stack)
+            && let Some(d) = core
+                .drafts()?
+                .into_iter()
+                .find(|draft| &draft.clause_id == id)
+        {
+            out["draft"] = core.draft_view(&d, true)?;
+        }
+    }
+    if let Some(group_id) = &view.group {
+        let review_group = core.group(group_id)?;
+        out["group"] = core.group_view(group_id, review_group, true)?;
+    }
+    if view.drafts {
+        let drafts = core
+            .drafts()?
+            .iter()
+            .map(|d| core.draft_view(d, true))
+            .collect::<Result<Vec<_>>>()?;
+        out["drafts"] = json!(drafts);
+    }
+    Ok(out)
+}
 /// 登録一覧に明示指定の管理領域を加える。
-fn snapshot(home: Option<PathBuf>, ro: bool) -> Result<Value> {
+fn snapshot_with(home: Option<PathBuf>, ro: bool, view: &ViewQuery) -> Result<Value> {
     let mut list = BTreeMap::new();
     if let Ok(dir) = global_dir() {
         if dir.join("projects.json").exists() {
@@ -644,7 +733,7 @@ fn snapshot(home: Option<PathBuf>, ro: bool) -> Result<Value> {
     if let Some(path) = home {
         let core = open(path.clone())?;
         list.insert(path, core.state.source.clone().unwrap_or_default());
-        project = core.snapshot()?;
+        project = core.snapshot_with(view)?;
     }
     let rows: Vec<_> = list
         .iter()
@@ -660,6 +749,36 @@ fn snapshot(home: Option<PathBuf>, ro: bool) -> Result<Value> {
 /// スコープを再入力可能な文字列にそろえる。
 fn names(scopes: &[Scope]) -> Vec<String> {
     scopes.iter().map(ToString::to_string).collect()
+}
+/// 不変の Blob ハッシュに対する関数位置の構文解析結果をキャッシュする。
+fn cached_bodies(
+    file: &str,
+    blob: &Blob,
+    objects: &Objects,
+) -> Option<BTreeMap<String, Range<usize>>> {
+    static CACHE: OnceLock<
+        Mutex<HashMap<(String, String), Option<BTreeMap<String, Range<usize>>>>>,
+    > = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = (file.to_owned(), blob.hash.clone());
+    if let Some(found) = cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        .cloned()
+    {
+        return found;
+    }
+    let parsed = objects
+        .text(blob)
+        .and_then(|s| scope::bodies(file, &s))
+        .ok();
+    let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() >= 2048 {
+        guard.clear();
+    }
+    guard.insert(key, parsed.clone());
+    parsed
 }
 /// 前後の行番号と増減をファイルごとに集計する。
 fn diff(file: &str, old: Option<&[u8]>, new: Option<&[u8]>, matched: Vec<String>) -> Value {
@@ -702,8 +821,46 @@ impl Core {
     fn bytes(&self, b: Option<&Blob>) -> Result<Option<Vec<u8>>> {
         b.map(|b| self.objects.get(b)).transpose()
     }
-    /// 開始前の制約と版ごとの差分を作業単位に添える。
-    fn review(&self, id: &str, clause: &ClauseState) -> Result<Value> {
+    /// 両側が不変の保存済み Blob である差分結果をキャッシュして返す。
+    fn cached_blob_diff(
+        &self,
+        file: &str,
+        old: Option<&Blob>,
+        new: Option<&Blob>,
+        matched: Vec<String>,
+    ) -> Result<Value> {
+        type DiffKey = (String, Option<String>, Option<String>, Vec<String>);
+        static CACHE: OnceLock<Mutex<HashMap<DiffKey, Value>>> = OnceLock::new();
+        let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        let key = (
+            file.to_owned(),
+            old.map(|b| b.hash.clone()),
+            new.map(|b| b.hash.clone()),
+            matched.clone(),
+        );
+        if let Some(found) = cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
+        {
+            return Ok(found);
+        }
+        let computed = diff(
+            file,
+            self.bytes(old)?.as_deref(),
+            self.bytes(new)?.as_deref(),
+            matched,
+        );
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() >= 256 {
+            guard.clear();
+        }
+        guard.insert(key, computed.clone());
+        Ok(computed)
+    }
+    /// 開始前の制約と、必要に応じて版ごとの詳細差分を作業単位に添える。
+    fn review_clause(&self, id: &str, clause: &ClauseState, include_detail: bool) -> Result<Value> {
         let mut row = self.clause_json(id)?;
         let group = self.group_of(id).map(|key| &self.state.groups[key]);
         let working = group
@@ -749,148 +906,161 @@ impl Core {
             .filter(|check| check.matches(clause))
             .map(|check| &check.id)
             .collect();
-        for scope in &clause.scopes {
-            for (file_path, blob) in source {
-                if !scope.matches_file(file_path) {
-                    continue;
+        if let Stack = &clause.status {
+            if let Some(review_group) = group {
+                for dep in &review_group.depends {
+                    if self.group(dep)?.merged.is_none() {
+                        blockers.push(format!("Group待ち: {dep}"));
+                    }
                 }
-                if let Ok(code) = self.objects.text(blob) {
-                    let excerpt = if let Some(symbol) = &scope.symbol {
-                        let Some(range) = scope
-                            .elements(&code)
-                            .ok()
-                            .and_then(|spans| spans.get(symbol).cloned())
-                        else {
-                            continue;
-                        };
-                        &code[range]
-                    } else {
-                        &code
-                    };
-                    context.push(
-                        json!({"label":if scope.is_dir(){file_path.clone()}else{scope.to_string()},"code":excerpt}),
-                    )
+            }
+            for dep in &clause.depends {
+                if self.ready(id, std::slice::from_ref(dep)).is_err() {
+                    blockers.push(format!("前提待ち: {dep}"))
                 }
+            }
+            for scope in &clause.scopes {
+                if let Some(key) =
+                    Self::is_path_hidden(&self.state.hides, scope.file.trim_end_matches('/'))
+                {
+                    blockers.push(format!("秘匿中 (key: {key}): 秘匿解除が必要です"))
+                }
+                if let Some(other) = self.conflict(id, std::slice::from_ref(scope)) {
+                    blockers.push(format!("スコープ競合: {scope} ({other})"))
+                }
+                if let Err(error) = self.validate_in(scope, source) {
+                    blockers.push(format!("予約不可: {scope} ({error})"))
+                }
+            }
+            if self.work(id).exists() {
+                blockers.push("作業フォルダが既に存在します".into())
             }
         }
-        let pair = match &clause.status {
-            Stack => {
-                if let Some(review_group) = group {
-                    for dep in &review_group.depends {
-                        if self.group(dep)?.merged.is_none() {
-                            blockers.push(format!("Group待ち: {dep}"));
-                        }
-                    }
-                }
-                for dep in &clause.depends {
-                    if self.ready(id, std::slice::from_ref(dep)).is_err() {
-                        blockers.push(format!("前提待ち: {dep}"))
-                    }
-                }
-                for scope in &clause.scopes {
-                    if let Some(key) =
-                        Self::is_path_hidden(&self.state.hides, scope.file.trim_end_matches('/'))
-                    {
-                        blockers.push(format!("秘匿中 (key: {key}): 秘匿解除が必要です"))
-                    }
-                    if let Some(other) = self.conflict(id, std::slice::from_ref(scope)) {
-                        blockers.push(format!("スコープ競合: {scope} ({other})"))
-                    }
-                    if let Err(error) = self.validate_in(scope, source) {
-                        blockers.push(format!("予約不可: {scope} ({error})"))
-                    }
-                }
-                if self.work(id).exists() {
-                    blockers.push("作業フォルダが既に存在します".into())
-                }
-                None
-            }
-            Active { start, .. } => {
-                row["start_revision"] = json!(
-                    self.state
-                        .history
-                        .iter()
-                        .rev()
-                        .find(|entry| entry.tree == *start)
-                        .map(|entry| entry.revision)
-                );
-                let before = self.start(id)?;
-                match self.scan_work(id, &before, false) {
-                    Ok(after) => {
-                        for file_path in self
-                            .base
-                            .keys()
-                            .chain(after.keys())
-                            .collect::<BTreeSet<_>>()
-                        {
-                            let key = Self::is_path_hidden(&self.state.hides, file_path);
-                            let role = if key.is_some() {
-                                "hidden"
-                            } else if clause
-                                .scopes
-                                .iter()
-                                .any(|scope| scope.matches_file(file_path))
-                            {
-                                "editable"
-                            } else {
-                                "readonly"
-                            };
-                            work.push(json!({"file":file_path,"role":role,"hidden_by":key}))
-                        }
-                        Some((before, after))
-                    }
-                    Err(error) => {
-                        row["error"] = json!(error.to_string());
-                        None
-                    }
-                }
-            }
-            Integrated => Some(self.step_pair(id)?),
-            Merged { .. } if self.group_of(id).is_some() => Some(self.step_pair(id)?),
-            Merged { revision } => {
-                row["revision"] = json!(revision);
-                let history = &self.state.history;
-                let history_index = history
+        if let Active { start, .. } = &clause.status {
+            row["start_revision"] = json!(
+                self.state
+                    .history
                     .iter()
-                    .position(|entry| entry.revision == *revision)
-                    .context("missing revision")?;
-                ensure!(history_index > 0, "missing previous revision");
-                match (
-                    self.trees.get(&history[history_index - 1].tree),
-                    self.trees.get(&history[history_index].tree),
-                ) {
-                    (Ok(before), Ok(after)) => Some((before, after)),
-                    (Err(error), _) | (_, Err(error)) => {
-                        row["error"] = json!(format!("過去の版を取得できません: {error}"));
-                        None
+                    .rev()
+                    .find(|entry| entry.tree == *start)
+                    .map(|entry| entry.revision)
+            );
+        }
+        if include_detail {
+            for scope in &clause.scopes {
+                for (file_path, blob) in source {
+                    if !scope.matches_file(file_path) {
+                        continue;
+                    }
+                    if let Ok(code) = self.objects.text(blob) {
+                        let excerpt = if let Some(symbol) = &scope.symbol {
+                            let Some(range) = cached_bodies(file_path, blob, &self.objects)
+                                .and_then(|spans| spans.get(symbol).cloned())
+                            else {
+                                continue;
+                            };
+                            &code[range]
+                        } else {
+                            &code
+                        };
+                        context.push(
+                            json!({"label":if scope.is_dir(){file_path.clone()}else{scope.to_string()},"code":excerpt}),
+                        )
                     }
                 }
             }
-        };
-        if let Some((before, after)) = pair {
-            for file_path in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
-                if before.get(file_path) == after.get(file_path) {
-                    continue;
+            let pair = match &clause.status {
+                Stack => None,
+                Active { .. } => {
+                    let before = self.start(id)?;
+                    match self.scan_work(id, &before, false) {
+                        Ok(after) => {
+                            for file_path in self
+                                .base
+                                .keys()
+                                .chain(after.keys())
+                                .collect::<BTreeSet<_>>()
+                            {
+                                let key = Self::is_path_hidden(&self.state.hides, file_path);
+                                let role = if key.is_some() {
+                                    "hidden"
+                                } else if clause
+                                    .scopes
+                                    .iter()
+                                    .any(|scope| scope.matches_file(file_path))
+                                {
+                                    "editable"
+                                } else {
+                                    "readonly"
+                                };
+                                work.push(json!({"file":file_path,"role":role,"hidden_by":key}))
+                            }
+                            Some((before, after))
+                        }
+                        Err(error) => {
+                            row["error"] = json!(error.to_string());
+                            None
+                        }
+                    }
                 }
-                let new = if matches!(clause.status, Active { .. }) && after.contains_key(file_path)
-                {
-                    Some(fs::read(self.work(id).join(file_path))?)
-                } else {
-                    self.bytes(after.get(file_path))?
-                };
-                diffs.push(diff(
-                    file_path,
-                    self.bytes(before.get(file_path))?.as_deref(),
-                    new.as_deref(),
-                    clause
+                Integrated => Some(self.step_pair(id)?),
+                Merged { .. } if self.group_of(id).is_some() => Some(self.step_pair(id)?),
+                Merged { revision } => {
+                    row["revision"] = json!(revision);
+                    let history = &self.state.history;
+                    let history_index = history
+                        .iter()
+                        .position(|entry| entry.revision == *revision)
+                        .context("missing revision")?;
+                    ensure!(history_index > 0, "missing previous revision");
+                    match (
+                        self.trees.get(&history[history_index - 1].tree),
+                        self.trees.get(&history[history_index].tree),
+                    ) {
+                        (Ok(before), Ok(after)) => Some((before, after)),
+                        (Err(error), _) | (_, Err(error)) => {
+                            row["error"] = json!(format!("過去の版を取得できません: {error}"));
+                            None
+                        }
+                    }
+                }
+            };
+            if let Some((before, after)) = pair {
+                for file_path in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+                    if before.get(file_path) == after.get(file_path) {
+                        continue;
+                    }
+                    let matched: Vec<String> = clause
                         .scopes
                         .iter()
                         .filter(|scope| scope.matches_file(file_path))
                         .map(ToString::to_string)
-                        .collect(),
-                ))
+                        .collect();
+                    let entry = if matches!(clause.status, Active { .. }) {
+                        let new = if after.contains_key(file_path) {
+                            Some(fs::read(self.work(id).join(file_path))?)
+                        } else {
+                            None
+                        };
+                        diff(
+                            file_path,
+                            self.bytes(before.get(file_path))?.as_deref(),
+                            new.as_deref(),
+                            matched,
+                        )
+                    } else {
+                        self.cached_blob_diff(
+                            file_path,
+                            before.get(file_path),
+                            after.get(file_path),
+                            matched,
+                        )?
+                    };
+                    diffs.push(entry);
+                }
             }
         }
+        row["detail_loaded"] = json!(include_detail);
         row["blockers"] = json!(blockers);
         row["matching_checks"] = json!(checks);
         row["context_blocks"] = json!(context);
@@ -898,13 +1068,17 @@ impl Core {
         row["diffs"] = json!(diffs);
         Ok(row)
     }
-    /// 最新の管理状態と退避差分を読み取る。
-    fn group_views(&self) -> Result<Value> {
-        let mut rows = json!({});
-        for (id, review_group) in &self.state.groups {
+    /// 単一 Group の管理状態と、必要に応じて統合差分を組み立てる。
+    fn group_view(
+        &self,
+        id: &str,
+        review_group: &ReviewGroup,
+        include_detail: bool,
+    ) -> Result<Value> {
+        let mut diffs = vec![];
+        if include_detail {
             let before = self.trees.get(&review_group.anchor)?;
             let after = self.trees.get(review_group.head())?;
-            let mut diffs = vec![];
             for file in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
                 if before.get(file) == after.get(file)
                     || Self::is_path_hidden(&self.state.hides, file).is_some()
@@ -914,31 +1088,93 @@ impl Core {
                 let labels = review_group
                     .members
                     .iter()
-                    .filter(|id| {
-                        self.state.clauses[*id]
+                    .filter(|member_id| {
+                        self.state.clauses[*member_id]
                             .scopes
                             .iter()
                             .any(|scope| scope.matches_file(file))
                     })
                     .cloned()
                     .collect();
-                diffs.push(diff(
+                diffs.push(self.cached_blob_diff(
                     file,
-                    self.bytes(before.get(file))?.as_deref(),
-                    self.bytes(after.get(file))?.as_deref(),
+                    before.get(file),
+                    after.get(file),
                     labels,
-                ));
+                )?);
             }
-            rows[id] = json!({"title":review_group.title,"description":review_group.description,"comments":review_group.comments,"members":review_group.members,"depends":review_group.depends,"merged":review_group.merged,
-          "closed":review_group.closed,"approved":review_group.approved,"steps":review_group.steps.len(),"verified":review_group.verified,"stale":review_group.anchor!=self.state.base,"diffs":diffs});
+        }
+        Ok(json!({
+            "id": id,
+            "title": review_group.title,
+            "description": review_group.description,
+            "comments": review_group.comments,
+            "members": review_group.members,
+            "depends": review_group.depends,
+            "merged": review_group.merged,
+            "closed": review_group.closed,
+            "approved": review_group.approved,
+            "steps": review_group.steps.len(),
+            "verified": review_group.verified,
+            "stale": review_group.anchor != self.state.base,
+            "detail_loaded": include_detail,
+            "diffs": diffs
+        }))
+    }
+    /// 最新の管理状態と、指定された Group のみの統合差分を読み取る。
+    fn group_views(&self, view: &ViewQuery) -> Result<Value> {
+        let mut rows = json!({});
+        for (id, review_group) in &self.state.groups {
+            let include_detail = !view.lite || view.group.as_deref() == Some(id.as_str());
+            rows[id] = self.group_view(id, review_group, include_detail)?;
         }
         Ok(rows)
     }
-    fn snapshot(&self) -> Result<Value> {
+    /// 退避差分のメタデータと、必要に応じて差分本文を組み立てる。
+    fn draft_view(&self, d: &Draft, include_detail: bool) -> Result<Value> {
+        let mut diffs = vec![];
+        if include_detail {
+            for change in &d.changes {
+                diffs.push(match change {
+                    Symbol {
+                        file,
+                        kind,
+                        symbol,
+                        old_body,
+                        new_body,
+                    } => diff(
+                        file,
+                        Some(old_body.as_bytes()),
+                        Some(new_body.as_bytes()),
+                        vec![format!("{}:{file}#{symbol}", kind.prefix())],
+                    ),
+                    Whole {
+                        file,
+                        kind,
+                        old,
+                        new,
+                    } => self.cached_blob_diff(
+                        file,
+                        old.as_ref(),
+                        new.as_ref(),
+                        vec![format!("{}:{file}", kind.prefix())],
+                    )?,
+                })
+            }
+        }
+        Ok(json!({
+            "id": d.id,
+            "clause_id": d.clause_id,
+            "note": d.note,
+            "detail_loaded": include_detail,
+            "diffs": diffs
+        }))
+    }
+    fn snapshot_with(&self, view: &ViewQuery) -> Result<Value> {
         let state = &self.state;
         let mut functions = BTreeMap::new();
         for (p, b) in &self.base {
-            if let Ok(map) = self.objects.text(b).and_then(|s| scope::bodies(p, &s)) {
+            if let Some(map) = cached_bodies(p, b, &self.objects) {
                 functions.insert(
                     p,
                     map.keys()
@@ -961,42 +1197,41 @@ impl Core {
                 )
             }
         }
+        let selected_clause = if view.lite {
+            view.clause
+                .as_deref()
+                .filter(|id| state.clauses.contains_key(*id))
+                .or_else(|| {
+                    state
+                        .clauses
+                        .iter()
+                        .find(|(_, c)| matches!(c.status, Active { .. }))
+                        .map(|(id, _)| id.as_str())
+                })
+                .or_else(|| state.clauses.keys().next().map(String::as_str))
+        } else {
+            None
+        };
+        let selected_stack_clause =
+            selected_clause.filter(|id| matches!(state.clauses[*id].status, Stack));
+        let mut loaded_stack_draft = false;
         let mut drafts = vec![];
         for d in self.drafts()? {
-            let mut diffs = vec![];
-            for change in &d.changes {
-                diffs.push(match change {
-                    Symbol {
-                        file,
-                        kind,
-                        symbol,
-                        old_body,
-                        new_body,
-                    } => diff(
-                        file,
-                        Some(old_body.as_bytes()),
-                        Some(new_body.as_bytes()),
-                        vec![format!("{}:{file}#{symbol}", kind.prefix())],
-                    ),
-                    Whole {
-                        file,
-                        kind,
-                        old,
-                        new,
-                    } => diff(
-                        file,
-                        self.bytes(old.as_ref())?.as_deref(),
-                        self.bytes(new.as_ref())?.as_deref(),
-                        vec![format!("{}:{file}", kind.prefix())],
-                    ),
-                })
+            let include_draft = !view.lite
+                || view.drafts
+                || (!loaded_stack_draft && selected_stack_clause == Some(d.clause_id.as_str()));
+            if selected_stack_clause == Some(d.clause_id.as_str()) && !loaded_stack_draft {
+                loaded_stack_draft = true;
             }
-            drafts.push(json!({"id":d.id,"clause_id":d.clause_id,"note":d.note,"diffs":diffs}))
+            drafts.push(self.draft_view(&d, include_draft)?);
         }
         let clauses = state
             .clauses
             .iter()
-            .map(|(id, c)| self.review(id, c))
+            .map(|(id, c)| {
+                let include_detail = !view.lite || selected_clause == Some(id.as_str());
+                self.review_clause(id, c, include_detail)
+            })
             .collect::<Result<Vec<_>>>()?;
         let mut history = Vec::new();
         for history_entry in &state.history {
@@ -1017,7 +1252,7 @@ impl Core {
         Ok(json!({
             "home":self.root,"source":state.source,"revision":state.revision,"base":state.base,
             "files":self.base.keys().collect::<Vec<_>>(),"functions":functions,
-            "history":history,"clauses":clauses,"drafts":drafts,"groups":self.group_views()?,
+            "history":history,"clauses":clauses,"drafts":drafts,"groups":self.group_views(view)?,
             "findings":findings,"checks":checks,"hides":hides
         }))
     }
@@ -1173,13 +1408,15 @@ fn action(request: &Value, initial: Option<PathBuf>) -> Result<(PathBuf, Value)>
             None,
         )?,
         "draft_delete" => core.drafts_cmd(DraftCmd::Delete { draft_id: id()? }, None)?,
-        "draft_apply" => core.drafts_cmd(
-            DraftCmd::Apply {
-                clause_id: Some(clause()?),
-                draft_id: Some(required("draft_id")?),
-            },
-            None,
-        )?,
+        "draft_apply" | "draft_adapt" | "draft_preview" => {
+            let target = clause()?;
+            let draft = core.draft(&required("draft_id")?)?;
+            if name == "draft_preview" {
+                result = json!({"diff": core.draft_preview(&target, &draft, true)?});
+            } else {
+                core.apply(&target, draft, name == "draft_adapt")?;
+            }
+        }
         "finding_create" => core.findings_cmd(
             FindingCmd::Create {
                 title: required("title")?,
