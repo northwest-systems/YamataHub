@@ -1571,7 +1571,7 @@
           (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
         );
 
-      const mainTabs = ['差分', '作成・編集', '秘匿・検査', '退避差分', '履歴・占有'];
+      const mainTabs = ['差分', '作成・編集', '秘匿・検査', '退避差分', '履歴・占有', 'Findings'];
       const subTabs = ['上下比較', '左右比較', '元コード', 'ファイル構成'];
       const filters = [
         ['all', '全件'],
@@ -2125,7 +2125,7 @@
       }
 
       // 表示順が変わってもリンクの意味を保てるようにタブ名で記録する。
-      const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history'];
+      const tabNames = ['diff', 'editor', 'settings', 'drafts', 'history', 'findings'];
       const viewNames = ['unified', 'split', 'context', 'files'];
       let loadSequence = 0;
       const pendingDetails = new Set();
@@ -2885,12 +2885,13 @@
           '</tbody></table>'
         );
       }
+      // Clauseの件数に影響されない中央タブで別件を管理する。入力は専用ダイアログで行う。
       function findings() {
-        cli = 'yhub finding list';
-        render();
-        popup(
-          '別件メモ (yhub finding)',
-          form('finding_create', 'title kind body scopes from_clause', { from_clause: current }) +
+        return '<h3>Findings (' + db.findings.length + ')</h3>' +
+          btn('＋ Create', () => popup('別件メモ作成',
+            form('finding_create', 'title kind body scopes from_clause', { from_clause: current })),
+            'solid', state.read_only, '別件メモを作成') +
+          (db.findings.length ?
             items(
               db.findings,
               (f) =>
@@ -2916,8 +2917,7 @@
                 ) +
                 change('✕ Delete', 'finding_delete', { id: f.id }, 'danger') +
                 '</div></article>',
-            ),
-        );
+            ) : '<p>別件メモはありません。</p>');
       }
       // 所属順を保ったまま絞り込み、空のGroupも編集できるようにする。
       // 統合件数は絞り込み後の表示件数ではなく、Group全体の進捗を示す。
@@ -3376,11 +3376,7 @@
               '<div class="scroll">' +
               (groupRows(visibleClauses, selectedClause) ||
                 '<small>該当する Clause はありません</small>') +
-              '<div class="row" style="margin-top:10px"><small title="別件メモ">Findings (' +
-              db.findings.length +
-              ')</small>' +
-              btn('＋ Findings', findings, 'soft') +
-              '</div></div></aside>' +
+              '</div></aside>' +
               paneSplitter('left', 'Clause 一覧の幅') +
               '<section><nav class="yh-tabbar">' +
               items(mainTabs, (tabLabel, tabIndex) =>
@@ -3389,13 +3385,13 @@
                   () =>
                     go(
                       tabIndex,
-                      'yhub ' + ['hub diff', 'clause list', 'hide list', 'draft list', 'base history'][tabIndex],
+                      'yhub ' + ['hub diff', 'clause list', 'hide list', 'draft list', 'base history', 'finding list'][tabIndex],
                     ),
                   tab === tabIndex,
                 ),
               ) +
               '</nav><div class="scroll">' +
-              [review, editor, settings, drafts, base][tab](selectedClause) +
+              [review, editor, settings, drafts, base, findings][tab](selectedClause) +
               '</div></section>' +
               paneSplitter('right', '操作欄の幅') +
               '<aside>' +
