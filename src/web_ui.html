@@ -951,14 +951,15 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 24px;
-        min-width: 24px;
-        max-width: 24px;
-        height: var(--yh-h-btn);
-        min-height: var(--yh-h-btn);
-        max-height: var(--yh-h-btn);
+        width: 20px;
+        min-width: 20px;
+        max-width: 20px;
+        height: 20px;
+        min-height: 20px;
+        max-height: 20px;
         padding: 0;
         border: 1px solid var(--yh-border-strong);
+        border-radius: 999px !important;
         background: var(--yh-bg-surface);
         color: var(--yh-fg-muted);
         cursor: help;
@@ -967,6 +968,10 @@
         font-weight: 700;
         line-height: 1;
         user-select: none;
+        transition:
+          background 90ms ease,
+          color 90ms ease,
+          border-color 90ms ease;
       }
       .operation-info:hover,
       .operation-info:focus-visible {
@@ -975,6 +980,10 @@
         color: var(--yh-accent);
         background: var(--yh-accent-soft);
         outline: none;
+      }
+      .operation-info:focus-visible {
+        outline: 2px solid var(--yh-accent);
+        outline-offset: 2px;
       }
       .yh-hint {
         position: fixed;
@@ -986,6 +995,7 @@
         color: var(--yh-fg-strong);
         background: var(--yh-bg-raised);
         border: 1px solid var(--yh-accent);
+        border-radius: 4px !important;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
         font-size: 11.5px;
         line-height: 1.48;
