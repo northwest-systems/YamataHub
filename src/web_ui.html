@@ -1002,6 +1002,8 @@
         background: var(--yh-bg-app);
         cursor: pointer;
       }
+      .yh-list-row[hidden] { display: none !important; }
+      #clause-search { flex: none; width: calc(100% - 20px); margin: 0 10px 6px; }
       .yh-list-row:hover {
         background: var(--yh-bg-hover);
       }
@@ -1875,6 +1877,34 @@
           clause.blockers?.length ? '競合・前提待ち' : '待機中',
         );
       }
+      const clauseQueries = new Map();
+      // 一覧だけを絞り込み、編集中のフォームと検索前のGroup開閉状態を保つ。
+      function bindClauseSearch(field) {
+        const list = field.nextElementSibling;
+        const message = field.previousElementSibling;
+        field.value = clauseQueries.get(db.home) || '';
+        function filterRows() {
+          const terms = field.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+          clauseQueries.set(db.home, field.value);
+          let matches = 0;
+          for (const row of list.querySelectorAll('.yh-list-row')) {
+            const title = row.title.toLowerCase();
+            row.hidden = !terms.every((term) => title.includes(term));
+            if (!row.hidden) matches++;
+          }
+          for (const group of list.querySelectorAll('details[data-group]')) {
+            group.hidden = terms.length > 0 && !group.querySelector('.yh-list-row:not([hidden])');
+            group.open = terms.length ? !group.hidden : !collapsedGroups.has(group.dataset.group);
+          }
+          const heading = list.querySelector(':scope > p[title]');
+          if (heading) heading.hidden = !list.querySelector(':scope > .yh-list-row:not([hidden])');
+          message.hidden = !terms.length || matches > 0 || !list.querySelector('.yh-list-row');
+          list.scrollTop = 0;
+        }
+        field.oninput = filterRows;
+        filterRows();
+      }
+
       function clauseRow(clause, isSelected) {
         return (
           '<div class="yh-list-row ' +
@@ -3341,7 +3371,9 @@
                   clauseFilter === key,
                 ),
               ) +
-              '</div></div><div class="scroll">' +
+              '</div></div><small hidden role="status">該当するClauseはありません。</small>' +
+              '<input id="clause-search" class="yh-input" type="search" aria-label="Clause検索" placeholder="ID・タイトルで検索">' +
+              '<div class="scroll">' +
               (groupRows(visibleClauses, selectedClause) ||
                 '<small>該当する Clause はありません</small>') +
               '<div class="row" style="margin-top:10px"><small title="別件メモ">Findings (' +
@@ -3383,9 +3415,11 @@
               btn('Export ↗', () => popup('Base 出力', form('base_export', 'dest')), 'ghost') +
               change('GC', 'gc', {}, 'ghost', false, 'yhub gc') +
               '</footer>');
+        const searchField = $('#clause-search');
+        if (searchField) bindClauseSearch(searchField);
         document.querySelectorAll('details[data-group]').forEach((panel) => {
           panel.ontoggle = () => {
-            if (!panel.isConnected) return;
+            if (!panel.isConnected || searchField?.value.trim()) return;
             const groupId = panel.dataset.group;
             // 初期描画で発生した toggle では、戻る・進むで移動したURLを書き換えない。
             if (panel.open === !collapsedGroups.has(groupId)) return;
